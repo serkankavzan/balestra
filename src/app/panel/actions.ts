@@ -298,6 +298,8 @@ export async function saveCatalogPrices(formData: FormData) {
     const raw = formData.get(`price_${it.id}`);
     if (raw === null) continue;
     const v = String(raw).trim();
+    // Sayfa açıldığından beri bu kutu değişmediyse dokunma (eski sekmeden kaydetme başka değişiklikleri silmesin)
+    if (v === String(formData.get(`orig_${it.id}`) ?? "").trim()) continue;
     const k = v ? parseAmount(v) : null;
     const price = k ? fromKurus(k) : null;
     if (String(price ?? "") !== String(it.price ?? "")) {

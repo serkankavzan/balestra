@@ -40,6 +40,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/panel/fiy
                     </Link>
                   ) : null}
                   <span className="flex-1 font-medium">{i.name}</span>
+                  <input type="hidden" name={`orig_${i.id}`} value={i.price?.toString() ?? ""} />
                   <input name={`price_${i.id}`} defaultValue={i.price?.toString() ?? ""} inputMode="decimal"
                     placeholder="Fiyat" className="input h-11 w-32 text-right" aria-label={`${i.name} fiyatı`} />
                   <span className="text-sm text-slate-500">TL</span>
