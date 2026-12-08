@@ -28,6 +28,7 @@ export const DEFAULT_ITEMS: Record<CategoryKey, string[]> = {
     "800 Nw FIE Eskrim Elbisesi Takım", "800 Nw FIE Eskrim Ceket", "800 Nw FIE Eskrim Pantolon", "800 Nw FIE Eskrim Plastron",
     "Vücut Kordonu", "Kafa Kordonu", "Maske FIE", "Eldiven FIE", "Maske 350 Nw", "Eldiven non-FIE",
     "Çorap", "Eskrim Ayakkabısı", "Kılıç Kılıfı", "Tekerlekli Çanta", "Tekerleksiz Çanta", "Inox Lame Elektrikli Ceket",
+    "Komple Kılıç", "Kılıç Blade", "Kılıç Tas", "Kılıç Pad", "Kılıç Çektirme", "Kılıç Sleeve", "Kılıç Socket",
   ],
 };
 

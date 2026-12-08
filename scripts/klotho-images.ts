@@ -25,6 +25,12 @@ export const KLOTHO_IMAGES: Record<string, string> = {
   "Kafa Kordonu": "Adsiz_Tasarim_67.png",
   "Çorap": "Gemini_Generated_Image_pop6n2pop6n2pop6.jpg",
   "Inox Lame Elektrikli Ceket": "M2625-_KILIC-CEKET-2.jpg",
+  "Komple Kılıç": "Komple-Kilic-1.png",
+  "Kılıç Tas": "Adsiz_Tasarim_28.png",
+  "Kılıç Pad": "AdsizTasarim_46.png",
+  "Kılıç Çektirme": "AdsizTasarim_50.png",
+  "Kılıç Sleeve": "AdsizTasarim_38.png",
+  "Kılıç Socket": "AdsizTasarim_57.png",
 };
 
 export const klothoUrl = (file: string) => `${CDN}${file}?width=1000`;
