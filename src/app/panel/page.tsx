@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fromKurus, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
 import { fmtDate, money } from "@/components/format";
+import { ActionTile, Icons } from "@/components/action-tile";
 
 export default async function Dashboard() {
   const user = await requireUser(STAFF_ROLES);
@@ -10,9 +11,8 @@ export default async function Dashboard() {
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
-  const [activeMembers, totalMembers, open, overdue, collected, recent] = await Promise.all([
+  const [activeMembers, open, overdue, collected, recent] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
-    db.member.count({ where: { clubId: user.clubId } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
     db.invoice.findMany({
       where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: today } },
@@ -31,24 +31,54 @@ export default async function Dashboard() {
     }),
   ]);
 
-  const stats = [
-    { label: "Aktif üye", value: `${activeMembers} / ${totalMembers}` },
-    { label: "Bu ay dahil açık borç", value: money(fromKurus(sumKurus(open.map((o) => o.amount)))) },
-    { label: "Gecikmiş borç", value: `${overdue.length} · ${money(fromKurus(sumKurus(overdue.map((o) => o.amount))))}`, alert: overdue.length > 0 },
-    { label: `Bu ay tahsilat (${periodOf(today)})`, value: money(fromKurus(sumKurus(collected.map((c) => c.amount)))) },
-  ];
+  const openTotal = money(fromKurus(sumKurus(open.map((o) => o.amount))));
+  const overdueTotal = money(fromKurus(sumKurus(overdue.map((o) => o.amount))));
+  const collectedTotal = money(fromKurus(sumKurus(collected.map((c) => c.amount))));
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Ana Sayfa</h1>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="card">
-            <p className="text-xs font-medium uppercase text-slate-500">{s.label}</p>
-            <p className={`mt-1 text-xl font-semibold ${s.alert ? "text-accent-500" : ""}`}>{s.value}</p>
-          </div>
-        ))}
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">Hoş geldin, {user.name}</p>
+          <h1 className="text-2xl font-bold">Ne yapmak istiyorsun?</h1>
+        </div>
+        <p className="text-sm text-slate-500">
+          {activeMembers} aktif üye · Bu ay tahsilat ({periodOf(today)}): <b className="text-slate-800">{collectedTotal}</b>
+        </p>
       </div>
+
+      <form action="/panel/uyeler" className="flex gap-2">
+        <input
+          name="q"
+          className="input h-14 flex-1 rounded-2xl px-5 text-base"
+          placeholder="Sporcu veya veli adı yaz, bul…"
+          aria-label="Sporcu veya veli ara"
+        />
+        <button className="btn-primary h-14 rounded-2xl px-6 text-base">{Icons.search}<span className="hidden sm:inline">Bul</span></button>
+      </form>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <ActionTile href="/panel/aidatlar?durum=acik" color="green" icon={Icons.cash}
+          title="Ödeme Al" hint="Nakit veya havale ödemesini işle" badge={`${open.length} açık`} />
+        <ActionTile href="/panel/aidatlar?durum=gecikmis" color="red" icon={Icons.alert}
+          title="Gecikenler" hint={overdue.length ? `Toplam ${overdueTotal}` : "Gecikmiş borç yok"} badge={String(overdue.length)} />
+        <ActionTile href="/panel/aidatlar#aidat-olustur" color="blue" icon={Icons.calendar}
+          title="Aylık Aidat Oluştur" hint="Bu ayın aidatlarını tek tuşla yaz" />
+        <ActionTile href="/panel/uyeler#yeni-uye" color="violet" icon={Icons.userPlus}
+          title="Yeni Üye Ekle" hint="Sporcu kaydı aç" />
+        <ActionTile href="/panel/uyeler" color="teal" icon={Icons.users}
+          title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
+        <ActionTile href="/panel/uyeler?veli=sifre" color="amber" icon={Icons.key}
+          title="Veli Şifresi Ver" hint="Sporcuyu seç, giriş şifresi oluştur" />
+        <ActionTile href="/panel/aidatlar?durum=odendi" color="slate" icon={Icons.check}
+          title="Ödenenler" hint={`Bu ay ${collectedTotal}`} />
+        {user.role === "ADMIN" && (
+          <ActionTile href="/panel/aktar" color="slate" icon={Icons.upload}
+            title="Veri Aktarımı" hint="ClubON dosyasını yükle" />
+        )}
+      </div>
+
+      <p className="text-sm text-slate-500">Bu ay dahil açık borç: <b className="text-slate-800">{openTotal}</b></p>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card">

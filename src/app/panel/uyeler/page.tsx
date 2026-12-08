@@ -55,6 +55,13 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </form>
       </div>
 
+      {sp.veli === "sifre" && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <b>Veli şifresi vermek için:</b> listeden sporcunun adına tıkla. Açılan sayfada velinin yanındaki
+          <b> “Giriş şifresi oluştur”</b> düğmesine bas ve çıkan şifreyi veliye ilet.
+        </div>
+      )}
+
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>
@@ -79,7 +86,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </table>
       </div>
 
-      <section className="card">
+      <section id="yeni-uye" className="card scroll-mt-24">
         <h2 className="mb-4 font-semibold">Yeni üye</h2>
         <form action={createMember} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div><label className="label">Ad *</label><input className="input" name="firstName" required /></div>

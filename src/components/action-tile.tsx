@@ -1,0 +1,62 @@
+import Link from "next/link";
+
+export type TileColor = "blue" | "green" | "red" | "amber" | "violet" | "slate" | "teal";
+
+const colors: Record<TileColor, string> = {
+  blue: "bg-brand-600 hover:bg-brand-700 text-white",
+  green: "bg-emerald-600 hover:bg-emerald-700 text-white",
+  red: "bg-accent-500 hover:bg-red-800 text-white",
+  amber: "bg-amber-500 hover:bg-amber-600 text-white",
+  violet: "bg-violet-600 hover:bg-violet-700 text-white",
+  teal: "bg-teal-600 hover:bg-teal-700 text-white",
+  slate: "bg-slate-700 hover:bg-slate-800 text-white",
+};
+
+export function ActionTile({
+  href,
+  title,
+  hint,
+  badge,
+  color,
+  icon,
+}: {
+  href: string;
+  title: string;
+  hint: string;
+  badge?: string;
+  color: TileColor;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`group relative flex min-h-36 flex-col justify-between rounded-2xl p-5 shadow-sm transition active:scale-[0.98] ${colors[color]}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">{icon}</span>
+        {badge && <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-slate-900">{badge}</span>}
+      </div>
+      <div>
+        <p className="text-lg font-bold leading-tight">{title}</p>
+        <p className="mt-1 text-sm text-white/80">{hint}</p>
+      </div>
+    </Link>
+  );
+}
+
+const p = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const svg = (d: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>{d}</svg>
+);
+
+export const Icons = {
+  cash: svg(<><rect {...p} x="2" y="6" width="20" height="12" rx="2" /><circle {...p} cx="12" cy="12" r="3" /></>),
+  alert: svg(<><circle {...p} cx="12" cy="12" r="9" /><path {...p} d="M12 7v6M12 17h.01" /></>),
+  calendar: svg(<><rect {...p} x="3" y="5" width="18" height="16" rx="2" /><path {...p} d="M3 10h18M8 3v4M16 3v4M12 14v4M10 16h4" /></>),
+  userPlus: svg(<><circle {...p} cx="9" cy="8" r="4" /><path {...p} d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6" /></>),
+  users: svg(<><circle {...p} cx="9" cy="8" r="4" /><path {...p} d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-6" /></>),
+  key: svg(<><circle {...p} cx="8" cy="15" r="4" /><path {...p} d="M11 12l9-9M17 6l3 3M15 8l2 2" /></>),
+  check: svg(<><circle {...p} cx="12" cy="12" r="9" /><path {...p} d="M8 12l3 3 5-6" /></>),
+  upload: svg(<><path {...p} d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>),
+  search: svg(<><circle {...p} cx="11" cy="11" r="7" /><path {...p} d="M21 21l-5-5" /></>),
+};

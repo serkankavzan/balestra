@@ -38,7 +38,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div id="aidat-olustur" className="flex scroll-mt-24 flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
         <GenerateDuesForm defaultPeriod={periodOf(today)} />
       </div>
