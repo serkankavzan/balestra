@@ -208,3 +208,55 @@ export async function setMemberFee(formData: FormData) {
   });
   revalidatePath(`/panel/uyeler/${memberId}`);
 }
+
+const leftSchema = z.object({
+  memberId: z.string().min(1),
+  leftAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  leftNote: z.string().trim().max(500).optional(),
+});
+
+/**
+ * Sporcu kulüpten ayrıldı: pasife alınır, ayrılış ayından sonraki açık borçları iptal edilir,
+ * veli portalından çıkar. Başka aktif sporcusu olmayan velilerin oturumları kapatılır.
+ */
+export async function markMemberLeft(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const d = leftSchema.parse(Object.fromEntries(formData));
+  const leftAt = new Date(`${d.leftAt}T00:00:00Z`);
+  const monthEnd = new Date(Date.UTC(leftAt.getUTCFullYear(), leftAt.getUTCMonth() + 1, 0));
+
+  const member = await db.member.findFirst({
+    where: { id: d.memberId, clubId: user.clubId },
+    include: { guardians: true },
+  });
+  if (!member) return;
+
+  await db.$transaction([
+    db.member.update({
+      where: { id: member.id },
+      data: { status: "PASSIVE", leftAt, endDate: leftAt, leftNote: d.leftNote || null },
+    }),
+    db.invoice.updateMany({
+      where: { memberId: member.id, status: "OPEN", dueDate: { gt: monthEnd } },
+      data: { status: "CANCELLED" },
+    }),
+  ]);
+
+  for (const g of member.guardians) {
+    const stillActive = await db.member.count({ where: { status: "ACTIVE", guardians: { some: { userId: g.userId } } } });
+    if (stillActive === 0) await db.session.deleteMany({ where: { userId: g.userId } });
+  }
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  revalidatePath("/panel");
+}
+
+/** Yanlışlıkla "ayrıldı" işaretlendiyse geri alır (iptal edilen borçlar iptal kalır). */
+export async function undoMemberLeft(memberId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.member.updateMany({
+    where: { id: memberId, clubId: user.clubId },
+    data: { status: "ACTIVE", leftAt: null, endDate: null, leftNote: null },
+  });
+  revalidatePath(`/panel/uyeler/${memberId}`);
+  revalidatePath("/panel");
+}

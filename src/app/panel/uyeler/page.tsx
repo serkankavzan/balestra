@@ -75,7 +75,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
                   <td><Link href={`/panel/uyeler/${m.id}`} className="font-medium text-brand-600">{m.firstName} {m.lastName}</Link></td>
                   <td>{m.branch.name}</td>
                   <td>{m.group?.name ?? "-"}</td>
-                  <td>{m.status === "ACTIVE" ? <span className="badge bg-emerald-100 text-emerald-800">Aktif</span> : <span className="badge bg-slate-100 text-slate-600">Pasif</span>}</td>
+                  <td>{m.leftAt ? <span className="badge bg-red-100 text-red-800">Ayrıldı</span> : m.status === "ACTIVE" ? <span className="badge bg-emerald-100 text-emerald-800">Aktif</span> : <span className="badge bg-slate-100 text-slate-600">Pasif</span>}</td>
                   <td>{fmtDate(m.startDate)}</td>
                   <td>{late ? <span className="badge bg-red-100 text-red-800">{late} gecikmiş</span> : m.invoices.length ? <span className="badge bg-amber-100 text-amber-800">{m.invoices.length} açık</span> : "-"}</td>
                 </tr>

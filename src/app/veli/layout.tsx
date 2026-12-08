@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { parentHasActiveChild, requireUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/logout-button";
 
 export default async function ParentLayout({ children }: LayoutProps<"/veli">) {
   const user = await requireUser(["PARENT"]);
+  if (!(await parentHasActiveChild(user.id))) {
+    redirect("/giris?durum=pasif");
+  }
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-slate-50 pb-20">
       <header className="sticky top-0 z-10 flex items-center justify-between bg-brand-600 px-4 py-3 text-white">

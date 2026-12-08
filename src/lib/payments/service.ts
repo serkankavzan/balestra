@@ -21,7 +21,7 @@ export async function startParentCheckout(opts: {
       id: { in: opts.invoiceIds },
       clubId: parent.clubId,
       status: "OPEN",
-      member: { guardians: { some: { userId: parent.id } } },
+      member: { status: "ACTIVE", guardians: { some: { userId: parent.id } } },
     },
     include: { member: true },
   });

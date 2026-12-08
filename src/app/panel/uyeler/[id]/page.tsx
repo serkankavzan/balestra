@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
-import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberFee, setMemberStatus } from "../../actions";
+import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
+import { LeftButton } from "./left-button";
 import { GuardianForm } from "./guardian-form";
 import { ResetPasswordButton } from "./reset-password";
 
@@ -21,6 +22,9 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
   if (!member) notFound();
   const open = member.invoices.filter((i) => i.status === "OPEN");
   const back = `/panel/uyeler/${member.id}`;
+  const now = new Date();
+  const thisMonthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+  const futureOpen = open.filter((i) => i.dueDate > thisMonthEnd).length;
 
   return (
     <div className="space-y-6">
@@ -41,10 +45,30 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
             </p>
           )}
         </div>
-        <form action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}>
-          <button className="btn-secondary">{member.status === "ACTIVE" ? "Pasife al" : "Aktif yap"}</button>
-        </form>
+        {member.leftAt ? null : (
+          <div className="flex flex-wrap items-start gap-3">
+            <LeftButton memberId={member.id} name={`${member.firstName} ${member.lastName}`}
+              guardianCount={member.guardians.length} futureCount={futureOpen} />
+            <form action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}>
+              <button className="btn-secondary h-12 rounded-xl">{member.status === "ACTIVE" ? "Pasife al" : "Aktif yap"}</button>
+            </form>
+          </div>
+        )}
       </div>
+
+      {member.leftAt && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-slate-100 p-5">
+          <div>
+            <p className="text-lg font-bold">Bu sporcu {fmtDate(member.leftAt)} tarihinde kulüpten ayrıldı.</p>
+            <p className="text-sm text-slate-600">
+              Veli portalında görünmüyor.{member.leftNote && <> Not: {member.leftNote}</>}
+            </p>
+          </div>
+          <form action={undoMemberLeft.bind(null, member.id)}>
+            <button className="btn-secondary h-12 rounded-xl px-5">Geri al (tekrar aktif yap)</button>
+          </form>
+        </div>
+      )}
 
       <form action={setMemberFee} className="card flex flex-wrap items-end gap-3">
         <input type="hidden" name="memberId" value={member.id} />

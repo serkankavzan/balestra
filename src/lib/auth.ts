@@ -69,6 +69,12 @@ export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
   return user;
 }
 
+/** Veli portalına yalnızca en az bir aktif sporcusu olan veliler girebilir. */
+export async function parentHasActiveChild(userId: string): Promise<boolean> {
+  const n = await db.member.count({ where: { status: "ACTIVE", guardians: { some: { userId } } } });
+  return n > 0;
+}
+
 export function homeFor(role: Role) {
   return role === "PARENT" ? "/veli" : "/panel";
 }

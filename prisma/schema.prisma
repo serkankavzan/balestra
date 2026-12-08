@@ -135,6 +135,8 @@ model Member {
   status    MemberStatus   @default(ACTIVE)
   startDate DateTime       @db.Date
   endDate   DateTime?      @db.Date
+  leftAt    DateTime?      @db.Date
+  leftNote  String?
   createdAt DateTime       @default(now())
   guardians Guardian[]
   invoices  Invoice[]

@@ -13,7 +13,7 @@ export default async function ParentHome() {
   // Bu ayın sonuna kadar vadesi gelenler ödenebilir; ileri tarihliler ayrıca sayılır
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
   const children = await db.member.findMany({
-    where: { guardians: { some: { userId: user.id } } },
+    where: { status: "ACTIVE", guardians: { some: { userId: user.id } } },
     include: {
       group: true,
       branch: true,

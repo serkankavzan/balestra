@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Ödeme geçmişi" };
 export default async function History() {
   const user = await requireUser(["PARENT"]);
   const invoices = await db.invoice.findMany({
-    where: { status: "PAID", member: { guardians: { some: { userId: user.id } } } },
+    where: { status: "PAID", member: { status: "ACTIVE", guardians: { some: { userId: user.id } } } },
     include: { member: true, payment: true },
     orderBy: { paidAt: "desc" },
     take: 100,

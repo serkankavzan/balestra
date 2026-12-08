@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createSession, destroySession, homeFor, verifyPassword } from "@/lib/auth";
+import { createSession, destroySession, homeFor, verifyPassword, parentHasActiveChild } from "@/lib/auth";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -18,6 +18,9 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const user = await db.user.findUnique({ where: { email: parsed.data.email } });
   if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return { error: "E-posta veya şifre hatalı." };
+  }
+  if (user.role === "PARENT" && !(await parentHasActiveChild(user.id))) {
+    return { error: "Kulüpte aktif sporcu kaydınız bulunmuyor. Bilgi için kulüple iletişime geçin." };
   }
   await createSession(user.id);
   redirect(homeFor(user.role));
