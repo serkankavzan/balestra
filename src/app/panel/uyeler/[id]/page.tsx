@@ -2,16 +2,22 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
-import { cancelInvoice, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
+import { cancelInvoice, deleteDocument, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
 import { LeftButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
 import { getCatalog } from "@/lib/catalog-server";
 import { GuardianForm } from "./guardian-form";
 import { ResetPasswordButton } from "./reset-password";
+import { ProfileSection } from "./profile-section";
+import { DocUpload } from "./doc-upload";
+import { addDays, daysLabel, docKindLabel, todayTR } from "@/lib/profile";
+import { fmtTime } from "@/lib/events";
 
-export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[id]">) {
+export default async function MemberPage({ params, searchParams }: PageProps<"/panel/uyeler/[id]">) {
   const user = await requireUser(STAFF_ROLES);
   const { id } = await params;
+  const sp = await searchParams;
+  const since = addDays(todayTR(), -27);
   const member = await db.member.findFirst({
     where: { id, clubId: user.clubId },
     include: {
@@ -20,10 +26,16 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
       guardians: { include: { user: true } },
       invoices: { orderBy: { dueDate: "desc" } },
       lessonPackages: { include: { uses: { orderBy: { date: "desc" } } }, orderBy: { createdAt: "desc" } },
+      documents: { select: { id: true, kind: true, title: true, fileName: true, size: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      attendance: { where: { date: { gte: since } }, orderBy: { date: "desc" } },
+      registrations: { include: { event: true }, where: { event: { startsAt: { gte: since } } } },
+      coachSlots: { include: { coach: true }, where: { startsAt: { gte: since } }, orderBy: { startsAt: "asc" } },
     },
   });
   if (!member) notFound();
   const catalog = await getCatalog(user.clubId);
+  const groups = await db.trainingGroup.findMany({ where: { clubId: user.clubId, branchId: member.branchId }, orderBy: { name: "asc" } });
+  const presentDays = member.attendance.filter((a) => a.present);
   const open = member.invoices.filter((i) => i.status === "OPEN");
   const back = `/panel/uyeler/${member.id}`;
   const now = new Date();
@@ -83,6 +95,53 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
         <p className="flex-1 text-xs text-slate-500">Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.</p>
         <button className="btn-secondary">Kaydet</button>
       </form>
+
+      <section className="card space-y-3">
+        <h2 className="text-lg font-semibold">Yoklama (son 4 hafta)</h2>
+        <p className="text-sm text-slate-600">
+          Antrenman günleri: <b>{daysLabel(member.trainingDays)}</b> · Son 4 haftada <b>{presentDays.length}</b> kez geldi
+          {member.attendance.length > presentDays.length && <>, {member.attendance.length - presentDays.length} kez gelmedi</>}.
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {member.attendance.map((a) => (
+            <span key={a.id} className={`rounded-lg px-2 py-1 text-xs font-medium ${a.present ? "bg-emerald-100 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+              {fmtDate(a.date).slice(0, 5)} {a.present ? "✓" : "✕"}
+            </span>
+          ))}
+          {member.attendance.length === 0 && <span className="text-sm text-slate-500">Henüz yoklama alınmadı.</span>}
+        </div>
+      </section>
+
+      <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
+
+      <section className="card space-y-3">
+        <h2 className="text-lg font-semibold">Belgeler ve Sözleşmeler</h2>
+        {member.documents.length > 0 && (
+          <ul className="divide-y divide-slate-100">
+            {member.documents.map((d) => (
+              <li key={d.id} className="flex items-center gap-3 py-2">
+                <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold">{docKindLabel(d.kind)}</span>
+                <a href={`/api/belge/${d.id}`} target="_blank" className="flex-1 font-medium text-brand-700 hover:underline">{d.title}</a>
+                <span className="text-xs text-slate-500">{fmtDate(d.createdAt)} · {Math.ceil(d.size / 1024)} KB</span>
+                <form action={deleteDocument.bind(null, d.id)}><button className="text-xs text-slate-400 hover:text-accent-500">Sil</button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <DocUpload memberId={member.id} />
+      </section>
+
+      {(member.registrations.length > 0 || member.coachSlots.length > 0) && (
+        <section className="card space-y-2">
+          <h2 className="text-lg font-semibold">Müsabakalar ve Özel Ders Randevuları</h2>
+          {member.registrations.map((r) => (
+            <p key={r.id} className="text-sm">🏆 <b>{r.event.title}</b> · {fmtDate(r.event.startsAt)} · veli “Gideceğim” dedi</p>
+          ))}
+          {member.coachSlots.map((c) => (
+            <p key={c.id} className="text-sm">🎓 Özel ders · {c.coach.name} · {fmtDate(c.startsAt)} {fmtTime(c.startsAt)}</p>
+          ))}
+        </section>
+      )}
 
       {!member.leftAt && (
         <ChargePicker

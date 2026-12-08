@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { addCoach } from "../actions";
+
+export const metadata: Metadata = { title: "Özel Ders Hocaları" };
+
+export default async function CoachesPage() {
+  const user = await requireUser(STAFF_ROLES);
+  const now = new Date();
+  const [coaches, branches] = await Promise.all([
+    db.coach.findMany({
+      where: { clubId: user.clubId },
+      include: {
+        branch: true,
+        _count: { select: { slots: { where: { startsAt: { gte: now }, memberId: null } } } },
+        slots: { where: { startsAt: { gte: now }, memberId: { not: null } }, select: { id: true } },
+      },
+      orderBy: [{ active: "desc" }, { name: "asc" }],
+    }),
+    db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
+  ]);
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Özel Ders Hocaları</h1>
+        <p className="text-slate-500">Hocaya dokunun, boş saatlerini açın. Veliler bu saatleri veli portalından seçip kapatır.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {coaches.map((c) => (
+          <Link key={c.id} href={`/panel/hocalar/${c.id}`} className={`flex min-h-28 flex-col justify-between rounded-2xl p-4 text-white shadow-sm active:scale-[0.98] ${c.active ? "bg-violet-600" : "bg-slate-400"}`}>
+            <b className="text-lg leading-tight">{c.name}</b>
+            <span className="text-sm text-white/85">
+              {c.branch?.name ?? "Tüm şubeler"}<br />{c._count.slots} boş saat · {c.slots.length} randevu{!c.active && " · pasif"}
+            </span>
+          </Link>
+        ))}
+      </div>
+      <form action={addCoach} className="card grid gap-3 sm:grid-cols-4 sm:items-end">
+        <h2 className="text-lg font-semibold sm:col-span-4">Yeni Hoca Ekle</h2>
+        <div><label className="label">Ad soyad *</label><input name="name" required className="input h-12" /></div>
+        <div><label className="label">Telefon</label><input name="phone" type="tel" className="input h-12" /></div>
+        <div>
+          <label className="label">Şube</label>
+          <select name="branchId" className="input h-12">
+            <option value="">Tüm şubeler</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </div>
+        <button className="btn-primary h-12 rounded-xl text-base">Hocayı Ekle</button>
+      </form>
+    </div>
+  );
+}

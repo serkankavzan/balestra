@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { PaymentError, startParentCheckout } from "@/lib/payments/service";
@@ -97,4 +98,47 @@ export async function updatePhone(_prev: ProfileState, formData: FormData): Prom
   if (phone && !/^[+0-9 ()-]{10,20}$/.test(phone)) return { error: "Telefon numarası geçersiz." };
   await db.user.update({ where: { id: user.id }, data: { phone: phone || null } });
   return { ok: "Telefon kaydedildi." };
+}
+
+async function myActiveChild(userId: string, memberId: string) {
+  return db.member.findFirst({ where: { id: memberId, status: "ACTIVE", guardians: { some: { userId } } } });
+}
+
+/** Müsabakaya "Gideceğim" / "Vazgeç". */
+export async function toggleGoing(eventId: string, memberId: string) {
+  const user = await requireUser(["PARENT"]);
+  const child = await myActiveChild(user.id, memberId);
+  const event = await db.event.findFirst({ where: { id: eventId, clubId: user.clubId, kind: "MUSABAKA" } });
+  if (!child || !event) return;
+  const existing = await db.eventRegistration.findUnique({ where: { eventId_memberId: { eventId, memberId } } });
+  if (existing) await db.eventRegistration.delete({ where: { id: existing.id } });
+  else await db.eventRegistration.create({ data: { eventId, memberId } });
+  revalidatePath("/veli/takvim");
+}
+
+/** Hocanın boş saatini sporcu için kapatır. Pakette kalan ders yoksa izin vermez. */
+export async function bookSlot(slotId: string, memberId: string) {
+  const user = await requireUser(["PARENT"]);
+  const child = await myActiveChild(user.id, memberId);
+  if (!child) redirect("/veli/dersler");
+  const packages = await db.lessonPackage.findMany({ where: { memberId }, include: { _count: { select: { uses: true } } } });
+  const left = packages.reduce((n, p) => n + Math.max(0, p.total - p._count.uses), 0);
+  const upcoming = await db.coachSlot.count({ where: { memberId, startsAt: { gte: new Date() } } });
+  if (left - upcoming <= 0) redirect("/veli/dersler?hata=paket");
+  const r = await db.coachSlot.updateMany({
+    where: { id: slotId, memberId: null, startsAt: { gt: new Date() }, coach: { clubId: user.clubId, active: true } },
+    data: { memberId, bookedAt: new Date() },
+  });
+  redirect(r.count ? "/veli/dersler?ayrildi=1" : "/veli/dersler?hata=dolu");
+}
+
+/** Veli, dersten en az 24 saat önce rezervasyonu iptal edebilir. */
+export async function cancelBooking(slotId: string) {
+  const user = await requireUser(["PARENT"]);
+  const limit = new Date(Date.now() + 24 * 3600_000);
+  const slot = await db.coachSlot.findFirst({
+    where: { id: slotId, startsAt: { gt: limit }, member: { guardians: { some: { userId: user.id } } } },
+  });
+  if (slot) await db.coachSlot.update({ where: { id: slot.id }, data: { memberId: null, bookedAt: null } });
+  redirect(slot ? "/veli/dersler?iptal=1" : "/veli/dersler?hata=gec");
 }

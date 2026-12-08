@@ -51,6 +51,9 @@ model Club {
   chargeItems ChargeItem[]
   lessonPackages LessonPackage[]
   events      Event[]
+  documents   MemberDocument[]
+  attendance  Attendance[]
+  coaches     Coach[]
 }
 
 model Branch {
@@ -62,6 +65,7 @@ model Branch {
   groups  TrainingGroup[]
   members Member[]
   events  Event[]
+  coaches Coach[]
 
   @@unique([clubId, name])
 }
@@ -141,10 +145,19 @@ model Member {
   endDate   DateTime?      @db.Date
   leftAt    DateTime?      @db.Date
   leftNote  String?
+  /// Antrenmana gelebildiği günler: 1=Pazartesi … 7=Pazar
+  trainingDays Int[]    @default([])
+  licenseNo         String?
+  licenseValidUntil DateTime? @db.Date
   createdAt DateTime       @default(now())
   guardians Guardian[]
   invoices  Invoice[]
   lessonPackages LessonPackage[]
+  documents MemberDocument[]
+  attendance Attendance[]
+  events     Event[]
+  registrations EventRegistration[]
+  coachSlots CoachSlot[]
 
   @@index([clubId, status])
 }
@@ -257,9 +270,89 @@ model Event {
   kind     String
   title    String
   startsAt DateTime
+  /// Çok günlü müsabakalarda son gün
+  endDate  DateTime? @db.Date
+  /// Müsabakalar için: ULUSAL veya ULUSLARARASI
+  scope    String?
+  /// Özel ders etkinliği hangi sporcu için
+  memberId String?
+  member   Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)
   location String?
   note     String?
   createdAt DateTime @default(now())
+  registrations EventRegistration[]
 
   @@index([clubId, startsAt])
+}
+
+model EventRegistration {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, memberId])
+}
+
+model MemberDocument {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id])
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  /// SOZLESME, LISANS, SAGLIK, DIGER
+  kind      String
+  title     String
+  fileName  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([memberId])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id])
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  present   Boolean
+  createdAt DateTime @default(now())
+
+  @@unique([memberId, date])
+  @@index([clubId, date])
+}
+
+model Coach {
+  id        String      @id @default(cuid())
+  clubId    String
+  club      Club        @relation(fields: [clubId], references: [id])
+  branchId  String?
+  branch    Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  name      String
+  phone     String?
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  slots     CoachSlot[]
+}
+
+/// Hocanın özel ders için açtığı boş saat. memberId doluysa veli tarafından kapatılmıştır.
+model CoachSlot {
+  id          String    @id @default(cuid())
+  coachId     String
+  coach       Coach     @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  durationMin Int       @default(60)
+  memberId    String?
+  member      Member?   @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  bookedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([coachId, startsAt])
+  @@index([startsAt])
 }

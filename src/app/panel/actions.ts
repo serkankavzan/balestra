@@ -10,6 +10,7 @@ import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { createLessonPackage } from "@/lib/lessons";
 import { recordManualPayment } from "@/lib/payments/service";
 import { createMonthlyDues } from "@/lib/dues";
+import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
 
 const optionalDate = z
   .string()
@@ -353,8 +354,11 @@ const eventSchema = z.object({
   kind: z.enum(["ANTRENMAN", "MUSABAKA", "OZEL_DERS", "TATIL", "DIGER"]),
   title: z.string().trim().min(2).max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   time: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
+  scope: z.enum(["ULUSAL", "ULUSLARARASI"]).optional().or(z.literal("")),
   branchId: z.string().optional(),
+  memberId: z.string().optional(),
   location: z.string().trim().max(120).optional(),
   note: z.string().trim().max(300).optional(),
 });
@@ -367,15 +371,25 @@ export async function addEvent(_prev: EventState, formData: FormData): Promise<E
   if (!parsed.success) return { error: "Başlık ve tarihi girin." };
   const d = parsed.data;
   const branch = d.branchId ? await db.branch.findFirst({ where: { id: d.branchId, clubId: user.clubId } }) : null;
+  const member = d.kind === "OZEL_DERS" && d.memberId
+    ? await db.member.findFirst({ where: { id: d.memberId, clubId: user.clubId } })
+    : null;
+  if (d.kind === "OZEL_DERS" && !member) return { error: "Özel ders için sporcu seçin." };
+  if (d.kind === "MUSABAKA" && !d.scope) return { error: "Müsabaka ulusal mı uluslararası mı, seçin." };
+  if (d.endDate && d.endDate < d.date) return { error: "Bitiş günü başlangıçtan önce olamaz." };
   // Türkiye saati (UTC+3) olarak kaydedilir
   const startsAt = new Date(`${d.date}T${d.time || "00:00"}:00+03:00`);
   await db.event.create({
     data: {
       clubId: user.clubId,
-      branchId: branch?.id ?? null,
+      // Müsabakalar tüm velilere görünür; özel ders sporcunun şubesine bağlanır
+      branchId: d.kind === "MUSABAKA" ? null : member ? member.branchId : branch?.id ?? null,
       kind: d.kind,
       title: d.title,
       startsAt,
+      endDate: d.kind === "MUSABAKA" && d.endDate ? new Date(`${d.endDate}T00:00:00Z`) : null,
+      scope: d.kind === "MUSABAKA" ? d.scope || null : null,
+      memberId: member?.id ?? null,
       location: d.location || null,
       note: d.note || null,
     },
@@ -388,4 +402,169 @@ export async function deleteEvent(eventId: string) {
   const user = await requireUser(STAFF_ROLES);
   await db.event.deleteMany({ where: { id: eventId, clubId: user.clubId } });
   revalidatePath("/panel/takvim");
+}
+
+export async function removeRegistration(regId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.eventRegistration.deleteMany({ where: { id: regId, event: { clubId: user.clubId } } });
+  revalidatePath("/panel/takvim");
+}
+
+// ---- Sporcu profili ----
+
+const opt = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim();
+  return s ? s.slice(0, 200) : null;
+};
+
+export async function updateMemberProfile(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const memberId = String(formData.get("memberId") ?? "");
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+  if (!member) return;
+  const groupId = String(formData.get("groupId") ?? "");
+  const group = groupId ? await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId } }) : null;
+  const days = [...new Set(formData.getAll("day").map(Number).filter((n) => n >= 1 && n <= 7))].sort();
+  await db.member.update({
+    where: { id: member.id },
+    data: {
+      groupId: group?.id ?? null,
+      trainingDays: days,
+      licenseNo: opt(formData.get("licenseNo")),
+      licenseValidUntil: parseDateInput(formData.get("licenseValidUntil")),
+      birthDate: parseDateInput(formData.get("birthDate")),
+      memberGroup: opt(formData.get("memberGroup")),
+      school: opt(formData.get("school")),
+      phone: opt(formData.get("phone")),
+      email: opt(formData.get("email")),
+      address: opt(formData.get("address")),
+      motherName: opt(formData.get("motherName")),
+      motherPhone: opt(formData.get("motherPhone")),
+      fatherName: opt(formData.get("fatherName")),
+      fatherPhone: opt(formData.get("fatherPhone")),
+      emergencyName: opt(formData.get("emergencyName")),
+      emergencyPhone: opt(formData.get("emergencyPhone")),
+      emergencyRelation: opt(formData.get("emergencyRelation")),
+    },
+  });
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  redirect(`/panel/uyeler/${member.id}?kaydedildi=1#bilgiler`);
+}
+
+export type DocState = { error?: string; ok?: string };
+
+export async function uploadDocument(_prev: DocState, formData: FormData): Promise<DocState> {
+  const user = await requireUser(STAFF_ROLES);
+  const memberId = String(formData.get("memberId") ?? "");
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+  if (!member) return { error: "Sporcu bulunamadı." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Dosya seçin." };
+  if (file.size > MAX_DOC_BYTES) return { error: "Dosya en fazla 4 MB olabilir." };
+  if (!DOC_TYPES.includes(file.type)) return { error: "Yalnızca PDF, JPG veya PNG yüklenebilir." };
+  const kind = DOC_KINDS.some((k) => k.key === formData.get("kind")) ? String(formData.get("kind")) : "DIGER";
+  const title = opt(formData.get("title")) ?? docKindLabel(kind);
+  await db.memberDocument.create({
+    data: {
+      clubId: user.clubId,
+      memberId: member.id,
+      kind,
+      title,
+      fileName: file.name.slice(0, 150),
+      mimeType: file.type,
+      size: file.size,
+      data: new Uint8Array(await file.arrayBuffer()),
+    },
+  });
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  return { ok: "Belge yüklendi; veli portalında da görünür." };
+}
+
+export async function deleteDocument(docId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const doc = await db.memberDocument.findFirst({ where: { id: docId, clubId: user.clubId }, select: { id: true, memberId: true } });
+  if (!doc) return;
+  await db.memberDocument.delete({ where: { id: doc.id } });
+  revalidatePath(`/panel/uyeler/${doc.memberId}`);
+}
+
+// ---- Yoklama ----
+
+export async function saveAttendance(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const date = parseDateInput(formData.get("date"));
+  const back = String(formData.get("back") ?? "/panel/yoklama");
+  if (!date) redirect(back);
+  const listed = formData.getAll("memberId").map(String);
+  const present = new Set(formData.getAll("present").map(String));
+  const members = await db.member.findMany({ where: { id: { in: listed }, clubId: user.clubId }, select: { id: true } });
+  await db.$transaction(
+    members.map((m) =>
+      db.attendance.upsert({
+        where: { memberId_date: { memberId: m.id, date } },
+        update: { present: present.has(m.id) },
+        create: { clubId: user.clubId, memberId: m.id, date, present: present.has(m.id) },
+      }),
+    ),
+  );
+  const url = new URL(back, "http://x");
+  url.searchParams.set("kaydedildi", String(present.size));
+  redirect(url.pathname + url.search);
+}
+
+// ---- Özel ders hocaları ----
+
+export async function addCoach(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const name = opt(formData.get("name"));
+  if (!name) return;
+  const branchId = String(formData.get("branchId") ?? "");
+  const branch = branchId ? await db.branch.findFirst({ where: { id: branchId, clubId: user.clubId } }) : null;
+  await db.coach.create({ data: { clubId: user.clubId, name, phone: opt(formData.get("phone")), branchId: branch?.id ?? null } });
+  revalidatePath("/panel/hocalar");
+}
+
+export async function setCoachActive(coachId: string, active: boolean) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.coach.updateMany({ where: { id: coachId, clubId: user.clubId }, data: { active } });
+  revalidatePath("/panel/hocalar");
+}
+
+/** Seçilen gün(ler) ve saatler için boş özel ders saatleri açar. */
+export async function addCoachSlots(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const coachId = String(formData.get("coachId") ?? "");
+  const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId } });
+  const date = parseDateInput(formData.get("date"));
+  const times = formData.getAll("time").map(String).filter((t) => /^\d{2}:\d{2}$/.test(t));
+  const weeks = Math.min(12, Math.max(1, Number(formData.get("weeks") ?? 1) || 1));
+  const duration = [30, 45, 60, 90].includes(Number(formData.get("duration"))) ? Number(formData.get("duration")) : 60;
+  const back = `/panel/hocalar/${coachId}`;
+  if (!coach || !date || times.length === 0) redirect(`${back}?hata=1`);
+  const ymd = date.toISOString().slice(0, 10);
+  const data = [];
+  for (let w = 0; w < weeks; w++) {
+    for (const t of times) {
+      const startsAt = new Date(new Date(`${ymd}T${t}:00+03:00`).getTime() + w * 7 * 86_400_000);
+      data.push({ coachId: coach.id, startsAt, durationMin: duration });
+    }
+  }
+  const r = await db.coachSlot.createMany({ data, skipDuplicates: true });
+  redirect(`${back}?eklendi=${r.count}`);
+}
+
+export async function deleteCoachSlot(slotId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const slot = await db.coachSlot.findFirst({ where: { id: slotId, coach: { clubId: user.clubId } } });
+  if (!slot) return;
+  await db.coachSlot.delete({ where: { id: slot.id } });
+  revalidatePath(`/panel/hocalar/${slot.coachId}`);
+}
+
+export async function releaseCoachSlot(slotId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const slot = await db.coachSlot.findFirst({ where: { id: slotId, coach: { clubId: user.clubId } } });
+  if (!slot) return;
+  await db.coachSlot.update({ where: { id: slot.id }, data: { memberId: null, bookedAt: null } });
+  revalidatePath(`/panel/hocalar/${slot.coachId}`);
 }

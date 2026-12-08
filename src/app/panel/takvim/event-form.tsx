@@ -11,18 +11,31 @@ export function EventForm({ branches }: { branches: { id: string; name: string }
     <form action={action} className="card space-y-4">
       <h2 className="text-lg font-semibold">Takvime Ekle</h2>
       <input type="hidden" name="kind" value={kind} />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {EVENT_KINDS.map((k) => (
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {EVENT_KINDS.filter((k) => k.key !== "OZEL_DERS").map((k) => (
           <button key={k.key} type="button" onClick={() => setKind(k.key)}
             className={`h-14 rounded-2xl text-base font-semibold text-white transition ${k.color} ${kind === k.key ? "ring-4 ring-offset-2 ring-brand-100" : "opacity-50"}`}>
             {k.label}
           </button>
         ))}
       </div>
+      {kind === "MUSABAKA" && (
+        <div className="grid grid-cols-2 gap-2">
+          {[["ULUSAL", "Ulusal"], ["ULUSLARARASI", "Uluslararası"]].map(([v, l]) => (
+            <label key={v} className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 font-semibold text-slate-600 has-checked:border-amber-500 has-checked:bg-amber-500 has-checked:text-white">
+              <input type="radio" name="scope" value={v} defaultChecked={v === "ULUSAL"} className="sr-only" />{l}
+            </label>
+          ))}
+          <p className="col-span-2 text-xs text-slate-500">Müsabakalar tüm velilere görünür; veliler “Gideceğim” diyebilir.</p>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="sm:col-span-2"><label className="label">Başlık *</label><input name="title" required className="input h-12 text-base" placeholder="Örn. Türkiye Şampiyonası" /></div>
         <div><label className="label">Tarih *</label><input name="date" type="date" required className="input h-12 text-base" /></div>
         <div><label className="label">Saat</label><input name="time" type="time" className="input h-12 text-base" /></div>
+        {kind === "MUSABAKA" ? (
+          <div><label className="label">Bitiş günü (çok günlüyse)</label><input name="endDate" type="date" className="input h-12 text-base" /></div>
+        ) : (
         <div>
           <label className="label">Şube</label>
           <select name="branchId" className="input h-12 text-base">
@@ -30,6 +43,7 @@ export function EventForm({ branches }: { branches: { id: string; name: string }
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
+        )}
         <div><label className="label">Yer</label><input name="location" className="input h-12 text-base" /></div>
         <div className="sm:col-span-2"><label className="label">Not</label><input name="note" className="input h-12 text-base" /></div>
       </div>

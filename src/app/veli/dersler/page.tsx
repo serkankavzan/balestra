@@ -4,11 +4,14 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/components/format";
 import { remaining } from "@/lib/lessons";
+import { Booking } from "./booking";
 
 export const metadata: Metadata = { title: "Özel Ders Takip" };
 
-export default async function ParentLessons() {
+export default async function ParentLessons({ searchParams }: PageProps<"/veli/dersler">) {
   const user = await requireUser(["PARENT"]);
+  const sp = await searchParams;
+  const now = new Date();
   const children = await db.member.findMany({
     where: { status: "ACTIVE", guardians: { some: { userId: user.id } } },
     include: {
@@ -27,6 +30,9 @@ export default async function ParentLessons() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Özel Ders Takip</h1>
+      <Booking clubId={user.clubId} sp={sp} now={now}
+        kids={children.map((c) => ({ id: c.id, firstName: c.firstName, branchId: c.branchId, left: c.lessonPackages.reduce((n, p) => n + remaining(p), 0) }))} />
+      <h2 className="pt-2 text-lg font-semibold">Paketlerim</h2>
       {children.map((c) => (
         <section key={c.id} className="space-y-3">
           <h2 className="font-semibold text-slate-700">{c.firstName} {c.lastName}</h2>

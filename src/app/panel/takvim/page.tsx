@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { dayKey, fmtDay, fmtTime, kindOf, hoursAgo } from "@/lib/events";
-import { deleteEvent } from "../actions";
+import { deleteEvent, removeRegistration } from "../actions";
 import { EventForm } from "./event-form";
 
 export const metadata: Metadata = { title: "Takvim" };
@@ -12,7 +12,7 @@ export default async function CalendarPage() {
   const from = hoursAgo(24);
   const [branches, events] = await Promise.all([
     db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
-    db.event.findMany({ where: { clubId: user.clubId, startsAt: { gte: from } }, include: { branch: true }, orderBy: { startsAt: "asc" }, take: 200 }),
+    db.event.findMany({ where: { clubId: user.clubId, startsAt: { gte: from } }, include: { branch: true, member: true, registrations: { include: { member: true } } }, orderBy: { startsAt: "asc" }, take: 200 }),
   ]);
   const days = new Map<string, typeof events>();
   for (const e of events) days.set(dayKey(e.startsAt), [...(days.get(dayKey(e.startsAt)) ?? []), e]);
@@ -36,10 +36,24 @@ export default async function CalendarPage() {
                   <div key={e.id} className="card flex items-center gap-4">
                     <span className={`rounded-xl px-3 py-1 text-sm font-semibold text-white ${kind.color}`}>{kind.label}</span>
                     <div className="flex-1">
-                      <p className="font-semibold">{e.title}</p>
-                      <p className="text-sm text-slate-500">
-                        {[fmtTime(e.startsAt), e.branch?.name ?? "Tüm şubeler", e.location, e.note].filter(Boolean).join(" · ")}
+                      <p className="font-semibold">
+                        {e.title}
+                        {e.scope && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{e.scope === "ULUSLARARASI" ? "Uluslararası" : "Ulusal"}</span>}
                       </p>
+                      <p className="text-sm text-slate-500">
+                        {[e.endDate ? `→ ${fmtDay(e.endDate)}` : null, fmtTime(e.startsAt), e.member ? `${e.member.firstName} ${e.member.lastName}` : e.branch?.name ?? "Tüm şubeler", e.location, e.note].filter(Boolean).join(" · ")}
+                      </p>
+                      {e.kind === "MUSABAKA" && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+                          <b>{e.registrations.length} sporcu gidiyor</b>
+                          {e.registrations.map((r) => (
+                            <span key={r.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5">
+                              {r.member.firstName} {r.member.lastName}
+                              <form action={removeRegistration.bind(null, r.id)}><button className="text-slate-400 hover:text-accent-500" aria-label="Çıkar">✕</button></form>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <form action={deleteEvent.bind(null, e.id)}><button className="text-sm text-slate-400 hover:text-accent-500">Sil</button></form>
                   </div>
