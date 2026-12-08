@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fromKurus, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
 import { markInvoicesPaid } from "../actions";
 import { GenerateDuesForm } from "./generate-form";
@@ -25,7 +25,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
 
   const where: Prisma.InvoiceWhereInput = { clubId: user.clubId };
   if (tab === "acik") where.status = "OPEN";
-  if (tab === "gecikmis") Object.assign(where, { status: "OPEN", dueDate: { lt: today } });
+  if (tab === "gecikmis") Object.assign(where, { status: "OPEN", dueDate: { lt: overdueCutoff(today) } });
   if (tab === "odendi") where.status = "PAID";
 
   const invoices = await db.invoice.findMany({

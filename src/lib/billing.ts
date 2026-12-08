@@ -54,13 +54,30 @@ export function startOfDayUTC(date: Date): Date {
 
 export type InvoiceLike = { status: "OPEN" | "PAID" | "CANCELLED"; dueDate: Date };
 
+/** Aidat her ayın 5'ine kadar ödenir: o tarihten önceki son günler 5'e çekilir. */
+
+export function effectiveDueDate(dueDate: Date): Date {
+  const day = Math.max(dueDate.getUTCDate(), DEFAULT_DUE_DAY);
+  return new Date(Date.UTC(dueDate.getUTCFullYear(), dueDate.getUTCMonth(), day));
+}
+
+/**
+ * Veritabanı sorguları için: dueDate < overdueCutoff(today) olan açık borçlar gecikmiştir.
+ * Ayın 1–5'i arasında o ayın borçları henüz gecikmiş sayılmaz.
+ */
+export function overdueCutoff(today: Date): Date {
+  const t = startOfDayUTC(today);
+  if (t.getUTCDate() > DEFAULT_DUE_DAY) return t;
+  return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+}
+
 export function isOverdue(invoice: InvoiceLike, today: Date): boolean {
-  return invoice.status === "OPEN" && invoice.dueDate < startOfDayUTC(today);
+  return invoice.status === "OPEN" && effectiveDueDate(invoice.dueDate) < startOfDayUTC(today);
 }
 
 export function daysOverdue(invoice: InvoiceLike, today: Date): number {
   if (!isOverdue(invoice, today)) return 0;
-  const ms = startOfDayUTC(today).getTime() - invoice.dueDate.getTime();
+  const ms = startOfDayUTC(today).getTime() - effectiveDueDate(invoice.dueDate).getTime();
   return Math.round(ms / 86_400_000);
 }
 

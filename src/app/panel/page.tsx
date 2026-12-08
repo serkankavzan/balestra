@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fromKurus, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
 import { fmtDate, money } from "@/components/format";
 import { ActionTile, Icons } from "@/components/action-tile";
 
@@ -15,7 +15,7 @@ export default async function Dashboard() {
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
     db.invoice.findMany({
-      where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: today } },
+      where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: overdueCutoff(today) } },
       include: { member: true },
       orderBy: { dueDate: "asc" },
     }),

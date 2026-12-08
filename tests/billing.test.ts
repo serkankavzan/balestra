@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  daysOverdue, dueDateFor, fromKurus, isOverdue, periodLabel, periodOf, planMonthlyDues, sumKurus, toKurus,
+  daysOverdue, dueDateFor, fromKurus, isOverdue, overdueCutoff, periodLabel, periodOf, planMonthlyDues, sumKurus, toKurus,
 } from "@/lib/billing";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -63,5 +63,29 @@ describe("aylık aidat planı", () => {
   it("üyeye özel aidatı grup aidatından önce kullanır", () => {
     const plan = planMonthlyDues([{ ...base, memberId: "indirimli", monthlyFee: "6000" }], "2026-12", new Set());
     expect(plan[0].amount).toBe("6000.00");
+  });
+});
+
+describe("gecikme kuralı (ayın 5'i)", () => {
+  const d = (s: string) => new Date(s + "T00:00:00Z");
+  const inv = (due: string) => ({ status: "OPEN" as const, dueDate: d(due) });
+
+  it("ayın 1'inde kesilen aidat 5'ine kadar gecikmiş sayılmaz", () => {
+    expect(isOverdue(inv("2026-12-01"), d("2026-12-05"))).toBe(false);
+    expect(isOverdue(inv("2026-12-01"), d("2026-12-06"))).toBe(true);
+    expect(daysOverdue(inv("2026-12-01"), d("2026-12-08"))).toBe(3);
+  });
+
+  it("gelecek ayın aidatı gecikmiş görünmez", () => {
+    expect(isOverdue(inv("2027-01-01"), d("2026-12-08"))).toBe(false);
+    expect(isOverdue(inv("2027-01-05"), d("2027-01-05"))).toBe(false);
+  });
+
+  it("sorgu sınırı isOverdue ile aynı sonucu verir", () => {
+    for (const today of ["2026-12-03", "2026-12-05", "2026-12-06", "2026-12-08", "2027-01-02"]) {
+      for (const due of ["2026-11-01", "2026-11-20", "2026-12-01", "2026-12-05", "2026-12-07", "2027-01-01"]) {
+        expect(d(due) < overdueCutoff(d(today))).toBe(isOverdue(inv(due), d(today)));
+      }
+    }
   });
 });
