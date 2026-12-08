@@ -10,8 +10,7 @@ export const KLOTHO_IMAGES: Record<string, string> = {
   "Eşofman Üst": "v_2_9c7853ec-a06c-4a6d-8b04-da65d0e8960d.jpg",
   "Eşofman Alt": "444_1_d1d368ae-1b32-4420-9a1f-c009cfedf364.jpg",
   "Old Style Sweat": "KB651-1_beb3dbba-d6ca-4535-980b-d69623ba5994.jpg",
-  "BF Beyaz T-shirt": "w5.jpg",
-  "BF Lacivert T-shirt": "mavi_1_5bc7cd56-205a-4ca3-b789-705794c82c2c.jpg",
+  "Seremoni Beyaz T-shirt": "w5.jpg",
   // Ekipman (USA mağazası)
   "350 Nw Eskrim Elbisesi Takım": "M2420-350-NEWTON-ESKRIM-red-1tr.jpg",
   "350 Nw Eskrim Ceket": "Adsiztasarim_14.png",
