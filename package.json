@@ -13,7 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
-    "import:clubon": "tsx scripts/import-clubon.ts"
+    "import:clubon": "tsx scripts/import-clubon.ts",
+    "vercel-build": "prisma generate && prisma migrate deploy && tsx scripts/setup-production.ts && next build"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

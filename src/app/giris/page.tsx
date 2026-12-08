@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser, homeFor } from "@/lib/auth";
@@ -18,6 +19,9 @@ export default async function LoginPage() {
           <p className="text-sm text-slate-500">Kulüp ve veli girişi</p>
         </div>
         <LoginForm />
+        <p className="mt-4 text-center text-xs text-slate-500">
+          <Link href="/" className="hover:text-brand-600">← Portala dön</Link>
+        </p>
       </div>
     </main>
   );

@@ -38,6 +38,16 @@ Canlıya çıkmadan önce bu hesapları silin veya `SEED_ADMIN_PASSWORD` ile far
 3. `APP_URL` dışarıdan erişilebilir adres olmalı; iyzico dönüşü `APP_URL/api/odeme/donus` adresine gelir.
 4. Ödeme sonucu tarayıcıdan gelen bilgiye değil, sunucudan iyzico'ya yapılan sorguya göre kesinleşir.
 
+## Yayına alma (Vercel + Neon)
+
+1. Vercel'de GitHub ile giriş yapın, **Add New → Project** ile bu repoyu içe aktarın.
+2. **Environment Variables**: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (en az 10 karakter; ilk yönetici hesabı), `PAYMENT_PROVIDER=mock`.
+3. Projede **Storage → Create Database → Neon**, bölge **Frankfurt (aws-eu-central-1)**, projeye bağlayın. `DATABASE_URL` otomatik eklenir.
+4. **Deployments → Redeploy**. Derleme sırasında tablolar oluşturulur ve yönetici açılır (`vercel-build`).
+5. Yönetici olarak girip **Veri aktarımı** sayfasından ClubON dosyasını yükleyin.
+
+Uygulama `fra1` (Frankfurt) bölgesinde çalışır (`vercel.json`).
+
 ## Yapı
 
 ```
