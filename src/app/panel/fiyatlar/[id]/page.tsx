@@ -26,7 +26,7 @@ export default async function ItemImagePage({ params }: PageProps<"/panel/fiyatl
       </div>
       <div className="card space-y-4">
         {item.imageVersion ? (
-          <ItemImage item={item} className="aspect-square w-full rounded-xl bg-slate-100" />
+          <ItemImage item={item} className="aspect-square w-full rounded-xl ring-1 ring-slate-100" />
         ) : (
           <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-slate-100 text-slate-400">Görsel yok</div>
         )}

@@ -36,7 +36,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/panel/fiy
                 <div key={i.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
                   {c.key === "KIYAFET" || c.key === "EKIPMAN" ? (
                     <Link href={`/panel/fiyatlar/${i.id}`} title="Görsel" className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xl">
-                      {i.imageVersion ? <ItemImage item={i} className="h-12 w-12" /> : "📷"}
+                      {i.imageVersion ? <ItemImage item={i} className="h-12 w-12 !p-0.5" /> : "📷"}
                     </Link>
                   ) : null}
                   <span className="flex-1 font-medium">{i.name}</span>
