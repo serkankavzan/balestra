@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
-import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberStatus } from "../../actions";
+import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberFee, setMemberStatus } from "../../actions";
 import { GuardianForm } from "./guardian-form";
+import { ResetPasswordButton } from "./reset-password";
 
 export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[id]">) {
   const user = await requireUser(STAFF_ROLES);
@@ -30,11 +31,30 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
             {member.branch.name} · {member.group?.name ?? "Grup yok"} · {fmtDate(member.startDate)} başlangıç
             {member.birthDate && <> · Doğum {fmtDate(member.birthDate)}</>}
           </p>
+          <p className="text-sm text-slate-500">
+            {[member.memberGroup, member.school, member.phone, member.email].filter(Boolean).join(" · ")}
+          </p>
+          {(member.motherName || member.fatherName) && (
+            <p className="text-sm text-slate-500">
+              {member.motherName && <>Anne: {member.motherName}{member.motherPhone && ` (${member.motherPhone})`} </>}
+              {member.fatherName && <>Baba: {member.fatherName}{member.fatherPhone && ` (${member.fatherPhone})`}</>}
+            </p>
+          )}
         </div>
         <form action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}>
           <button className="btn-secondary">{member.status === "ACTIVE" ? "Pasife al" : "Aktif yap"}</button>
         </form>
       </div>
+
+      <form action={setMemberFee} className="card flex flex-wrap items-end gap-3">
+        <input type="hidden" name="memberId" value={member.id} />
+        <div>
+          <label className="label">Aylık aidat (TL)</label>
+          <input className="input w-40" name="monthlyFee" inputMode="decimal" defaultValue={member.monthlyFee?.toString() ?? ""} placeholder={member.group ? member.group.monthlyFee.toString() : ""} />
+        </div>
+        <p className="flex-1 text-xs text-slate-500">Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.</p>
+        <button className="btn-secondary">Kaydet</button>
+      </form>
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Borç ve ödemeler</h2>
@@ -93,6 +113,7 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
               <li key={g.userId} className="py-2">
                 <span className="font-medium">{g.user.name}</span> <span className="text-slate-500">({g.relation})</span>
                 <span className="block text-slate-500">{g.user.email}{g.user.phone && ` · ${g.user.phone}`}</span>
+                <ResetPasswordButton parentId={g.userId} hasPassword={Boolean(g.user.passwordHash)} />
               </li>
             ))}
           </ul>

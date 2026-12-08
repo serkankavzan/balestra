@@ -149,7 +149,8 @@ export async function generateDues(_prev: DuesState, formData: FormData): Promis
     include: { group: true },
   });
   const billed = await db.invoice.findMany({
-    where: { clubId: user.clubId, type: "AİDAT", period },
+    // Herhangi bir aidat/grup ücreti kaydı o dönem için varsa tekrar oluşturulmaz
+    where: { clubId: user.clubId, period, status: { not: "CANCELLED" } },
     select: { memberId: true },
   });
   const plan = planMonthlyDues(
@@ -159,6 +160,7 @@ export async function generateDues(_prev: DuesState, formData: FormData): Promis
       startDate: m.startDate,
       endDate: m.endDate,
       group: m.group ? { name: m.group.name, monthlyFee: m.group.monthlyFee } : null,
+      monthlyFee: m.monthlyFee,
     })),
     period,
     new Set(billed.map((b) => b.memberId)),
@@ -178,4 +180,31 @@ export async function generateDues(_prev: DuesState, formData: FormData): Promis
   revalidatePath("/panel/aidatlar");
   revalidatePath("/panel");
   return { message: `${period} dönemi için ${res.count} aidat oluşturuldu.` };
+}
+
+export type ResetState = { error?: string; password?: string; email?: string };
+
+/** Veliye yeni geçici şifre verir; şifre yalnızca bir kez gösterilir. */
+export async function resetParentPassword(_prev: ResetState, formData: FormData): Promise<ResetState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parentId = String(formData.get("parentId") ?? "");
+  const parent = await db.user.findFirst({ where: { id: parentId, clubId: user.clubId, role: "PARENT" } });
+  if (!parent) return { error: "Veli bulunamadı" };
+  const password = generateTempPassword();
+  await db.$transaction([
+    db.user.update({ where: { id: parent.id }, data: { passwordHash: await hashPassword(password) } }),
+    db.session.deleteMany({ where: { userId: parent.id } }),
+  ]);
+  return { password, email: parent.email };
+}
+
+export async function setMemberFee(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const memberId = String(formData.get("memberId") ?? "");
+  const raw = String(formData.get("monthlyFee") ?? "").trim();
+  await db.member.updateMany({
+    where: { id: memberId, clubId: user.clubId },
+    data: { monthlyFee: raw ? fromKurus(toKurus(raw)) : null },
+  });
+  revalidatePath(`/panel/uyeler/${memberId}`);
 }

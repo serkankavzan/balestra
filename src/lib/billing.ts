@@ -93,6 +93,8 @@ export type DuesCandidate = {
   startDate: Date;
   endDate: Date | null;
   group: { name: string; monthlyFee: string | number | { toString(): string } } | null;
+  /** Üyeye özel aidat; varsa grubun aidatı yerine kullanılır */
+  monthlyFee?: string | number | { toString(): string } | null;
 };
 
 export type PlannedDue = {
@@ -123,7 +125,7 @@ export function planMonthlyDues(
     if (alreadyBilled.has(m.memberId)) continue;
     if (m.startDate > end) continue;
     if (m.endDate && m.endDate < start) continue;
-    const kurus = toKurus(m.group.monthlyFee);
+    const kurus = toKurus(m.monthlyFee ?? m.group.monthlyFee);
     if (kurus <= 0) continue;
     result.push({
       memberId: m.memberId,

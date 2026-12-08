@@ -59,4 +59,9 @@ describe("aylık aidat planı", () => {
     expect(plan[0]).toMatchObject({ amount: "7500.00", period: "2026-12", description: "Aralık 2026 aidatı · ANK GRUP-4" });
     expect(plan[0].dueDate.toISOString().slice(0, 10)).toBe("2026-12-05");
   });
+
+  it("üyeye özel aidatı grup aidatından önce kullanır", () => {
+    const plan = planMonthlyDues([{ ...base, memberId: "indirimli", monthlyFee: "6000" }], "2026-12", new Set());
+    expect(plan[0].amount).toBe("6000.00");
+  });
 });

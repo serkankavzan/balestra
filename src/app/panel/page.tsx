@@ -8,11 +8,12 @@ export default async function Dashboard() {
   const user = await requireUser(STAFF_ROLES);
   const today = startOfDayUTC(new Date());
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
   const [activeMembers, totalMembers, open, overdue, collected, recent] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.member.count({ where: { clubId: user.clubId } }),
-    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN" }, select: { amount: true } }),
+    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
     db.invoice.findMany({
       where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: today } },
       include: { member: true },
@@ -32,7 +33,7 @@ export default async function Dashboard() {
 
   const stats = [
     { label: "Aktif üye", value: `${activeMembers} / ${totalMembers}` },
-    { label: "Açık borç", value: money(fromKurus(sumKurus(open.map((o) => o.amount)))) },
+    { label: "Bu ay dahil açık borç", value: money(fromKurus(sumKurus(open.map((o) => o.amount)))) },
     { label: "Gecikmiş borç", value: `${overdue.length} · ${money(fromKurus(sumKurus(overdue.map((o) => o.amount))))}`, alert: overdue.length > 0 },
     { label: `Bu ay tahsilat (${periodOf(today)})`, value: money(fromKurus(sumKurus(collected.map((c) => c.amount)))) },
   ];

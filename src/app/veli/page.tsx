@@ -9,6 +9,9 @@ export const metadata: Metadata = { title: "Ödemelerim" };
 
 export default async function ParentHome() {
   const user = await requireUser(["PARENT"]);
+  const now = new Date();
+  // Bu ayın sonuna kadar vadesi gelenler ödenebilir; ileri tarihliler ayrıca sayılır
+  const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
   const children = await db.member.findMany({
     where: { guardians: { some: { userId: user.id } } },
     include: {
@@ -19,8 +22,9 @@ export default async function ParentHome() {
     orderBy: { firstName: "asc" },
   });
   const today = new Date();
+  const upcoming = children.flatMap((c) => c.invoices.filter((i) => i.dueDate > monthEnd));
   const items = children.flatMap((c) =>
-    c.invoices.map((i) => ({
+    c.invoices.filter((i) => i.dueDate <= monthEnd).map((i) => ({
       id: i.id,
       child: `${c.firstName} ${c.lastName}`,
       label: i.description ?? i.type,
@@ -46,6 +50,11 @@ export default async function ParentHome() {
         </div>
       ) : (
         <PayForm items={items} />
+      )}
+      {upcoming.length > 0 && (
+        <p className="text-center text-xs text-slate-500">
+          İleri tarihli {upcoming.length} ödeme var; vadesi geldiği ay burada görünecek.
+        </p>
       )}
     </div>
   );

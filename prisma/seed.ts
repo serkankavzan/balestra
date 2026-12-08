@@ -20,7 +20,8 @@ async function main() {
     create: { name: "Balestra Spor", slug: "balestra" },
   });
 
-  const branchData = [
+  const demo = process.env.SEED_DEMO !== "false";
+  const branchData = !demo ? [] : [
     { name: "Ankara", city: "Ankara" },
     { name: "İstanbul", city: "İstanbul" },
     { name: "İzmir", city: "İzmir" },
@@ -31,6 +32,11 @@ async function main() {
     ),
   );
   const [ank, ist] = branches;
+  if (!demo) {
+    await createAdmin(club.id, adminPassword);
+    console.log(`Kulüp ve yönetici hazır (deneme verisi yok). Yönetici: yonetici@balestra.test / ${adminPassword}`);
+    return;
+  }
 
   const groupData = [
     { name: "ANK GRUP-3", branchId: ank.id, monthlyFee: "8000.00" },
@@ -43,17 +49,7 @@ async function main() {
     ),
   );
 
-  await db.user.upsert({
-    where: { email: "yonetici@balestra.test" },
-    update: {},
-    create: {
-      clubId: club.id,
-      email: "yonetici@balestra.test",
-      name: "Kulüp Yöneticisi",
-      role: "ADMIN",
-      passwordHash: await bcrypt.hash(adminPassword, 12),
-    },
-  });
+  await createAdmin(club.id, adminPassword);
 
   const parent = await db.user.upsert({
     where: { email: "veli@balestra.test" },
@@ -100,6 +96,20 @@ async function main() {
   console.log("Deneme verisi hazır.");
   console.log(`Yönetici: yonetici@balestra.test / ${adminPassword}`);
   console.log(`Veli:     veli@balestra.test / ${parentPassword}`);
+}
+
+async function createAdmin(clubId: string, password: string) {
+  await db.user.upsert({
+    where: { email: "yonetici@balestra.test" },
+    update: {},
+    create: {
+      clubId,
+      email: "yonetici@balestra.test",
+      name: "Kulüp Yöneticisi",
+      role: "ADMIN",
+      passwordHash: await bcrypt.hash(password, 12),
+    },
+  });
 }
 
 main().finally(() => db.$disconnect());

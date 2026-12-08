@@ -16,7 +16,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "E-posta ve şifrenizi kontrol edin." };
   const user = await db.user.findUnique({ where: { email: parsed.data.email } });
-  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+  if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return { error: "E-posta veya şifre hatalı." };
   }
   await createSession(user.id);
