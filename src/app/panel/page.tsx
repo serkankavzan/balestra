@@ -43,7 +43,7 @@ export default async function Dashboard() {
           <h1 className="text-2xl font-bold">Ne yapmak istiyorsun?</h1>
         </div>
         <p className="text-sm text-slate-500">
-          {activeMembers} aktif üye · Bu ay tahsilat ({periodOf(today)}): <b className="text-slate-800">{collectedTotal}</b>
+          {activeMembers} aktif üye · Bu ay tahsilat ({periodOf(today)}): <b className="text-white">{collectedTotal}</b>
         </p>
       </div>
 

@@ -12,7 +12,7 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold text-brand-600">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" className="h-8 w-8" />
+            <img src="/logo.png" alt="" className="h-8 w-8" />
             Balestra Portal
           </Link>
           <Link href="/giris" className="btn-primary">Kullanıcı Girişi</Link>

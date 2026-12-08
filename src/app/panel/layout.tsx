@@ -21,7 +21,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
         <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
           <Link href="/panel" className="flex items-center gap-2 font-bold text-brand-600">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" className="h-7 w-7" />
+            <img src="/logo.png" alt="" className="h-7 w-7" />
             {user.club.name}
           </Link>
           <nav className="hidden flex-1 gap-2 overflow-x-auto text-sm sm:flex">

@@ -43,6 +43,7 @@ export default async function ParentHome() {
         <ActionTile href="/veli/dersler" title="Özel Ders Takip" hint="Kalan dersler" badge={lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
         <ActionTile href="/veli/takvim" title="Takvim" hint="Antrenman ve müsabakalar" color="amber" icon={Icons.calendar} />
         <ActionTile href="/veli/profil" title="Profil" hint="Bilgilerim ve şifre" color="slate" icon={Icons.user} />
+        <ActionTile href="https://veri.balestra.com.tr" title="Eskrim Data" hint="Sonuçlar ve istatistikler" color="red" icon={Icons.chart} />
       </div>
       {next && (
         <a href="/veli/takvim" className="card flex items-center gap-3">
