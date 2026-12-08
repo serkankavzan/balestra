@@ -45,8 +45,8 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
             <section key={c.key}>
               <h2 className="mb-2 font-semibold">{c.label}</h2>
               <div className="grid grid-cols-2 gap-2">
-                {c.key === "OZEL_DERS" && list.map((i) => (
-                  <Link key={i.id} href={`/veli/market/${i.id}`} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-violet-600 p-3 text-center text-white shadow-sm active:scale-[0.98]">
+                {c.key === "OZEL_DERS" && list.map((i, idx) => (
+                  <Link key={i.id} href={`/veli/market/${i.id}`} className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl p-3 ${idx % 2 === 0 ? "bg-emerald-600" : "bg-brand-600"} text-center text-white shadow-sm active:scale-[0.98]`}>
                     <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15">{Icons.lesson}</span>
                     <b className="text-lg leading-tight">{i.name}</b>
                     <span className="text-xl font-bold">{money(i.price!)}</span>
