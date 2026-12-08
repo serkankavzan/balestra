@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { isOverdue, toKurus } from "@/lib/billing";
+import { fmtDate } from "@/components/format";
+import { PayForm } from "./pay-form";
+
+export const metadata: Metadata = { title: "Ödemelerim" };
+
+export default async function ParentHome() {
+  const user = await requireUser(["PARENT"]);
+  const children = await db.member.findMany({
+    where: { guardians: { some: { userId: user.id } } },
+    include: {
+      group: true,
+      branch: true,
+      invoices: { where: { status: "OPEN" }, orderBy: { dueDate: "asc" } },
+    },
+    orderBy: { firstName: "asc" },
+  });
+  const today = new Date();
+  const items = children.flatMap((c) =>
+    c.invoices.map((i) => ({
+      id: i.id,
+      child: `${c.firstName} ${c.lastName}`,
+      label: i.description ?? i.type,
+      amount: toKurus(i.amount),
+      dueDate: fmtDate(i.dueDate),
+      overdue: isOverdue(i, today),
+    })),
+  );
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold">Merhaba {user.name.split(" ")[0]}</h1>
+        <p className="text-sm text-slate-500">
+          {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ") || "Hesabınıza bağlı sporcu yok."}
+        </p>
+      </div>
+      {items.length === 0 ? (
+        <div className="card text-center">
+          <p className="text-3xl">✓</p>
+          <p className="font-semibold">Ödenmemiş borcunuz yok</p>
+          <p className="text-sm text-slate-500">Yeni aidatlar oluştuğunda burada görünecek.</p>
+        </div>
+      ) : (
+        <PayForm items={items} />
+      )}
+    </div>
+  );
+}

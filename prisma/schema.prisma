@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  STAFF
+  TRAINER
+  PARENT
+}
+
+enum MemberStatus {
+  ACTIVE
+  PASSIVE
+}
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum PaymentMethod {
+  CARD
+  CASH
+  TRANSFER
+}
+
+model Club {
+  id        String          @id @default(cuid())
+  name      String
+  slug      String          @unique
+  createdAt DateTime        @default(now())
+  branches  Branch[]
+  users     User[]
+  groups    TrainingGroup[]
+  members   Member[]
+  invoices  Invoice[]
+  payments  Payment[]
+}
+
+model Branch {
+  id      String          @id @default(cuid())
+  clubId  String
+  club    Club            @relation(fields: [clubId], references: [id])
+  name    String
+  city    String
+  groups  TrainingGroup[]
+  members Member[]
+
+  @@unique([clubId, name])
+}
+
+model User {
+  id           String     @id @default(cuid())
+  clubId       String
+  club         Club       @relation(fields: [clubId], references: [id])
+  email        String     @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         Role
+  createdAt    DateTime   @default(now())
+  sessions     Session[]
+  guardianOf   Guardian[]
+  payments     Payment[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model TrainingGroup {
+  id         String   @id @default(cuid())
+  clubId     String
+  club       Club     @relation(fields: [clubId], references: [id])
+  branchId   String
+  branch     Branch   @relation(fields: [branchId], references: [id])
+  name       String
+  sport      String   @default("Eskrim")
+  /// Aylık aidat (TL)
+  monthlyFee Decimal  @db.Decimal(10, 2)
+  members    Member[]
+
+  @@unique([clubId, name])
+}
+
+model Member {
+  id        String         @id @default(cuid())
+  clubId    String
+  club      Club           @relation(fields: [clubId], references: [id])
+  branchId  String
+  branch    Branch         @relation(fields: [branchId], references: [id])
+  groupId   String?
+  group     TrainingGroup? @relation(fields: [groupId], references: [id])
+  firstName String
+  lastName  String
+  birthDate DateTime?      @db.Date
+  phone     String?
+  status    MemberStatus   @default(ACTIVE)
+  startDate DateTime       @db.Date
+  endDate   DateTime?      @db.Date
+  createdAt DateTime       @default(now())
+  guardians Guardian[]
+  invoices  Invoice[]
+
+  @@index([clubId, status])
+}
+
+model Guardian {
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberId String
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  relation String @default("Veli")
+
+  @@id([userId, memberId])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  clubId      String
+  club        Club          @relation(fields: [clubId], references: [id])
+  memberId    String
+  member      Member        @relation(fields: [memberId], references: [id])
+  /// AİDAT, ÖZEL DERS, MALZEME, MÜSABAKA ...
+  type        String
+  description String?
+  amount      Decimal       @db.Decimal(10, 2)
+  currency    String        @default("TRY")
+  dueDate     DateTime      @db.Date
+  /// Aidat dönemi, ör. 2026-12. Aynı üye için aynı dönem iki kez oluşmaz.
+  period      String?
+  status      InvoiceStatus @default(OPEN)
+  paidAt      DateTime?
+  paymentId   String?
+  payment     Payment?      @relation(fields: [paymentId], references: [id])
+  createdAt   DateTime      @default(now())
+
+  @@unique([memberId, type, period])
+  @@index([clubId, status, dueDate])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  clubId         String
+  club           Club          @relation(fields: [clubId], references: [id])
+  amount         Decimal       @db.Decimal(10, 2)
+  currency       String        @default("TRY")
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  provider       String?
+  /// Sağlayıcının işlem/oturum kimliği (iyzico token vb.)
+  providerToken  String?       @unique
+  providerRef    String?
+  failureReason  String?
+  paidById       String?
+  paidBy         User?         @relation(fields: [paidById], references: [id])
+  invoices       Invoice[]
+  createdAt      DateTime      @default(now())
+  completedAt    DateTime?
+}

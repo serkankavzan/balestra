@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getCurrentUser, homeFor } from "@/lib/auth";
+import { LoginForm } from "./login-form";
+
+export const metadata: Metadata = { title: "Giriş" };
+
+export default async function LoginPage() {
+  const user = await getCurrentUser();
+  if (user) redirect(homeFor(user.role));
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-600 to-brand-700 p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
+        <div className="mb-6 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="" className="mx-auto mb-3 h-14 w-14" />
+          <h1 className="text-2xl font-bold text-brand-600">Balestra</h1>
+          <p className="text-sm text-slate-500">Kulüp ve veli girişi</p>
+        </div>
+        <LoginForm />
+      </div>
+    </main>
+  );
+}

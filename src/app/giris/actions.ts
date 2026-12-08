@@ -1,0 +1,29 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { createSession, destroySession, homeFor, verifyPassword } from "@/lib/auth";
+
+const schema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1),
+});
+
+export type LoginState = { error?: string };
+
+export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "E-posta ve şifrenizi kontrol edin." };
+  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
+  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    return { error: "E-posta veya şifre hatalı." };
+  }
+  await createSession(user.id);
+  redirect(homeFor(user.role));
+}
+
+export async function logout() {
+  await destroySession();
+  redirect("/giris");
+}

@@ -1,0 +1,104 @@
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
+import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberStatus } from "../../actions";
+import { GuardianForm } from "./guardian-form";
+
+export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[id]">) {
+  const user = await requireUser(STAFF_ROLES);
+  const { id } = await params;
+  const member = await db.member.findFirst({
+    where: { id, clubId: user.clubId },
+    include: {
+      branch: true,
+      group: true,
+      guardians: { include: { user: true } },
+      invoices: { orderBy: { dueDate: "desc" } },
+    },
+  });
+  if (!member) notFound();
+  const open = member.invoices.filter((i) => i.status === "OPEN");
+  const back = `/panel/uyeler/${member.id}`;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{member.firstName} {member.lastName}</h1>
+          <p className="text-sm text-slate-500">
+            {member.branch.name} · {member.group?.name ?? "Grup yok"} · {fmtDate(member.startDate)} başlangıç
+            {member.birthDate && <> · Doğum {fmtDate(member.birthDate)}</>}
+          </p>
+        </div>
+        <form action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}>
+          <button className="btn-secondary">{member.status === "ACTIVE" ? "Pasife al" : "Aktif yap"}</button>
+        </form>
+      </div>
+
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Borç ve ödemeler</h2>
+        <form action={markInvoicesPaid}>
+          <input type="hidden" name="back" value={back} />
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th></th><th>Tür</th><th>Açıklama</th><th>Tutar</th><th>Son gün</th><th>Durum</th><th></th></tr></thead>
+              <tbody>
+                {member.invoices.map((i) => (
+                  <tr key={i.id}>
+                    <td>{i.status === "OPEN" && <input type="checkbox" name="invoiceId" value={i.id} aria-label="Seç" />}</td>
+                    <td>{i.type}</td>
+                    <td>{i.description ?? "-"}</td>
+                    <td className="font-medium">{money(i.amount)}</td>
+                    <td>{fmtDate(i.dueDate)}</td>
+                    <td><InvoiceStatusBadge invoice={i} />{i.paidAt && <span className="ml-2 text-xs text-slate-500">{fmtDate(i.paidAt)}</span>}</td>
+                    <td>{i.status === "OPEN" && <button formAction={cancelInvoice.bind(null, i.id)} className="text-xs text-slate-500 hover:text-accent-500">İptal</button>}</td>
+                  </tr>
+                ))}
+                {member.invoices.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-slate-500">Kayıt yok.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {open.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-600">Seçilenleri ödendi işaretle:</span>
+              <button name="method" value="CASH" className="btn-secondary">Nakit</button>
+              <button name="method" value="TRANSFER" className="btn-secondary">Havale/EFT</button>
+            </div>
+          )}
+        </form>
+
+        <form action={createInvoice} className="mt-6 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5">
+          <input type="hidden" name="memberId" value={member.id} />
+          <div>
+            <label className="label">Tür</label>
+            <select className="input" name="type" defaultValue="AİDAT">
+              <option>AİDAT</option><option>ÖZEL DERS</option><option>MALZEME</option><option>MÜSABAKA</option><option>DİĞER</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2"><label className="label">Açıklama</label><input className="input" name="description" /></div>
+          <div><label className="label">Tutar (TL)</label><input className="input" name="amount" inputMode="decimal" required placeholder="7.500,00" /></div>
+          <div><label className="label">Son ödeme</label><input className="input" name="dueDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+          <div className="sm:col-span-5"><button className="btn-primary">Borç ekle</button></div>
+        </form>
+      </section>
+
+      <section className="card">
+        <h2 className="mb-3 font-semibold">Veliler</h2>
+        {member.guardians.length === 0 ? (
+          <p className="mb-4 text-sm text-slate-500">Veli eklenmemiş. Veli eklenince uygulamaya girip ödeme yapabilir.</p>
+        ) : (
+          <ul className="mb-4 divide-y divide-slate-100 text-sm">
+            {member.guardians.map((g) => (
+              <li key={g.userId} className="py-2">
+                <span className="font-medium">{g.user.name}</span> <span className="text-slate-500">({g.relation})</span>
+                <span className="block text-slate-500">{g.user.email}{g.user.phone && ` · ${g.user.phone}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <GuardianForm memberId={member.id} />
+      </section>
+    </div>
+  );
+}

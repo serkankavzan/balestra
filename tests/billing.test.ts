@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import {
+  daysOverdue, dueDateFor, fromKurus, isOverdue, periodLabel, periodOf, planMonthlyDues, sumKurus, toKurus,
+} from "@/lib/billing";
+
+const d = (s: string) => new Date(`${s}T00:00:00Z`);
+
+describe("tutarlar", () => {
+  it("Türkçe ve noktalı biçimleri kuruşa çevirir", () => {
+    expect(toKurus("7.500,00")).toBe(750000);
+    expect(toKurus("7500.5")).toBe(750050);
+    expect(toKurus(13500)).toBe(1350000);
+    expect(toKurus("0,1")).toBe(10);
+  });
+  it("kayan nokta hatası olmadan toplar", () => {
+    expect(fromKurus(sumKurus(["0.10", "0.20"]))).toBe("0.30");
+  });
+  it("negatif veya bozuk tutarı reddeder", () => {
+    expect(() => toKurus("-5")).toThrow();
+    expect(() => toKurus("abc")).toThrow();
+  });
+});
+
+describe("dönemler", () => {
+  it("dönem ve son ödeme günü", () => {
+    expect(periodOf(d("2026-12-31"))).toBe("2026-12");
+    expect(dueDateFor("2026-02", 31).toISOString().slice(0, 10)).toBe("2026-02-28");
+    expect(dueDateFor("2026-12").toISOString().slice(0, 10)).toBe("2026-12-05");
+    expect(periodLabel("2026-09")).toBe("Eylül 2026");
+  });
+  it("gecikmeyi hesaplar", () => {
+    const inv = { status: "OPEN" as const, dueDate: d("2026-12-05") };
+    expect(isOverdue(inv, d("2026-12-05"))).toBe(false);
+    expect(isOverdue(inv, d("2026-12-06"))).toBe(true);
+    expect(daysOverdue(inv, d("2026-12-15"))).toBe(10);
+    expect(isOverdue({ ...inv, status: "PAID" }, d("2027-01-01"))).toBe(false);
+  });
+});
+
+describe("aylık aidat planı", () => {
+  const group = { name: "ANK GRUP-4", monthlyFee: "7500.00" };
+  const base = { status: "ACTIVE" as const, startDate: d("2026-01-01"), endDate: null, group };
+
+  it("yalnızca uygun üyelere aidat çıkarır", () => {
+    const plan = planMonthlyDues(
+      [
+        { ...base, memberId: "aktif" },
+        { ...base, memberId: "pasif", status: "PASSIVE" },
+        { ...base, memberId: "grupsuz", group: null },
+        { ...base, memberId: "yeni", startDate: d("2027-01-10") },
+        { ...base, memberId: "ayrildi", endDate: d("2026-11-30") },
+        { ...base, memberId: "zaten" },
+        { ...base, memberId: "ay-ici-basladi", startDate: d("2026-12-20") },
+      ],
+      "2026-12",
+      new Set(["zaten"]),
+    );
+    expect(plan.map((p) => p.memberId)).toEqual(["aktif", "ay-ici-basladi"]);
+    expect(plan[0]).toMatchObject({ amount: "7500.00", period: "2026-12", description: "Aralık 2026 aidatı · ANK GRUP-4" });
+    expect(plan[0].dueDate.toISOString().slice(0, 10)).toBe("2026-12-05");
+  });
+});
