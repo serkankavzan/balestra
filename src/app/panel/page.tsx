@@ -70,6 +70,8 @@ export default async function Dashboard() {
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
         <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
           title="Takvim" hint="Müsabaka, antrenman, tatil ekle" />
+        <ActionTile href="/panel/gruplar" color="teal" icon={Icons.calendar}
+          title="Ders Programı" hint="Grupların haftalık antrenman saatleri" />
         <ActionTile href="/panel/hocalar" color="violet" icon={Icons.lesson}
           title="Özel Ders Hocaları" hint="Hocalar ve boş saatleri" />
         <ActionTile href="/panel/fiyatlar" color="teal" icon={Icons.tag}

@@ -8,6 +8,7 @@ const nav = [
   { href: "/panel/aidatlar", label: "Aidat ve Ödemeler" },
   { href: "/panel/yoklama", label: "Yoklama" },
   { href: "/panel/takvim", label: "Takvim" },
+  { href: "/panel/gruplar", label: "Ders Programı" },
   { href: "/panel/hocalar", label: "Hocalar" },
   { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
   { href: "/panel/aktar", label: "Veri aktarımı" },

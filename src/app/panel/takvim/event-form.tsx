@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { addEvent, type EventState } from "../actions";
-import { EVENT_KINDS } from "@/lib/events";
+import { EVENT_KINDS, SERIES } from "@/lib/events";
 
 export function EventForm({ branches }: { branches: { id: string; name: string }[] }) {
   const [kind, setKind] = useState<string>("MUSABAKA");
@@ -26,6 +26,14 @@ export function EventForm({ branches }: { branches: { id: string; name: string }
               <input type="radio" name="scope" value={v} defaultChecked={v === "ULUSAL"} className="sr-only" />{l}
             </label>
           ))}
+          <div className="col-span-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[{ key: "", label: "Diğer", color: "bg-orange-500" }, ...SERIES].map((s) => (
+              <label key={s.key} className={`flex h-12 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold text-white opacity-45 has-checked:opacity-100 has-checked:ring-4 has-checked:ring-offset-1 has-checked:ring-slate-300 ${s.color}`}>
+                <input type="radio" name="series" value={s.key} defaultChecked={s.key === ""} className="sr-only" />{s.label}
+              </label>
+            ))}
+          </div>
+          <div className="col-span-2"><label className="label">Kategori</label><input name="ageGroup" className="input h-12 text-base" placeholder="Örn. U10 · U12 · U14" /></div>
           <p className="col-span-2 text-xs text-slate-500">Müsabakalar tüm velilere görünür; veliler “Gideceğim” diyebilir.</p>
         </div>
       )}

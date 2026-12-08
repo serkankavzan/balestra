@@ -17,3 +17,31 @@ export const fmtTime = (d: Date) => {
 };
 export const dayKey = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: TZ });
 export const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
+
+/** Müsabaka serileri ve takvimdeki renkleri */
+export const SERIES = [
+  { key: "TEF", label: "TEF", long: "Türkiye Eskrim Federasyonu", color: "bg-red-600", dot: "bg-red-600" },
+  { key: "CIRCUIT", label: "Sabre Circuit", long: "U14 & U17 Sabre Circuit", color: "bg-pink-500", dot: "bg-pink-500" },
+  { key: "EFC", label: "EFC", long: "Avrupa Eskrim Konfederasyonu", color: "bg-emerald-600", dot: "bg-emerald-600" },
+  { key: "FIE", label: "FIE", long: "Uluslararası Eskrim Federasyonu", color: "bg-amber-500", dot: "bg-amber-500" },
+] as const;
+export const seriesOf = (k: string | null) => SERIES.find((s) => s.key === k);
+
+/** Takvimdeki diğer renkler */
+export const CAL_COLORS = {
+  ANTRENMAN: "bg-sky-600",
+  OZEL_DERS: "bg-violet-600",
+  KULUP: "bg-slate-600",
+  MUSABAKA: "bg-orange-500",
+} as const;
+
+/** "2|18:00|19:30" → { day: 2, start: "18:00", end: "19:30" } */
+export function parseSchedule(list: string[]) {
+  return list
+    .map((s) => {
+      const [d, start, end] = s.split("|");
+      return { day: Number(d), start: start ?? "", end: end ?? "" };
+    })
+    .filter((x) => x.day >= 1 && x.day <= 7)
+    .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+}

@@ -106,6 +106,8 @@ model TrainingGroup {
   sport      String   @default("Eskrim")
   /// Aylık aidat (TL)
   monthlyFee Decimal  @db.Decimal(10, 2)
+  /// Haftalık ders programı: "gün|başlangıç|bitiş" (gün 1=Pzt … 7=Paz), ör. "2|18:00|19:30"
+  schedule   String[] @default([])
   members    Member[]
 
   @@unique([clubId, name])
@@ -277,6 +279,10 @@ model Event {
   endDate  DateTime? @db.Date
   /// Müsabakalar için: ULUSAL veya ULUSLARARASI
   scope    String?
+  /// Müsabaka serisi: TEF, EFC, FIE, CIRCUIT
+  series   String?
+  /// Yaş kategorisi metni (ör. "U10 · U12 · U14")
+  ageGroup String?
   /// Özel ders etkinliği hangi sporcu için
   memberId String?
   member   Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)

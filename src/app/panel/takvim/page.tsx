@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { dayKey, fmtDay, fmtTime, kindOf, hoursAgo } from "@/lib/events";
+import { dayKey, fmtDay, fmtTime, kindOf, hoursAgo, seriesOf } from "@/lib/events";
 import { deleteEvent, removeRegistration } from "../actions";
 import { EventForm } from "./event-form";
 
@@ -38,7 +38,9 @@ export default async function CalendarPage() {
                     <div className="flex-1">
                       <p className="font-semibold">
                         {e.title}
+                        {e.series && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold text-white ${seriesOf(e.series)?.color ?? "bg-orange-500"}`}>{seriesOf(e.series)?.label}</span>}
                         {e.scope && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{e.scope === "ULUSLARARASI" ? "Uluslararası" : "Ulusal"}</span>}
+                        {e.ageGroup && <span className="ml-2 text-xs text-slate-500">{e.ageGroup}</span>}
                       </p>
                       <p className="text-sm text-slate-500">
                         {[e.endDate ? `→ ${fmtDay(e.endDate)}` : null, fmtTime(e.startsAt), e.member ? `${e.member.firstName} ${e.member.lastName}` : e.branch?.name ?? "Tüm şubeler", e.location, e.note].filter(Boolean).join(" · ")}

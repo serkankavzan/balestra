@@ -359,6 +359,8 @@ const eventSchema = z.object({
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   time: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
   scope: z.enum(["ULUSAL", "ULUSLARARASI"]).optional().or(z.literal("")),
+  series: z.enum(["TEF", "EFC", "FIE", "CIRCUIT"]).optional().or(z.literal("")),
+  ageGroup: z.string().trim().max(60).optional(),
   branchId: z.string().optional(),
   memberId: z.string().optional(),
   location: z.string().trim().max(120).optional(),
@@ -391,6 +393,8 @@ export async function addEvent(_prev: EventState, formData: FormData): Promise<E
       startsAt,
       endDate: d.kind === "MUSABAKA" && d.endDate ? new Date(`${d.endDate}T00:00:00Z`) : null,
       scope: d.kind === "MUSABAKA" ? d.scope || null : null,
+      series: d.kind === "MUSABAKA" ? d.series || null : null,
+      ageGroup: d.kind === "MUSABAKA" ? d.ageGroup || null : null,
       memberId: member?.id ?? null,
       location: d.location || null,
       note: d.note || null,
@@ -604,4 +608,26 @@ export async function removeItemImage(itemId: string) {
     db.chargeItem.update({ where: { id: item.id }, data: { imageVersion: null } }),
   ]);
   revalidatePath(`/panel/fiyatlar/${item.id}`);
+}
+
+/** Grubun haftalık ders programı: her gün için başlangıç–bitiş saati */
+export async function saveGroupSchedule(groupId: string, formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const group = await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId } });
+  if (!group) return;
+  const time = (v: FormDataEntryValue | null) => (/^\d{2}:\d{2}$/.test(String(v ?? "")) ? String(v) : "");
+  const schedule: string[] = [];
+  for (let d = 1; d <= 7; d++) {
+    if (formData.get(`on_${d}`) !== "on") continue;
+    const start = time(formData.get(`start_${d}`));
+    const end = time(formData.get(`end_${d}`));
+    schedule.push(`${d}|${start}|${end && end > start ? end : ""}`);
+  }
+  await db.$transaction([
+    db.trainingGroup.update({ where: { id: group.id }, data: { schedule } }),
+    // Sporcuların antrenman günleri grubun programıyla aynı olsun
+    db.member.updateMany({ where: { groupId: group.id }, data: { trainingDays: schedule.map((s) => Number(s.split("|")[0])) } }),
+  ]);
+  revalidatePath("/panel/gruplar");
+  redirect(`/panel/gruplar?kaydedildi=${group.id}`);
 }
