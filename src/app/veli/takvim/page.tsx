@@ -220,7 +220,7 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
                 </span>
                 <span className="block space-y-0.5">
                   {items.slice(0, 3).map((it) => (
-                    <span key={it.key} className={`block truncate rounded px-1 text-[10px] font-medium leading-4 text-white ${it.color} ${it.going ? "ring-2 ring-yellow-300" : ""}`}>
+                    <span key={it.key} className={`block truncate rounded px-1 text-[10px] font-medium leading-4 text-white ${it.going ? "bg-emerald-600 ring-2 ring-yellow-300" : it.color}`}>
                       {it.going ? "★ " : ""}{it.layer === "ANTRENMAN" ? (it.time ? it.time.slice(0, 5) : "Antrenman") : it.title}
                     </span>
                   ))}
@@ -237,18 +237,18 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
         <h2 className="text-lg font-semibold capitalize">{fmtDay(new Date(sel + "T12:00:00Z"))}</h2>
         {selItems.length === 0 && <p className="card text-sm text-slate-500">Bu gün için takvimde bir şey yok.</p>}
         {selItems.map((it) => (
-          <div key={it.key} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-            <span className={`h-12 w-1.5 shrink-0 rounded-full ${it.color}`} />
+          <div key={it.key} className={`flex items-center gap-3 rounded-2xl p-3 shadow-sm ${it.going ? "bg-emerald-600 text-white ring-2 ring-yellow-300" : "bg-white ring-1 ring-slate-200"}`}>
+            <span className={`h-12 w-1.5 shrink-0 rounded-full ${it.going ? "bg-yellow-300" : it.color}`} />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-slate-900">{it.going && "★ "}{it.title}</p>
-              {it.sub && <p className="text-xs text-slate-500">{it.sub}</p>}
+              <p className={`font-semibold ${it.going ? "text-white" : "text-slate-900"}`}>{it.going && "★ "}{it.title}</p>
+              {it.sub && <p className={`text-xs ${it.going ? "text-white/85" : "text-slate-500"}`}>{it.sub}</p>}
               {it.eventId && children.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {children.map((c) => {
                     const going = goingIds.get(it.eventId!)?.includes(c.id);
                     return (
                       <form key={c.id} action={toggleGoing.bind(null, it.eventId!, c.id)}>
-                        <button className={`h-10 rounded-xl px-4 text-sm font-semibold text-white ${going ? "bg-emerald-600" : "bg-orange-500"}`}>
+                        <button className={`h-10 rounded-xl px-4 text-sm font-semibold ${going ? "bg-white text-emerald-700" : "bg-orange-500 text-white"}`}>
                           {multi ? `${c.firstName}: ` : ""}{going ? "✓ Gidiyor" : "Gideceğim"}
                         </button>
                       </form>
@@ -257,7 +257,7 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
                 </div>
               )}
             </div>
-            {it.time && <span className="shrink-0 text-sm font-semibold text-slate-700">{it.time}</span>}
+            {it.time && <span className={`shrink-0 text-sm font-semibold ${it.going ? "text-white" : "text-slate-700"}`}>{it.time}</span>}
           </div>
         ))}
       </section>
@@ -269,14 +269,14 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
             const s = seriesOf(e.series);
             const start = dayKey(e.startsAt);
             return (
-              <Link key={e.id} href={qs({ ay: start.slice(0, 7), gun: start })} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-2 ring-yellow-300">
+              <Link key={e.id} href={qs({ ay: start.slice(0, 7), gun: start })} className="flex items-center gap-3 rounded-2xl bg-emerald-600 p-3 text-white shadow-sm ring-2 ring-yellow-300">
                 <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-white ${s?.color ?? CAL_COLORS.MUSABAKA}`}>
                   <b className="text-lg leading-none">{Number(start.slice(8))}</b>
                   <span className="text-[10px] uppercase">{MONTHS[Number(start.slice(5, 7)) - 1].slice(0, 3)}</span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block text-slate-900">{e.title}</b>
-                  <span className="text-xs text-slate-500">
+                  <b className="block text-white">{e.title}</b>
+                  <span className="text-xs text-white/85">
                     {[s?.label, e.ageGroup, e.location].filter(Boolean).join(" · ")}
                     {multi && ` · ${children.filter((c) => goingIds.get(e.id)?.includes(c.id)).map((c) => c.firstName).join(", ")}`}
                   </span>
