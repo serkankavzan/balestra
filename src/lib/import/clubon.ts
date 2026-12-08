@@ -67,6 +67,17 @@ export function branchCity(branch: string) {
   return titleTR(branch.trim().split(/\s+/)[0] ?? branch);
 }
 
+/** Kulübün 3 şubesi. ClubON'daki eski/ek şube adları bunlara bağlanır. */
+export const CLUB_BRANCHES = ["İstanbul Beylikdüzü", "Ankara ODTÜ", "İzmir Bayraklı"] as const;
+
+export function normalizeBranch(name: string): string {
+  const city = upperTR(name).split(/\s+/)[0];
+  if (city === "İSTANBUL") return "İstanbul Beylikdüzü";
+  if (city === "ANKARA") return "Ankara ODTÜ";
+  if (city === "İZMİR") return "İzmir Bayraklı";
+  return name;
+}
+
 export function memberStatus(s: string): "ACTIVE" | "PASSIVE" {
   return s === "active" ? "ACTIVE" : "PASSIVE";
 }
@@ -94,7 +105,7 @@ export function mapMember(m: ClubOnMember) {
     status: memberStatus(m.membership_status),
     startDate: day(m.start_date) ?? day(m.created_at)!,
     endDate: day(m.end_date),
-    branch: clean(m.branch) ?? "BELİRTİLMEMİŞ",
+    branch: normalizeBranch(clean(m.branch) ?? "BELİRTİLMEMİŞ"),
     group: clean(m.training_group),
   };
 }

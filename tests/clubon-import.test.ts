@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchCity, inferGroupFees, invoiceType, mapMember, mapPayment, planParents, type ClubOnMember, type ClubOnPayment } from "@/lib/import/clubon";
+import { branchCity, normalizeBranch, inferGroupFees, invoiceType, mapMember, mapPayment, planParents, type ClubOnMember, type ClubOnPayment } from "@/lib/import/clubon";
 
 const member = (o: Partial<ClubOnMember>): ClubOnMember => ({
   id: "m1", first_name: "ali", last_name: "veli", email: "Aile@Ornek.com", phone: null, date_of_birth: "2015-03-02T00:00:00.000Z",
@@ -16,7 +16,7 @@ const pay = (o: Partial<ClubOnPayment>): ClubOnPayment => ({
 describe("ClubON içe aktarma", () => {
   it("sporcuyu eşler", () => {
     const m = mapMember(member({ membership_status: "expired" }));
-    expect(m).toMatchObject({ firstName: "ALİ", lastName: "VELİ", email: "aile@ornek.com", status: "PASSIVE", branch: "ANKARA ODTÜ", group: "GRUP-2 ANK" });
+    expect(m).toMatchObject({ firstName: "ALİ", lastName: "VELİ", email: "aile@ornek.com", status: "PASSIVE", branch: "Ankara ODTÜ", group: "GRUP-2 ANK" });
     expect(m.birthDate?.toISOString().slice(0, 10)).toBe("2015-03-02");
     expect(branchCity("İSTANBUL BEYLİKDÜZÜ")).toBe("İstanbul");
   });
@@ -43,5 +43,14 @@ describe("ClubON içe aktarma", () => {
     const members = [mapMember(member({})), mapMember(member({ id: "m2" }))];
     const invs = [pay({}), pay({ id: "p2" }), pay({ id: "p3", memberId: { id: "m2" }, totalAmount: 6000 })].map((p) => mapPayment(p, new Set()));
     expect(inferGroupFees(members, invs).get("GRUP-2 ANK")).toBe("7500.00");
+  });
+});
+
+describe("şubeler", () => {
+  it("ClubON şubeleri kulübün 3 şubesine bağlanır", () => {
+    expect(normalizeBranch("İSTANBUL BEYLİKDÜZÜ")).toBe("İstanbul Beylikdüzü");
+    expect(normalizeBranch("ANKARA ODTÜ")).toBe("Ankara ODTÜ");
+    expect(normalizeBranch("İZMİR")).toBe("İzmir Bayraklı");
+    expect(normalizeBranch("İZMİR HALKAPINAR")).toBe("İzmir Bayraklı");
   });
 });
