@@ -1,0 +1,37 @@
+import { db } from "@/lib/db";
+import { planMonthlyDues } from "@/lib/billing";
+
+/** Seçilen ay için aktif tüm sporculara aidat yazar. Aynı ay için tekrar çalıştırmak güvenlidir. */
+export async function createMonthlyDues(clubId: string, period: string) {
+  const members = await db.member.findMany({ where: { clubId }, include: { group: true } });
+  const billed = await db.invoice.findMany({
+    // Herhangi bir aidat/grup ücreti kaydı o dönem için varsa tekrar oluşturulmaz
+    where: { clubId, period, status: { not: "CANCELLED" } },
+    select: { memberId: true },
+  });
+  const plan = planMonthlyDues(
+    members.map((m) => ({
+      memberId: m.id,
+      status: m.status,
+      startDate: m.startDate,
+      endDate: m.endDate,
+      group: m.group ? { name: m.group.name, monthlyFee: m.group.monthlyFee } : null,
+      monthlyFee: m.monthlyFee,
+    })),
+    period,
+    new Set(billed.map((b) => b.memberId)),
+  );
+  const res = await db.invoice.createMany({
+    data: plan.map((p) => ({
+      clubId,
+      memberId: p.memberId,
+      type: "AİDAT",
+      period: p.period,
+      description: p.description,
+      amount: p.amount,
+      dueDate: p.dueDate,
+    })),
+    skipDuplicates: true,
+  });
+  return res.count;
+}

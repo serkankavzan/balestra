@@ -58,5 +58,12 @@ export const Icons = {
   key: svg(<><circle {...p} cx="8" cy="15" r="4" /><path {...p} d="M11 12l9-9M17 6l3 3M15 8l2 2" /></>),
   check: svg(<><circle {...p} cx="12" cy="12" r="9" /><path {...p} d="M8 12l3 3 5-6" /></>),
   upload: svg(<><path {...p} d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>),
+  shirt: svg(<path {...p} d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z" />),
+  sword: svg(<><path {...p} d="M14.5 3H21v6.5L9 21l-6-6L14.5 3z" /><path {...p} d="M5 13l6 6M3 21l3-3" /></>),
+  lesson: svg(<><path {...p} d="M2 9l10-5 10 5-10 5-10-5z" /><path {...p} d="M6 11v5c3 2 9 2 12 0v-5M22 9v6" /></>),
+  trip: svg(<><path {...p} d="M3 17h18M5 17V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9" /><circle {...p} cx="8" cy="19" r="2" /><circle {...p} cx="16" cy="19" r="2" /><path {...p} d="M5 11h14" /></>),
+  cart: svg(<><circle {...p} cx="9" cy="20" r="1.5" /><circle {...p} cx="18" cy="20" r="1.5" /><path {...p} d="M2 3h3l3 12h11l2-8H6" /></>),
+  tag: svg(<><path {...p} d="M3 12V3h9l9 9-9 9-9-9z" /><circle {...p} cx="7.5" cy="7.5" r="1.5" /></>),
+  plus: svg(<path {...p} d="M12 5v14M5 12h14" />),
   search: svg(<><circle {...p} cx="11" cy="11" r="7" /><path {...p} d="M21 21l-5-5" /></>),
 };

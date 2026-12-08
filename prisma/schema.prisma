@@ -48,6 +48,7 @@ model Club {
   members   Member[]
   invoices  Invoice[]
   payments  Payment[]
+  chargeItems ChargeItem[]
 }
 
 model Branch {
@@ -198,4 +199,19 @@ model Payment {
   invoices       Invoice[]
   createdAt      DateTime      @default(now())
   completedAt    DateTime?
+}
+
+/// Veliden tahsil edilebilecek kalemler ve fiyatları (Ayarlar → Fiyat listesi)
+model ChargeItem {
+  id       String   @id @default(cuid())
+  clubId   String
+  club     Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  category String
+  name     String
+  price    Decimal? @db.Decimal(12, 2)
+  sort     Int      @default(0)
+  active   Boolean  @default(true)
+
+  @@unique([clubId, category, name])
+  @@index([clubId, category])
 }

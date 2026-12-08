@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { getCatalog } from "@/lib/catalog-server";
+import { CATEGORIES, CATEGORY_ICON, OTHER_ITEM } from "@/lib/catalog";
+import { Icons } from "@/components/action-tile";
+import { addCatalogItem, removeCatalogItem, saveCatalogPrices } from "../actions";
+
+export const metadata: Metadata = { title: "Fiyat Listesi" };
+
+export default async function PricesPage({ searchParams }: PageProps<"/panel/fiyatlar">) {
+  const user = await requireUser(STAFF_ROLES);
+  const saved = (await searchParams).kaydedildi === "1";
+  const items = await getCatalog(user.clubId);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Fiyat Listesi</h1>
+        <p className="text-sm text-slate-500">
+          Velilerden alınabilecek kalemler. Fiyatı girilen Kıyafet, Ekipman ve Özel Ders kalemleri veli Market&apos;inde görünür.
+          Aidat her sporcunun aylık ücretinden, Harcırah her müsabaka için ayrı girilir.
+        </p>
+        {saved && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">Fiyatlar kaydedildi.</p>}
+      </div>
+
+      <form action={saveCatalogPrices} className="space-y-6">
+        {CATEGORIES.filter((c) => c.key !== "AIDAT" && c.key !== "HARCIRAH").map((c) => (
+          <section key={c.key} className="card">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+              <span className="text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>{c.label}
+            </h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {items.filter((i) => i.category === c.key && i.name !== OTHER_ITEM).map((i) => (
+                <div key={i.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                  <span className="flex-1 font-medium">{i.name}</span>
+                  <input name={`price_${i.id}`} defaultValue={i.price?.toString() ?? ""} inputMode="decimal"
+                    placeholder="Fiyat" className="input h-11 w-32 text-right" aria-label={`${i.name} fiyatı`} />
+                  <span className="text-sm text-slate-500">TL</span>
+                  <button formAction={removeCatalogItem.bind(null, i.id)} className="text-xs text-slate-400 hover:text-accent-500" title="Listeden kaldır">✕</button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+        <div className="sticky bottom-4">
+          <button className="btn-primary h-14 w-full rounded-2xl text-lg shadow-lg">Fiyatları Kaydet</button>
+        </div>
+      </form>
+
+      <form action={addCatalogItem} className="card flex flex-wrap items-end gap-3">
+        <div>
+          <label className="label">Kategori</label>
+          <select name="category" className="input h-11 w-40">
+            <option value="KIYAFET">Kıyafet</option>
+            <option value="EKIPMAN">Ekipman</option>
+            <option value="OZEL_DERS">Özel Ders</option>
+          </select>
+        </div>
+        <div className="flex-1"><label className="label">Yeni ürün adı</label><input name="name" required className="input h-11" /></div>
+        <div><label className="label">Fiyat (TL)</label><input name="price" inputMode="decimal" className="input h-11 w-32" /></div>
+        <button className="btn-secondary h-11">Ürün ekle</button>
+      </form>
+    </div>
+  );
+}

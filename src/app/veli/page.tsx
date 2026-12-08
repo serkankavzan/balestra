@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { isOverdue, toKurus } from "@/lib/billing";
 import { fmtDate } from "@/components/format";
+import Link from "next/link";
+import { Icons } from "@/components/action-tile";
 import { PayForm } from "./pay-form";
 
 export const metadata: Metadata = { title: "Ödemelerim" };
@@ -42,6 +44,14 @@ export default async function ParentHome() {
           {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ") || "Hesabınıza bağlı sporcu yok."}
         </p>
       </div>
+      <Link href="/veli/market" className="flex items-center gap-4 rounded-2xl bg-teal-600 p-4 text-white shadow-sm active:scale-[0.98]">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">{Icons.cart}</span>
+        <span className="flex-1">
+          <b className="block text-lg">Market</b>
+          <span className="text-sm text-white/80">Kıyafet, ekipman ve özel ders paketleri</span>
+        </span>
+        <span className="text-2xl">›</span>
+      </Link>
       {items.length === 0 ? (
         <div className="card text-center">
           <p className="text-3xl">✓</p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  daysOverdue, dueDateFor, fromKurus, isOverdue, overdueCutoff, periodLabel, periodOf, planMonthlyDues, sumKurus, toKurus,
+  daysOverdue, dueDateFor, fromKurus, isOverdue, overdueCutoff, parseAmount, periodLabel, periodOf, planMonthlyDues, sumKurus, toKurus,
 } from "@/lib/billing";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -87,5 +87,17 @@ describe("gecikme kuralı (ayın 5'i)", () => {
         expect(d(due) < overdueCutoff(d(today))).toBe(isOverdue(inv(due), d(today)));
       }
     }
+  });
+});
+
+describe("tutar yazımı", () => {
+  it("Türkçe binlik noktayı tanır", () => {
+    expect(toKurus("9.800")).toBe(980000);
+    expect(toKurus("1.250.000")).toBe(125000000);
+    expect(toKurus("1.250,50")).toBe(125050);
+    expect(toKurus("9.80")).toBe(980);
+    expect(toKurus("1250.5")).toBe(125050);
+    expect(parseAmount("abc")).toBeNull();
+    expect(parseAmount("3.500 TL")).toBe(350000);
   });
 });

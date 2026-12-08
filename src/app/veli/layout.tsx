@@ -21,6 +21,7 @@ export default async function ParentLayout({ children }: LayoutProps<"/veli">) {
       <main className="p-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 mx-auto flex max-w-lg border-t border-slate-200 bg-white text-center text-sm">
         <Link href="/veli" className="flex-1 py-3 font-medium text-brand-600">Ödemeler</Link>
+        <Link href="/veli/market" className="flex-1 py-3 font-medium text-slate-600">Market</Link>
         <Link href="/veli/gecmis" className="flex-1 py-3 text-slate-600">Geçmiş</Link>
       </nav>
     </div>

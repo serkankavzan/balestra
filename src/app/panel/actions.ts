@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fromKurus, periodOf, planMonthlyDues, toKurus } from "@/lib/billing";
+import { fromKurus, parseAmount, periodLabel, periodOf, toKurus } from "@/lib/billing";
+import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { recordManualPayment } from "@/lib/payments/service";
+import { createMonthlyDues } from "@/lib/dues";
 
 const optionalDate = z
   .string()
@@ -144,42 +146,10 @@ export async function generateDues(_prev: DuesState, formData: FormData): Promis
   const user = await requireUser(STAFF_ROLES);
   const period = String(formData.get("period") || periodOf(new Date()));
   if (!/^\d{4}-\d{2}$/.test(period)) return { error: "Dönem YYYY-AA biçiminde olmalı" };
-  const members = await db.member.findMany({
-    where: { clubId: user.clubId },
-    include: { group: true },
-  });
-  const billed = await db.invoice.findMany({
-    // Herhangi bir aidat/grup ücreti kaydı o dönem için varsa tekrar oluşturulmaz
-    where: { clubId: user.clubId, period, status: { not: "CANCELLED" } },
-    select: { memberId: true },
-  });
-  const plan = planMonthlyDues(
-    members.map((m) => ({
-      memberId: m.id,
-      status: m.status,
-      startDate: m.startDate,
-      endDate: m.endDate,
-      group: m.group ? { name: m.group.name, monthlyFee: m.group.monthlyFee } : null,
-      monthlyFee: m.monthlyFee,
-    })),
-    period,
-    new Set(billed.map((b) => b.memberId)),
-  );
-  const res = await db.invoice.createMany({
-    data: plan.map((p) => ({
-      clubId: user.clubId,
-      memberId: p.memberId,
-      type: "AİDAT",
-      period: p.period,
-      description: p.description,
-      amount: p.amount,
-      dueDate: p.dueDate,
-    })),
-    skipDuplicates: true,
-  });
+  const count = await createMonthlyDues(user.clubId, period);
   revalidatePath("/panel/aidatlar");
   revalidatePath("/panel");
-  return { message: `${period} dönemi için ${res.count} aidat oluşturuldu.` };
+  return { message: `${period} dönemi için ${count} aidat oluşturuldu.` };
 }
 
 export type ResetState = { error?: string; password?: string; email?: string };
@@ -259,4 +229,96 @@ export async function undoMemberLeft(memberId: string) {
   });
   revalidatePath(`/panel/uyeler/${memberId}`);
   revalidatePath("/panel");
+}
+
+// ---- Tahsilat kalemleri (Aidat, Harcırah, Özel Ders, Kıyafet, Ekipman) ----
+
+const chargeSchema = z.object({
+  memberId: z.string().min(1),
+  category: z.enum(["AIDAT", "HARCIRAH", "OZEL_DERS", "KIYAFET", "EKIPMAN"]),
+  item: z.string().trim().optional(),
+  text: z.string().trim().max(200).optional(),
+  quantity: z.coerce.number().int().min(1).max(50).default(1),
+  amount: z.string().min(1),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  period: z.string().regex(/^\d{4}-\d{2}$/).optional().or(z.literal("")),
+});
+
+export type ChargeState = { error?: string; ok?: string };
+
+export async function addCharge(_prev: ChargeState, formData: FormData): Promise<ChargeState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parsed = chargeSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Bilgileri kontrol edin." };
+  const d = parsed.data;
+  const member = await db.member.findFirst({ where: { id: d.memberId, clubId: user.clubId } });
+  if (!member) return { error: "Sporcu bulunamadı." };
+  const cat = categoryOf(d.category)!;
+  if (d.category === "HARCIRAH" && !d.text) return { error: "Müsabaka adını yazın." };
+  if (d.item === OTHER_ITEM && !d.text) return { error: "Ürün adını yazın." };
+  if (d.category === "AIDAT" && !d.period) return { error: "Ayı seçin." };
+  const kurus = parseAmount(d.amount);
+  if (!kurus) return { error: "Tutarı doğru girin (örn. 3.500 veya 3500,00)." };
+
+  if (d.category === "AIDAT") {
+    const exists = await db.invoice.findFirst({
+      where: { memberId: member.id, period: d.period!, status: { not: "CANCELLED" } },
+    });
+    if (exists) return { error: `${periodLabel(d.period!)} aidatı bu sporcu için zaten var.` };
+  }
+
+  await db.invoice.create({
+    data: {
+      clubId: user.clubId,
+      memberId: member.id,
+      type: cat.type,
+      period: d.category === "AIDAT" ? d.period : null,
+      description:
+        d.category === "AIDAT"
+          ? `${periodLabel(d.period!)} aidatı`
+          : chargeDescription({ category: d.category, item: d.item, text: d.text, quantity: d.quantity }),
+      amount: fromKurus(kurus),
+      dueDate: new Date(`${d.dueDate}T00:00:00Z`),
+    },
+  });
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  revalidatePath("/panel");
+  return { ok: `${cat.label} borcu eklendi.` };
+}
+
+export async function saveCatalogPrices(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const items = await db.chargeItem.findMany({ where: { clubId: user.clubId } });
+  for (const it of items) {
+    const raw = formData.get(`price_${it.id}`);
+    if (raw === null) continue;
+    const v = String(raw).trim();
+    const k = v ? parseAmount(v) : null;
+    const price = k ? fromKurus(k) : null;
+    if (String(price ?? "") !== String(it.price ?? "")) {
+      await db.chargeItem.update({ where: { id: it.id }, data: { price } });
+    }
+  }
+  revalidatePath("/panel/fiyatlar");
+  redirect("/panel/fiyatlar?kaydedildi=1");
+}
+
+export async function addCatalogItem(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const category = String(formData.get("category") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!categoryOf(category) || !name) return;
+  const price = String(formData.get("price") ?? "").trim();
+  await db.chargeItem.upsert({
+    where: { clubId_category_name: { clubId: user.clubId, category, name } },
+    update: { active: true },
+    create: { clubId: user.clubId, category, name, sort: 900, price: parseAmount(price) ? fromKurus(parseAmount(price)!) : null },
+  });
+  revalidatePath("/panel/fiyatlar");
+}
+
+export async function removeCatalogItem(itemId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.chargeItem.updateMany({ where: { id: itemId, clubId: user.clubId }, data: { active: false } });
+  revalidatePath("/panel/fiyatlar");
 }

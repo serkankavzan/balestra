@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { getCatalog } from "@/lib/catalog-server";
+import { CATEGORIES, CATEGORY_ICON, MARKET_CATEGORIES } from "@/lib/catalog";
+import { Icons } from "@/components/action-tile";
+import { money } from "@/components/format";
+
+export const metadata: Metadata = { title: "Market" };
+
+const color: Record<string, string> = { OZEL_DERS: "bg-violet-600", KIYAFET: "bg-teal-600", EKIPMAN: "bg-slate-700" };
+
+export default async function MarketPage({ searchParams }: PageProps<"/veli/market">) {
+  const user = await requireUser(["PARENT"]);
+  const sel = (await searchParams).kategori;
+  const items = (await getCatalog(user.clubId)).filter((i) => i.price && MARKET_CATEGORIES.includes(i.category as never));
+  const cats = CATEGORIES.filter((c) => MARKET_CATEGORIES.includes(c.key));
+  const active = cats.find((c) => c.key === sel);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold">Market</h1>
+        <p className="text-sm text-slate-500">Kulüp kıyafeti, eskrim ekipmanı ve özel ders paketleri.</p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {cats.map((c) => (
+          <Link key={c.key} href={active?.key === c.key ? "/veli/market" : `/veli/market?kategori=${c.key}`}
+            className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-white ${color[c.key]} ${active && active.key !== c.key ? "opacity-50" : ""}`}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">{Icons[CATEGORY_ICON[c.key]]}</span>
+            <b className="text-sm">{c.label}</b>
+          </Link>
+        ))}
+      </div>
+
+      {items.length === 0 ? (
+        <div className="card text-center text-sm text-slate-500">Market yakında açılacak.</div>
+      ) : (
+        cats.filter((c) => !active || c.key === active.key).map((c) => {
+          const list = items.filter((i) => i.category === c.key);
+          if (list.length === 0) return null;
+          return (
+            <section key={c.key}>
+              <h2 className="mb-2 font-semibold">{c.label}</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {list.map((i) => (
+                  <Link key={i.id} href={`/veli/market/${i.id}`} className="card flex flex-col justify-between gap-2 p-3 active:scale-[0.98]">
+                    <span className="text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>
+                    <b className="text-sm leading-tight">{i.name}</b>
+                    <span className="font-semibold text-emerald-700">{money(i.price!)}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })
+      )}
+    </div>
+  );
+}

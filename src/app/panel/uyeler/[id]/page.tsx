@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
-import { cancelInvoice, createInvoice, markInvoicesPaid, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
+import { cancelInvoice, markInvoicesPaid, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
 import { LeftButton } from "./left-button";
+import { ChargePicker } from "./charge-picker";
+import { getCatalog } from "@/lib/catalog-server";
 import { GuardianForm } from "./guardian-form";
 import { ResetPasswordButton } from "./reset-password";
 
@@ -20,6 +22,7 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
     },
   });
   if (!member) notFound();
+  const catalog = await getCatalog(user.clubId);
   const open = member.invoices.filter((i) => i.status === "OPEN");
   const back = `/panel/uyeler/${member.id}`;
   const now = new Date();
@@ -80,6 +83,16 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
         <button className="btn-secondary">Kaydet</button>
       </form>
 
+      {!member.leftAt && (
+        <ChargePicker
+          memberId={member.id}
+          items={catalog.map((c) => ({ category: c.category, name: c.name, price: c.price?.toString() ?? null }))}
+          monthlyFee={(member.monthlyFee ?? member.group?.monthlyFee)?.toString() ?? null}
+          year={now.getUTCFullYear()}
+          month={now.getUTCMonth() + 1}
+        />
+      )}
+
       <section className="card">
         <h2 className="mb-3 font-semibold">Borç ve ödemeler</h2>
         <form action={markInvoicesPaid}>
@@ -112,19 +125,6 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
           )}
         </form>
 
-        <form action={createInvoice} className="mt-6 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5">
-          <input type="hidden" name="memberId" value={member.id} />
-          <div>
-            <label className="label">Tür</label>
-            <select className="input" name="type" defaultValue="AİDAT">
-              <option>AİDAT</option><option>ÖZEL DERS</option><option>MALZEME</option><option>MÜSABAKA</option><option>DİĞER</option>
-            </select>
-          </div>
-          <div className="sm:col-span-2"><label className="label">Açıklama</label><input className="input" name="description" /></div>
-          <div><label className="label">Tutar (TL)</label><input className="input" name="amount" inputMode="decimal" required placeholder="7.500,00" /></div>
-          <div><label className="label">Son ödeme</label><input className="input" name="dueDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
-          <div className="sm:col-span-5"><button className="btn-primary">Borç ekle</button></div>
-        </form>
       </section>
 
       <section className="card">

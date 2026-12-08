@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { categoryOf, CATEGORY_ICON, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
+import { Icons } from "@/components/action-tile";
+import { BuyForm } from "./buy-form";
+
+export const metadata: Metadata = { title: "Market" };
+
+export default async function ItemPage({ params }: PageProps<"/veli/market/[itemId]">) {
+  const user = await requireUser(["PARENT"]);
+  const { itemId } = await params;
+  const item = await db.chargeItem.findFirst({ where: { id: itemId, clubId: user.clubId, active: true } });
+  if (!item || !item.price || !MARKET_CATEGORIES.includes(item.category as CategoryKey)) notFound();
+  const children = await db.member.findMany({
+    where: { status: "ACTIVE", guardians: { some: { userId: user.id } } },
+    select: { id: true, firstName: true, lastName: true },
+    orderBy: { firstName: "asc" },
+  });
+  const cat = categoryOf(item.category)!;
+
+  return (
+    <div className="space-y-4">
+      <Link href={`/veli/market?kategori=${cat.key}`} className="text-sm text-brand-600">← Market</Link>
+      <div className="card flex items-center gap-4">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">{Icons[CATEGORY_ICON[cat.key]]}</span>
+        <div>
+          <p className="text-xs uppercase text-slate-500">{cat.label}</p>
+          <h1 className="text-lg font-bold">{item.name}</h1>
+        </div>
+      </div>
+      <BuyForm
+        itemId={item.id}
+        unitKurus={Math.round(Number(item.price) * 100)}
+        athletes={children.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }))}
+        withQuantity={cat.key !== "OZEL_DERS"}
+        notePlaceholder={cat.key === "OZEL_DERS" ? "Tercih ettiğiniz gün/saat (isteğe bağlı)" : "Beden (örn. 12 yaş, S, M)"}
+      />
+    </div>
+  );
+}

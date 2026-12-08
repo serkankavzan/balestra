@@ -84,10 +84,23 @@ export function daysOverdue(invoice: InvoiceLike, today: Date): number {
 /** "1.234,50" veya 1234.5 → 123450 kuruş */
 export function toKurus(value: string | number | { toString(): string }): number {
   const text = typeof value === "number" ? value.toFixed(2) : value.toString().trim();
-  const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
+  // "1.234,50" → 1234.50 · "9.800" (binlik nokta) → 9800 · "1250.5" → 1250.50
+  const normalized = text.includes(",")
+    ? text.replace(/\./g, "").replace(",", ".")
+    : /^\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, "") : text;
   const n = Number(normalized);
   if (!Number.isFinite(n) || n < 0) throw new Error(`Geçersiz tutar: ${text}`);
   return Math.round(n * 100);
+}
+
+/** Kullanıcının yazdığı tutar; geçersizse null. */
+export function parseAmount(text: string): number | null {
+  try {
+    const k = toKurus(text.replace(/\s|TL|₺/gi, ""));
+    return k > 0 ? k : null;
+  } catch {
+    return null;
+  }
 }
 
 export function fromKurus(kurus: number): string {

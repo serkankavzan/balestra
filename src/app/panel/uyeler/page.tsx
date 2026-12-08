@@ -55,6 +55,13 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </form>
       </div>
 
+      {sp.borc === "ekle" && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <b>Borç eklemek için:</b> listeden sporcunun adına tıkla. Açılan sayfadaki <b>Borç Ekle</b> bölümünden
+          Aidat, Harcırah, Özel Ders, Kıyafet veya Ekipman tuşuna bas.
+        </div>
+      )}
+
       {sp.veli === "sifre" && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <b>Veli şifresi vermek için:</b> listeden sporcunun adına tıkla. Açılan sayfada velinin yanındaki
