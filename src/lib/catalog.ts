@@ -19,7 +19,7 @@ export const DEFAULT_ITEMS: Record<CategoryKey, string[]> = {
   HARCIRAH: [],
   OZEL_DERS: ["10'lu Paket", "20'li Paket"],
   KIYAFET: [
-    "Eşofman Takım", "Eşofman Alt", "Eşofman Üst", "Old Style Sweat",
+    "Eşofman Takım", "Eşofman Alt", "Eşofman Üst", "Old Style Sweat", "Şort",
     "Seremoni Beyaz T-shirt", "Seremoni Mavi T-shirt", "BF Beyaz T-shirt", "BF Lacivert T-shirt",
     "BF Hoodie", "BF Şapka", "BF Kolej Ceketi", OTHER_ITEM,
   ],
