@@ -29,10 +29,29 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
         <p className="text-sm text-slate-500">Kulüp kıyafeti, eskrim ekipmanı ve özel ders paketleri.</p>
       </div>
 
+      {!active ? (
+        <div className="grid gap-3">
+          {cats.map((c) => {
+            const n = items.filter((i) => i.category === c.key).length;
+            return (
+              <Link key={c.key} href={`/veli/market?kategori=${c.key}`}
+                className={`flex min-h-28 items-center gap-4 rounded-2xl p-5 text-white shadow-sm active:scale-[0.98] ${color[c.key]}`}>
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 [&_svg]:h-9 [&_svg]:w-9">{Icons[CATEGORY_ICON[c.key]]}</span>
+                <span className="flex-1">
+                  <b className="block text-xl">{c.label}</b>
+                  <span className="text-sm text-white/80">{n ? `${n} ürün` : "Yakında"}</span>
+                </span>
+                <span className="text-3xl text-white/70">›</span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+      <>
       <div className="grid grid-cols-3 gap-2">
         {cats.map((c) => (
-          <Link key={c.key} href={active?.key === c.key ? "/veli/market" : `/veli/market?kategori=${c.key}`}
-            className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-white shadow-sm ${color[c.key]} ${active && active.key !== c.key ? "opacity-60 saturate-50" : ""} ${active?.key === c.key ? "ring-4 ring-offset-2 ring-slate-300" : ""}`}>
+          <Link key={c.key} href={active.key === c.key ? "/veli/market" : `/veli/market?kategori=${c.key}`}
+            className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-white shadow-sm ${color[c.key]} ${active.key !== c.key ? "opacity-60 saturate-50" : ""} ${active.key === c.key ? "ring-4 ring-offset-2 ring-slate-300" : ""}`}>
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">{Icons[CATEGORY_ICON[c.key]]}</span>
             <b className="text-sm">{c.label}</b>
           </Link>
@@ -42,7 +61,7 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
       {items.length === 0 ? (
         <div className="card text-center text-sm text-slate-500">Market yakında açılacak.</div>
       ) : (
-        cats.filter((c) => !active || c.key === active.key).map((c) => {
+        cats.filter((c) => c.key === active.key).map((c) => {
           const list = items.filter((i) => i.category === c.key);
           if (list.length === 0) return null;
           return (
@@ -71,6 +90,8 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
             </section>
           );
         })
+      )}
+      </>
       )}
     </div>
   );
