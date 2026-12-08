@@ -3,6 +3,8 @@ import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
 import { CATEGORIES, CATEGORY_ICON, OTHER_ITEM } from "@/lib/catalog";
 import { Icons } from "@/components/action-tile";
+import Link from "next/link";
+import { ItemImage } from "@/components/item-image";
 import { addCatalogItem, removeCatalogItem, saveCatalogPrices } from "../actions";
 
 export const metadata: Metadata = { title: "Fiyat Listesi" };
@@ -18,7 +20,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/panel/fiy
         <h1 className="text-2xl font-bold">Fiyat Listesi</h1>
         <p className="text-sm text-slate-500">
           Velilerden alınabilecek kalemler. Fiyatı girilen Kıyafet, Ekipman ve Özel Ders kalemleri veli Market&apos;inde görünür.
-          Aidat her sporcunun aylık ücretinden, Harcırah her müsabaka için ayrı girilir.
+          Aidat her sporcunun aylık ücretinden, Harcırah her müsabaka için ayrı girilir. Kıyafet ve ekipmanda 📷 kutusuna dokunup ürün görseli yükleyebilirsiniz.
         </p>
         {saved && <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">Fiyatlar kaydedildi.</p>}
       </div>
@@ -32,6 +34,11 @@ export default async function PricesPage({ searchParams }: PageProps<"/panel/fiy
             <div className="grid gap-2 sm:grid-cols-2">
               {items.filter((i) => i.category === c.key && i.name !== OTHER_ITEM).map((i) => (
                 <div key={i.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                  {c.key === "KIYAFET" || c.key === "EKIPMAN" ? (
+                    <Link href={`/panel/fiyatlar/${i.id}`} title="Görsel" className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xl">
+                      {i.imageVersion ? <ItemImage item={i} className="h-12 w-12" /> : "📷"}
+                    </Link>
+                  ) : null}
                   <span className="flex-1 font-medium">{i.name}</span>
                   <input name={`price_${i.id}`} defaultValue={i.price?.toString() ?? ""} inputMode="decimal"
                     placeholder="Fiyat" className="input h-11 w-32 text-right" aria-label={`${i.name} fiyatı`} />

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { categoryOf, CATEGORY_ICON, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
 import { Icons } from "@/components/action-tile";
 import { BuyForm } from "./buy-form";
+import { ItemImage } from "@/components/item-image";
 
 export const metadata: Metadata = { title: "Market" };
 
@@ -24,6 +25,7 @@ export default async function ItemPage({ params }: PageProps<"/veli/market/[item
   return (
     <div className="space-y-4">
       <Link href={`/veli/market?kategori=${cat.key}`} className="text-sm text-brand-600">← Market</Link>
+      {item.imageVersion && <ItemImage item={item} className="aspect-square w-full rounded-2xl bg-white shadow-sm" />}
       <div className="card flex items-center gap-4">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">{Icons[CATEGORY_ICON[cat.key]]}</span>
         <div>

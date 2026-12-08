@@ -5,6 +5,7 @@ import { getCatalog } from "@/lib/catalog-server";
 import { CATEGORIES, CATEGORY_ICON, MARKET_CATEGORIES } from "@/lib/catalog";
 import { Icons } from "@/components/action-tile";
 import { money } from "@/components/format";
+import { ItemImage } from "@/components/item-image";
 
 export const metadata: Metadata = { title: "Market" };
 
@@ -46,7 +47,11 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
               <div className="grid grid-cols-2 gap-2">
                 {list.map((i) => (
                   <Link key={i.id} href={`/veli/market/${i.id}`} className="card flex flex-col justify-between gap-2 p-3 active:scale-[0.98]">
-                    <span className="text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>
+                    {i.imageVersion ? (
+                      <ItemImage item={i} className="aspect-square w-full rounded-lg bg-slate-100" />
+                    ) : (
+                      <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-slate-50 text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>
+                    )}
                     <b className="text-sm leading-tight">{i.name}</b>
                     <span className="font-semibold text-emerald-700">{money(i.price!)}</span>
                   </Link>

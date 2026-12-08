@@ -228,6 +228,9 @@ model ChargeItem {
   price    Decimal? @db.Decimal(12, 2)
   sort     Int      @default(0)
   active   Boolean  @default(true)
+  /// Görsel yüklüyse artan sürüm numarası (önbellek için); boşsa görsel yok
+  imageVersion Int?
+  image    ChargeItemImage?
 
   @@unique([clubId, category, name])
   @@index([clubId, category])
@@ -355,4 +358,12 @@ model CoachSlot {
 
   @@unique([coachId, startsAt])
   @@index([startsAt])
+}
+
+model ChargeItemImage {
+  itemId    String     @id
+  item      ChargeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime   @updatedAt
 }

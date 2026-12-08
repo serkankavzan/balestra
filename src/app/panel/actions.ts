@@ -568,3 +568,38 @@ export async function releaseCoachSlot(slotId: string) {
   await db.coachSlot.update({ where: { id: slot.id }, data: { memberId: null, bookedAt: null } });
   revalidatePath(`/panel/hocalar/${slot.coachId}`);
 }
+
+// ---- Ürün görselleri ----
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export type ImageState = { error?: string; ok?: string };
+
+export async function uploadItemImage(itemId: string, _prev: ImageState, formData: FormData): Promise<ImageState> {
+  const user = await requireUser(STAFF_ROLES);
+  const item = await db.chargeItem.findFirst({ where: { id: itemId, clubId: user.clubId } });
+  if (!item) return { error: "Ürün bulunamadı." };
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return { error: "Görsel seçin." };
+  if (!IMAGE_TYPES.includes(file.type)) return { error: "JPG, PNG veya WEBP yükleyin." };
+  if (file.size > 3 * 1024 * 1024) return { error: "Görsel en fazla 3 MB olabilir." };
+  const data = new Uint8Array(await file.arrayBuffer());
+  await db.$transaction([
+    db.chargeItemImage.upsert({ where: { itemId: item.id }, update: { data, mimeType: file.type }, create: { itemId: item.id, data, mimeType: file.type } }),
+    db.chargeItem.update({ where: { id: item.id }, data: { imageVersion: (item.imageVersion ?? 0) + 1 } }),
+  ]);
+  revalidatePath("/panel/fiyatlar");
+  revalidatePath(`/panel/fiyatlar/${item.id}`);
+  return { ok: "Görsel yüklendi; velilere Market'te görünüyor." };
+}
+
+export async function removeItemImage(itemId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const item = await db.chargeItem.findFirst({ where: { id: itemId, clubId: user.clubId } });
+  if (!item) return;
+  await db.$transaction([
+    db.chargeItemImage.deleteMany({ where: { itemId: item.id } }),
+    db.chargeItem.update({ where: { id: item.id }, data: { imageVersion: null } }),
+  ]);
+  revalidatePath(`/panel/fiyatlar/${item.id}`);
+}
