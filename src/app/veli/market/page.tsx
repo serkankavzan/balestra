@@ -9,7 +9,11 @@ import { ItemImage } from "@/components/item-image";
 
 export const metadata: Metadata = { title: "Market" };
 
-const color: Record<string, string> = { OZEL_DERS: "bg-violet-600", KIYAFET: "bg-teal-600", EKIPMAN: "bg-slate-700" };
+const color: Record<string, string> = {
+  OZEL_DERS: "bg-linear-to-br from-sky-500 to-brand-700",
+  KIYAFET: "bg-linear-to-br from-rose-500 to-red-700",
+  EKIPMAN: "bg-linear-to-br from-amber-400 to-orange-600",
+};
 
 export default async function MarketPage({ searchParams }: PageProps<"/veli/market">) {
   const user = await requireUser(["PARENT"]);
@@ -28,7 +32,7 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
       <div className="grid grid-cols-3 gap-2">
         {cats.map((c) => (
           <Link key={c.key} href={active?.key === c.key ? "/veli/market" : `/veli/market?kategori=${c.key}`}
-            className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-white ${color[c.key]} ${active && active.key !== c.key ? "opacity-50" : ""}`}>
+            className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center text-white shadow-sm ${color[c.key]} ${active && active.key !== c.key ? "opacity-60 saturate-50" : ""} ${active?.key === c.key ? "ring-4 ring-offset-2 ring-slate-300" : ""}`}>
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">{Icons[CATEGORY_ICON[c.key]]}</span>
             <b className="text-sm">{c.label}</b>
           </Link>
