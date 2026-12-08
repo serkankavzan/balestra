@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fromKurus, parseAmount, periodLabel, periodOf, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
+import { createLessonPackage } from "@/lib/lessons";
 import { recordManualPayment } from "@/lib/payments/service";
 import { createMonthlyDues } from "@/lib/dues";
 
@@ -267,7 +268,7 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
     if (exists) return { error: `${periodLabel(d.period!)} aidatı bu sporcu için zaten var.` };
   }
 
-  await db.invoice.create({
+  const invoice = await db.invoice.create({
     data: {
       clubId: user.clubId,
       memberId: member.id,
@@ -281,6 +282,9 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
       dueDate: new Date(`${d.dueDate}T00:00:00Z`),
     },
   });
+  if (d.category === "OZEL_DERS" && d.item) {
+    await createLessonPackage({ clubId: user.clubId, memberId: member.id, itemName: d.item, quantity: d.quantity, invoiceId: invoice.id });
+  }
   revalidatePath(`/panel/uyeler/${member.id}`);
   revalidatePath("/panel");
   return { ok: `${cat.label} borcu eklendi.` };
@@ -321,4 +325,67 @@ export async function removeCatalogItem(itemId: string) {
   const user = await requireUser(STAFF_ROLES);
   await db.chargeItem.updateMany({ where: { id: itemId, clubId: user.clubId }, data: { active: false } });
   revalidatePath("/panel/fiyatlar");
+}
+
+// ---- Özel ders takibi ----
+
+export async function recordLesson(packageId: string, formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const pkg = await db.lessonPackage.findFirst({ where: { id: packageId, clubId: user.clubId }, include: { uses: true } });
+  if (!pkg || pkg.uses.length >= pkg.total) return;
+  const date = String(formData.get("date") || new Date().toISOString().slice(0, 10));
+  const note = String(formData.get("note") ?? "").trim() || null;
+  await db.lessonUse.create({ data: { packageId: pkg.id, date: new Date(`${date}T00:00:00Z`), note } });
+  revalidatePath(`/panel/uyeler/${pkg.memberId}`);
+}
+
+export async function undoLesson(useId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const use = await db.lessonUse.findFirst({ where: { id: useId, package: { clubId: user.clubId } }, include: { package: true } });
+  if (!use) return;
+  await db.lessonUse.delete({ where: { id: use.id } });
+  revalidatePath(`/panel/uyeler/${use.package.memberId}`);
+}
+
+// ---- Takvim ----
+
+const eventSchema = z.object({
+  kind: z.enum(["ANTRENMAN", "MUSABAKA", "OZEL_DERS", "TATIL", "DIGER"]),
+  title: z.string().trim().min(2).max(120),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional().or(z.literal("")),
+  branchId: z.string().optional(),
+  location: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(300).optional(),
+});
+
+export type EventState = { error?: string; ok?: string };
+
+export async function addEvent(_prev: EventState, formData: FormData): Promise<EventState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parsed = eventSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Başlık ve tarihi girin." };
+  const d = parsed.data;
+  const branch = d.branchId ? await db.branch.findFirst({ where: { id: d.branchId, clubId: user.clubId } }) : null;
+  // Türkiye saati (UTC+3) olarak kaydedilir
+  const startsAt = new Date(`${d.date}T${d.time || "00:00"}:00+03:00`);
+  await db.event.create({
+    data: {
+      clubId: user.clubId,
+      branchId: branch?.id ?? null,
+      kind: d.kind,
+      title: d.title,
+      startsAt,
+      location: d.location || null,
+      note: d.note || null,
+    },
+  });
+  revalidatePath("/panel/takvim");
+  return { ok: "Takvime eklendi." };
+}
+
+export async function deleteEvent(eventId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.event.deleteMany({ where: { id: eventId, clubId: user.clubId } });
+  revalidatePath("/panel/takvim");
 }

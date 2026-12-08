@@ -49,6 +49,8 @@ model Club {
   invoices  Invoice[]
   payments  Payment[]
   chargeItems ChargeItem[]
+  lessonPackages LessonPackage[]
+  events      Event[]
 }
 
 model Branch {
@@ -59,6 +61,7 @@ model Branch {
   city    String
   groups  TrainingGroup[]
   members Member[]
+  events  Event[]
 
   @@unique([clubId, name])
 }
@@ -141,6 +144,7 @@ model Member {
   createdAt DateTime       @default(now())
   guardians Guardian[]
   invoices  Invoice[]
+  lessonPackages LessonPackage[]
 
   @@index([clubId, status])
 }
@@ -214,4 +218,48 @@ model ChargeItem {
 
   @@unique([clubId, category, name])
   @@index([clubId, category])
+}
+
+/// Özel ders paketi (10'lu / 20'li). Kalan ders = total - uses
+model LessonPackage {
+  id        String      @id @default(cuid())
+  clubId    String
+  club      Club        @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  name      String
+  total     Int
+  invoiceId String?     @unique
+  createdAt DateTime    @default(now())
+  uses      LessonUse[]
+
+  @@index([memberId])
+}
+
+model LessonUse {
+  id        String        @id @default(cuid())
+  packageId String
+  package   LessonPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  date      DateTime      @db.Date
+  note      String?
+  createdAt DateTime      @default(now())
+
+  @@index([packageId])
+}
+
+/// Takvim: antrenman, müsabaka, tatil vb. branchId boşsa tüm şubeler
+model Event {
+  id       String    @id @default(cuid())
+  clubId   String
+  club     Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  branchId String?
+  branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  kind     String
+  title    String
+  startsAt DateTime
+  location String?
+  note     String?
+  createdAt DateTime @default(now())
+
+  @@index([clubId, startsAt])
 }

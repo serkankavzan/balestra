@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { startPayment, type PayState } from "./actions";
+import { startPayment, type PayState } from "../actions";
 
 type Item = { id: string; child: string; label: string; amount: number; dueDate: string; overdue: boolean };
 

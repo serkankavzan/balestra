@@ -1,70 +1,58 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { isOverdue, toKurus } from "@/lib/billing";
-import { fmtDate } from "@/components/format";
-import Link from "next/link";
-import { Icons } from "@/components/action-tile";
-import { PayForm } from "./pay-form";
+import { ActionTile, Icons } from "@/components/action-tile";
+import { fmtDay, fmtTime, kindOf } from "@/lib/events";
+import { remaining } from "@/lib/lessons";
 
-export const metadata: Metadata = { title: "Ödemelerim" };
+export const metadata: Metadata = { title: "Veli Portalı" };
 
 export default async function ParentHome() {
   const user = await requireUser(["PARENT"]);
   const now = new Date();
-  // Bu ayın sonuna kadar vadesi gelenler ödenebilir; ileri tarihliler ayrıca sayılır
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
   const children = await db.member.findMany({
     where: { status: "ACTIVE", guardians: { some: { userId: user.id } } },
     include: {
-      group: true,
       branch: true,
-      invoices: { where: { status: "OPEN" }, orderBy: { dueDate: "asc" } },
+      group: true,
+      invoices: { where: { status: "OPEN", dueDate: { lte: monthEnd } }, select: { id: true } },
+      lessonPackages: { include: { uses: { select: { id: true } } } },
     },
     orderBy: { firstName: "asc" },
   });
-  const today = new Date();
-  const upcoming = children.flatMap((c) => c.invoices.filter((i) => i.dueDate > monthEnd));
-  const items = children.flatMap((c) =>
-    c.invoices.filter((i) => i.dueDate <= monthEnd).map((i) => ({
-      id: i.id,
-      child: `${c.firstName} ${c.lastName}`,
-      label: i.description ?? i.type,
-      amount: toKurus(i.amount),
-      dueDate: fmtDate(i.dueDate),
-      overdue: isOverdue(i, today),
-    })),
-  );
+  const openCount = children.reduce((n, c) => n + c.invoices.length, 0);
+  const lessonsLeft = children.reduce((n, c) => n + c.lessonPackages.reduce((m, p) => m + remaining(p), 0), 0);
+  const branchIds = [...new Set(children.map((c) => c.branchId))];
+  const next = await db.event.findFirst({
+    where: { clubId: user.clubId, startsAt: { gte: new Date(now.getTime() - 3 * 3600_000) }, OR: [{ branchId: null }, { branchId: { in: branchIds } }] },
+    orderBy: { startsAt: "asc" },
+  });
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Merhaba {user.name.split(" ")[0]}</h1>
+        <h1 className="text-2xl font-bold">Merhaba {user.name.split(" ")[0]}</h1>
         <p className="text-sm text-slate-500">
-          {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ") || "Hesabınıza bağlı sporcu yok."}
+          {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ")}
         </p>
       </div>
-      <Link href="/veli/market" className="flex items-center gap-4 rounded-2xl bg-teal-600 p-4 text-white shadow-sm active:scale-[0.98]">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">{Icons.cart}</span>
-        <span className="flex-1">
-          <b className="block text-lg">Market</b>
-          <span className="text-sm text-white/80">Kıyafet, ekipman ve özel ders paketleri</span>
-        </span>
-        <span className="text-2xl">›</span>
-      </Link>
-      {items.length === 0 ? (
-        <div className="card text-center">
-          <p className="text-3xl">✓</p>
-          <p className="font-semibold">Ödenmemiş borcunuz yok</p>
-          <p className="text-sm text-slate-500">Yeni aidatlar oluştuğunda burada görünecek.</p>
-        </div>
-      ) : (
-        <PayForm items={items} />
-      )}
-      {upcoming.length > 0 && (
-        <p className="text-center text-xs text-slate-500">
-          İleri tarihli {upcoming.length} ödeme var; vadesi geldiği ay burada görünecek.
-        </p>
+      <div className="grid grid-cols-2 gap-3">
+        <ActionTile href="/veli/odemeler" title="Ödeme Portalı" hint={openCount ? "Bekleyen ödemeler" : "Borcunuz yok"} badge={openCount ? String(openCount) : undefined} color="blue" icon={Icons.cash} />
+        <ActionTile href="/veli/market" title="Market" hint="Kıyafet, ekipman, ders paketi" color="teal" icon={Icons.cart} />
+        <ActionTile href="/veli/dersler" title="Özel Ders Takip" hint="Kalan dersler" badge={lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
+        <ActionTile href="/veli/takvim" title="Takvim" hint="Antrenman ve müsabakalar" color="amber" icon={Icons.calendar} />
+        <ActionTile href="/veli/profil" title="Profil" hint="Bilgilerim ve şifre" color="slate" icon={Icons.user} />
+      </div>
+      {next && (
+        <a href="/veli/takvim" className="card flex items-center gap-3">
+          <span className={`h-10 w-2 rounded-full ${kindOf(next.kind).color}`} />
+          <span className="flex-1">
+            <span className="block text-xs text-slate-500">Sıradaki etkinlik</span>
+            <b className="block">{next.title}</b>
+            <span className="text-sm text-slate-600">{fmtDay(next.startsAt)} {fmtTime(next.startsAt)}</span>
+          </span>
+        </a>
       )}
     </div>
   );

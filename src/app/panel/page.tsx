@@ -66,6 +66,8 @@ export default async function Dashboard() {
           title="Aylık Aidat Oluştur" hint="Bu ayın aidatlarını tek tuşla yaz" />
         <ActionTile href="/panel/uyeler?borc=ekle" color="amber" icon={Icons.plus}
           title="Borç Ekle" hint="Harcırah, özel ders, kıyafet, ekipman" />
+        <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
+          title="Takvim" hint="Müsabaka, antrenman, tatil ekle" />
         <ActionTile href="/panel/fiyatlar" color="teal" icon={Icons.tag}
           title="Fiyat Listesi" hint="Market ve kalem fiyatları" />
         <ActionTile href="/panel/uyeler#yeni-uye" color="violet" icon={Icons.userPlus}

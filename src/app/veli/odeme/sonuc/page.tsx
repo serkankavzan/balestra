@@ -18,7 +18,7 @@ export default async function PaymentResult({ searchParams }: PageProps<"/veli/o
       </h1>
       {payment && <p className="text-lg">{money(payment.amount)}</p>}
       {!ok && !pending && payment?.failureReason && <p className="text-sm text-slate-500">{payment.failureReason}</p>}
-      <Link href="/veli" className="btn-primary">Ödemelerime dön</Link>
+      <Link href="/veli/odemeler" className="btn-primary">Ödemelerime dön</Link>
     </div>
   );
 }

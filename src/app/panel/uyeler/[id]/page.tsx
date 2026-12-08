@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
-import { cancelInvoice, markInvoicesPaid, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
+import { cancelInvoice, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
 import { LeftButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
 import { getCatalog } from "@/lib/catalog-server";
@@ -19,6 +19,7 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
       group: true,
       guardians: { include: { user: true } },
       invoices: { orderBy: { dueDate: "desc" } },
+      lessonPackages: { include: { uses: { orderBy: { date: "desc" } } }, orderBy: { createdAt: "desc" } },
     },
   });
   if (!member) notFound();
@@ -91,6 +92,50 @@ export default async function MemberPage({ params }: PageProps<"/panel/uyeler/[i
           year={now.getUTCFullYear()}
           month={now.getUTCMonth() + 1}
         />
+      )}
+
+      {member.lessonPackages.length > 0 && (
+        <section className="card">
+          <h2 className="mb-3 text-lg font-semibold">Özel Ders Paketleri</h2>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {member.lessonPackages.map((p) => {
+              const left = Math.max(0, p.total - p.uses.length);
+              return (
+                <div key={p.id} className="rounded-2xl border border-slate-200 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">{p.name}</p>
+                      <p className="text-sm text-slate-500">{fmtDate(p.createdAt)} · {p.uses.length}/{p.total} ders yapıldı</p>
+                    </div>
+                    <span className={`rounded-xl px-3 py-1 text-lg font-bold ${left ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-500"}`}>
+                      {left} kaldı
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full bg-violet-600" style={{ width: `${(p.uses.length / p.total) * 100}%` }} />
+                  </div>
+                  {left > 0 && (
+                    <form action={recordLesson.bind(null, p.id)} className="mt-3 flex flex-wrap gap-2">
+                      <input type="date" name="date" defaultValue={new Date().toISOString().slice(0, 10)} className="input h-12 w-40" />
+                      <input name="note" placeholder="Not (antrenör vb.)" className="input h-12 flex-1" />
+                      <button className="btn-primary h-12 rounded-xl px-5 text-base">✓ Ders Yapıldı</button>
+                    </form>
+                  )}
+                  {p.uses.length > 0 && (
+                    <ul className="mt-3 space-y-1 text-sm">
+                      {p.uses.map((u, idx) => (
+                        <li key={u.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5">
+                          <span>{p.uses.length - idx}. ders · {fmtDate(u.date)}{u.note && ` · ${u.note}`}</span>
+                          <form action={undoLesson.bind(null, u.id)}><button className="text-xs text-slate-400 hover:text-accent-500">Geri al</button></form>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <section className="card">
