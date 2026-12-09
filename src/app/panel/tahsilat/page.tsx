@@ -106,7 +106,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
                 <Link href={`/panel/tahsilat${carry ? `?${carry.slice(1)}` : ""}`} className="text-sm text-brand-600">Başka sporcu</Link>
               </div>
             </div>
-            <ReceiptForm key={member.id} memberId={member.id} invoices={openInvoices} today={today} prefill={prefill} />
+            <ReceiptForm key={member.id} memberId={member.id} invoices={openInvoices} today={today} prefill={prefill} credit={Math.max(0, balances.get(member.id)?.diff ?? 0)} />
           </>
         ) : (
           <>

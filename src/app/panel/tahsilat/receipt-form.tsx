@@ -13,8 +13,8 @@ const toKurus = (t: string) => {
 };
 
 /** Tahsilat formu: tutar, tarih, şekil + kapatılacak borçlar; fark anlık gösterilir. */
-export function ReceiptForm({ memberId, invoices, today, prefill }: {
-  memberId: string; invoices: Inv[]; today: string; prefill: { amount?: string; date?: string; payer?: string };
+export function ReceiptForm({ memberId, invoices, today, prefill, credit }: {
+  memberId: string; invoices: Inv[]; today: string; prefill: { amount?: string; date?: string; payer?: string }; credit: number;
 }) {
   const [state, action, pending] = useActionState<ReceiptState, FormData>(recordReceipt, {});
   const [amount, setAmount] = useState(prefill.amount ?? "");
@@ -45,7 +45,7 @@ export function ReceiptForm({ memberId, invoices, today, prefill }: {
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label className="label">Gelen tutar (TL) *</label>
-          <input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" placeholder="13.500" className="input h-14 text-xl font-bold" />
+          <input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Tutarı yazın" className="input h-14 text-xl font-bold" />
         </div>
         <div>
           <label className="label">Ödeme tarihi *</label>
@@ -65,7 +65,7 @@ export function ReceiptForm({ memberId, invoices, today, prefill }: {
 
       <div className="space-y-2">
         <p className="font-semibold">Bu ödeme hangi borçlara düşsün?</p>
-        {invoices.length === 0 && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Açık borç yok. Girilen tutar bakiyeye alacak olarak yazılır.</p>}
+        {invoices.length === 0 && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Bu sporcunun şu an açık borcu yok. Yine de tahsilatı işleyebilirsiniz: tutar bakiyeye <b>alacak (+)</b> olarak yazılır, sonra borç eklenince bakiyeden düşülür.</p>}
         {invoices.map((i) => (
           <label key={i.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 bg-white px-3 py-3 ${picked.has(i.id) ? "border-emerald-600 bg-emerald-50" : "border-slate-200"}`}>
             <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} className="h-6 w-6" />
@@ -91,8 +91,14 @@ export function ReceiptForm({ memberId, invoices, today, prefill }: {
       </div>
       {state.error && <p className="text-sm text-red-700">{state.error}</p>}
       <button disabled={pending || paid === 0} className="h-14 w-full rounded-xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-50">
-        {pending ? "İşleniyor…" : "Tahsilatı İşle"}
+        {pending ? "İşleniyor…" : paid === 0 ? "Önce gelen tutarı yazın" : "Tahsilatı İşle"}
       </button>
+      {credit > 0 && invoices.length > 0 && (
+        <button name="fromBalance" value="1" disabled={pending || selected === 0}
+          className="h-12 w-full rounded-xl border-2 border-emerald-600 bg-white font-semibold text-emerald-700 disabled:opacity-50">
+          Para gelmedi, seçilen borçları alacaktan düş ({tl(credit)} alacak var)
+        </button>
+      )}
     </form>
   );
 }

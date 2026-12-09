@@ -720,7 +720,7 @@ export async function bulkCharge(_prev: BulkState, formData: FormData): Promise<
 
 const receiptSchema = z.object({
   memberId: z.string().min(1),
-  amount: z.string().min(1),
+  amount: z.string(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   method: z.enum(["TRANSFER", "CASH", "CARD"]),
   payerName: z.string().trim().max(120).optional(),
@@ -743,9 +743,12 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
   const d = parsed.data;
   const member = await db.member.findFirst({ where: { id: d.memberId, clubId: user.clubId }, include: { guardians: true } });
   if (!member) return { error: "Sporcu bulunamadı." };
-  const kurus = parseAmount(d.amount);
-  if (!kurus) return { error: "Tutarı doğru girin (örn. 13.500 veya 13500,00)." };
   const ids = (d.invoiceIds ?? "").split(",").filter(Boolean);
+  // "Alacaktan düş": para gelmedi, sporcunun artı bakiyesi seçilen borçlara kullanılır (0 TL'lik kayıt)
+  const fromBalance = formData.get("fromBalance") === "1";
+  const kurus = fromBalance ? 0 : parseAmount(d.amount);
+  if (kurus === null) return { error: "Tutarı doğru girin (örn. 13.500 veya 13500,00)." };
+  if (fromBalance && ids.length === 0) return { error: "Alacaktan düşülecek borçları seçin." };
   const family = await db.member.findMany({
     where: { clubId: user.clubId, OR: [{ id: member.id }, { guardians: { some: { userId: { in: member.guardians.map((g) => g.userId) } } } }] },
     select: { id: true },
@@ -766,7 +769,7 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
         provider: "manual",
         paidById: user.id,
         payerName: d.payerName || null,
-        note: d.note || null,
+        note: fromBalance ? [d.note, "Alacaktan düşüldü"].filter(Boolean).join(" · ") : d.note || null,
         completedAt: paidAt,
       },
     });
@@ -784,7 +787,7 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
   revalidatePath(`/panel/uyeler/${member.id}`);
   const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
   return {
-    ok: `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
+    ok: fromBalance ? `${member.firstName} ${member.lastName}: ${invoices.length} borç alacaktan düşüldü (${tl(covered)}).` : `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
       (invoices.length ? `, ${invoices.length} borç kapandı` : "") +
       (diff > 0 ? `. ${tl(diff)} fazla ödeme, bakiyeye alacak yazıldı.` : diff < 0 ? `. ${tl(diff)} eksik ödeme, bakiyeye borç yazıldı.` : "."),
   };
