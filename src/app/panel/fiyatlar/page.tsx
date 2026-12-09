@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { PANEL_ROLES, requireUser } from "@/lib/auth";
+import { money } from "@/components/format";
 import { getCatalog } from "@/lib/catalog-server";
 import { CATEGORIES, CATEGORY_ICON, OTHER_ITEM } from "@/lib/catalog";
 import { Icons } from "@/components/action-tile";
@@ -10,9 +11,31 @@ import { addCatalogItem, removeCatalogItem, saveCatalogPrices } from "../actions
 export const metadata: Metadata = { title: "Fiyat Listesi" };
 
 export default async function PricesPage({ searchParams }: PageProps<"/panel/fiyatlar">) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
   const saved = (await searchParams).kaydedildi === "1";
   const items = await getCatalog(user.clubId);
+
+  if (user.role === "TRAINER") {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Fiyat Listesi</h1>
+        {CATEGORIES.filter((c) => c.key === "KIYAFET" || c.key === "EKIPMAN" || c.key === "OZEL_DERS").map((c) => (
+          <section key={c.key} className="card">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><span className="text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>{c.label}</h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {items.filter((i) => i.category === c.key && i.name !== OTHER_ITEM && i.price).map((i) => (
+                <div key={i.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                  {i.imageVersion ? <ItemImage item={i} className="h-12 w-12 !p-0.5" /> : null}
+                  <span className="flex-1 font-medium">{i.name}</span>
+                  <b>{money(i.price!)}</b>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

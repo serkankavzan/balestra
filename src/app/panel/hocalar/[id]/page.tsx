@@ -74,8 +74,8 @@ export default async function CoachPage({ params }: PageProps<"/panel/hocalar/[i
         <div>
           <h2 className="text-lg font-semibold">Antrenör Girişi</h2>
           <p className="text-sm text-slate-500">
-            Hoca bu hesapla girince yalnızca <b>Özel Dersler</b> (kendi takvimi, talepleri onaylama) ve
-            <b> Yoklama</b> ({coach.branch?.name ?? "tüm şubeler"}) sayfalarını görür.
+            Hoca bu hesapla girince yalnızca kendi şubesini ({coach.branch?.name ?? "tüm şubeler"}) görür: Özel Dersler (kendi takvimi,
+            talepleri onaylama), Yoklama, Ders Programı, Takvim, Üyeler ve Fiyat Listesi. Aidat, tahsilat ve borç bölümlerini göremez.
           </p>
         </div>
         <TrainerAccountForm coachId={coach.id} email={coach.user?.email ?? null} />

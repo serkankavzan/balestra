@@ -20,6 +20,10 @@ const nav = [
 const trainerNav = [
   { href: "/panel/ozel-ders", label: "Özel Dersler" },
   { href: "/panel/yoklama", label: "Yoklama" },
+  { href: "/panel/gruplar", label: "Ders Programı" },
+  { href: "/panel/takvim", label: "Takvim" },
+  { href: "/panel/uyeler", label: "Üyeler" },
+  { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
 ] as const;
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
