@@ -86,16 +86,6 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         </div>
       )}
 
-      <form action={setMemberFee} className="card flex flex-wrap items-end gap-3">
-        <input type="hidden" name="memberId" value={member.id} />
-        <div>
-          <label className="label">Aylık aidat (TL)</label>
-          <input className="input w-40" name="monthlyFee" inputMode="decimal" defaultValue={member.monthlyFee?.toString() ?? ""} placeholder={member.group ? member.group.monthlyFee.toString() : ""} />
-        </div>
-        <p className="flex-1 text-xs text-slate-500">Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.</p>
-        <button className="btn-secondary">Kaydet</button>
-      </form>
-
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Yoklama (son 4 hafta)</h2>
         <p className="text-sm text-slate-600">
@@ -114,8 +104,19 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
 
       <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
 
-      <section className="card space-y-3">
-        <h2 className="text-lg font-semibold">Belgeler ve Sözleşmeler</h2>
+      <section id="sozlesme" className="card scroll-mt-24 space-y-3">
+        <h2 className="text-lg font-semibold">Sözleşme ve Belgeler</h2>
+        <form action={setMemberFee} className="flex flex-wrap items-end gap-3 rounded-2xl bg-brand-50 p-4">
+          <input type="hidden" name="memberId" value={member.id} />
+          <div>
+            <label className="label">Sözleşmede anlaşılan aylık aidat (TL)</label>
+            <input className="input h-12 w-44 text-lg font-semibold" name="monthlyFee" inputMode="decimal" defaultValue={member.monthlyFee?.toString() ?? ""} placeholder={member.group ? member.group.monthlyFee.toString() : ""} />
+          </div>
+          <button className="btn-primary h-12 rounded-xl px-6">Kaydet</button>
+          <p className="w-full text-xs text-slate-500">
+            Aylık aidat tuşuna basınca bu sporcuya bu tutar yazılır (kardeş / aile indirimi buraya). Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.
+          </p>
+        </form>
         {member.documents.length > 0 && (
           <ul className="divide-y divide-slate-100">
             {member.documents.map((d) => (

@@ -631,3 +631,79 @@ export async function saveGroupSchedule(groupId: string, formData: FormData) {
   revalidatePath("/panel/gruplar");
   redirect(`/panel/gruplar?kaydedildi=${group.id}`);
 }
+
+// ---- Toplu borç (Aidat ve Ödemeler) ----
+
+/** Toplu borçta seçilebilecek türler: aidat ayrı tuşla, özel ders paketi sporcu sayfasından yazılır. */
+const BULK_TYPES = ["HARCIRAH", "KIYAFET", "EKIPMAN"] as const;
+
+const bulkSchema = z.object({
+  category: z.enum(BULK_TYPES),
+  description: z.string().trim().min(2).max(120),
+  amount: z.string().min(1),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  target: z.string().regex(/^(all|branch:.+|group:.+|member:.+)$/),
+  step: z.enum(["preview", "confirm"]),
+});
+
+export type BulkState = { error?: string; ok?: string; preview?: { count: number; total: number; skipped: number; label: string } };
+
+/**
+ * Aynı tutarı ve açıklamayı seçilen sporculara borç olarak yazar (ör. "İzmir harcırahı").
+ * Önce önizleme gösterilir; onaylanınca yazılır. Aynı tür ve açıklamayla zaten borcu olan sporcu atlanır.
+ */
+export async function bulkCharge(_prev: BulkState, formData: FormData): Promise<BulkState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parsed = bulkSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Açıklama, tutar, tarih ve kime yazılacağını kontrol edin." };
+  const d = parsed.data;
+  const kurus = parseAmount(d.amount);
+  if (!kurus) return { error: "Tutarı doğru girin (örn. 3.500 veya 3500,00)." };
+  const [kind, id] = d.target.split(":");
+  const where = {
+    clubId: user.clubId,
+    status: "ACTIVE" as const,
+    ...(kind === "branch" ? { branchId: id } : kind === "group" ? { groupId: id } : kind === "member" ? { id } : {}),
+  };
+  const members = await db.member.findMany({ where, select: { id: true } });
+  const type = categoryOf(d.category)!.type;
+  const already = await db.invoice.findMany({
+    where: { clubId: user.clubId, memberId: { in: members.map((m) => m.id) }, type, description: d.description, status: { not: "CANCELLED" } },
+    select: { memberId: true },
+  });
+  const skip = new Set(already.map((a) => a.memberId));
+  const targets = members.filter((m) => !skip.has(m.id));
+  let label = "tüm aktif sporculara";
+  if (kind === "branch") label = `${(await db.branch.findFirst({ where: { id, clubId: user.clubId } }))?.name ?? "şube"} şubesindeki sporculara`;
+  if (kind === "group") label = `${(await db.trainingGroup.findFirst({ where: { id, clubId: user.clubId } }))?.name ?? "grup"} grubundaki sporculara`;
+  if (kind === "member") {
+    const m = await db.member.findFirst({ where: { id, clubId: user.clubId } });
+    label = m ? `${m.firstName} ${m.lastName} adlı sporcuya` : "sporcuya";
+  }
+  if (d.step === "preview") {
+    if (targets.length === 0) return { error: skip.size ? "Seçilen sporcuların hepsine bu borç zaten yazılmış." : "Seçimde aktif sporcu yok." };
+    return { preview: { count: targets.length, total: kurus * targets.length, skipped: skip.size, label } };
+  }
+  const res = await db.invoice.createMany({
+    data: targets.map((m) => ({
+      clubId: user.clubId,
+      memberId: m.id,
+      type,
+      description: d.description,
+      amount: fromKurus(kurus),
+      dueDate: new Date(`${d.dueDate}T00:00:00Z`),
+    })),
+  });
+  revalidatePath("/panel/aidatlar");
+  revalidatePath("/panel");
+  return { ok: `${res.count} sporcuya "${d.description}" borcu yazıldı.` };
+}
+
+export async function generateDuesFor(period: string) {
+  const user = await requireUser(STAFF_ROLES);
+  if (!/^\d{4}-\d{2}$/.test(period)) return;
+  const count = await createMonthlyDues(user.clubId, period);
+  revalidatePath("/panel/aidatlar");
+  revalidatePath("/panel");
+  redirect(`/panel/aidatlar?yansitildi=${period}&adet=${count}`);
+}

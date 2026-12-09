@@ -41,6 +41,21 @@ describe("aylık aidat planı", () => {
   const group = { name: "ANK GRUP-4", monthlyFee: "7500.00" };
   const base = { status: "ACTIVE" as const, startDate: d("2026-01-01"), endDate: null, group };
 
+  it("sözleşme ücreti grup ücretinden önce gelir, grupsuz ama ücretli sporcuya da yazılır", () => {
+    const plan = planMonthlyDues(
+      [
+        { ...base, memberId: "kardes", monthlyFee: "6000" },
+        { ...base, memberId: "grupsuz-ucretli", group: null, monthlyFee: "5000" },
+      ],
+      "2027-01",
+      new Set(),
+    );
+    expect(plan.map((p) => [p.memberId, p.amount, p.description])).toEqual([
+      ["kardes", "6000.00", "Ocak 2027 aidatı · ANK GRUP-4"],
+      ["grupsuz-ucretli", "5000.00", "Ocak 2027 aidatı"],
+    ]);
+  });
+
   it("yalnızca uygun üyelere aidat çıkarır", () => {
     const plan = planMonthlyDues(
       [

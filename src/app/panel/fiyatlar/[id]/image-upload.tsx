@@ -2,26 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { uploadItemImage, type ImageState } from "../../actions";
-
-/** Telefondan çekilen büyük fotoğrafı tarayıcıda 1200 px'e küçültüp yükler. */
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch {
-    return file;
-  }
-}
+import { shrinkImage as shrink } from "@/lib/shrink-image";
 
 export function ImageUpload({ itemId, hasImage }: { itemId: string; hasImage: boolean }) {
   const [state, action, pending] = useActionState<ImageState, FormData>(uploadItemImage.bind(null, itemId), {});

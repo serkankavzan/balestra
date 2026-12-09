@@ -137,7 +137,7 @@ export type PlannedDue = {
 
 /**
  * Bir dönem için oluşturulacak aidatları belirler.
- * Pasif üyeler, grubu olmayanlar, dönem dışında kalanlar ve zaten aidatı olanlar atlanır.
+ * Pasif üyeler, grubu ve sözleşme ücreti olmayanlar, dönem dışında kalanlar ve zaten aidatı olanlar atlanır.
  */
 export function planMonthlyDues(
   members: DuesCandidate[],
@@ -151,18 +151,18 @@ export function planMonthlyDues(
   const result: PlannedDue[] = [];
   for (const m of members) {
     if (m.status !== "ACTIVE") continue;
-    if (!m.group) continue;
+    if (!m.group && m.monthlyFee == null) continue;
     if (alreadyBilled.has(m.memberId)) continue;
     if (m.startDate > end) continue;
     if (m.endDate && m.endDate < start) continue;
-    const kurus = toKurus(m.monthlyFee ?? m.group.monthlyFee);
+    const kurus = toKurus(m.monthlyFee ?? m.group!.monthlyFee);
     if (kurus <= 0) continue;
     result.push({
       memberId: m.memberId,
       amount: fromKurus(kurus),
       period,
       dueDate,
-      description: `${periodLabel(period)} aidatı · ${m.group.name}`,
+      description: m.group ? `${periodLabel(period)} aidatı · ${m.group.name}` : `${periodLabel(period)} aidatı`,
     });
   }
   return result;

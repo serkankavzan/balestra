@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { formatTRY, fromKurus, overdueCutoff, periodLabel, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { previewMonthlyDues } from "@/lib/dues";
+import { cityColor } from "@/lib/branch-color";
+import { MonthDuesButton } from "./month-button";
+import { BulkChargeForm } from "./bulk-form";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
 import { markInvoicesPaid } from "../actions";
 import { GenerateDuesForm } from "./generate-form";
@@ -36,12 +40,65 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
   });
   const total = fromKurus(sumKurus(invoices.map((i) => i.amount)));
 
+  const thisPeriod = periodOf(today);
+  const nextPeriod = periodOf(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)));
+  const [pThis, pNext, branches, groups, active] = await Promise.all([
+    previewMonthlyDues(user.clubId, thisPeriod),
+    previewMonthlyDues(user.clubId, nextPeriod),
+    db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
+    db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
+    db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, include: { branch: true, group: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
+  ]);
+  const noFee = active.filter((m) => m.monthlyFee == null);
+  const done = typeof sp.yansitildi === "string" ? sp.yansitildi : "";
+  const doneCount = typeof sp.adet === "string" ? sp.adet : "0";
+  const dueDefault = new Date(today.getTime() + 14 * 86_400_000).toISOString().slice(0, 10);
+
   return (
     <div className="space-y-6">
-      <div id="aidat-olustur" className="flex scroll-mt-24 flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
-        <GenerateDuesForm defaultPeriod={periodOf(today)} />
-      </div>
+      <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
+
+      <section id="aidat-olustur" className="scroll-mt-24 space-y-3">
+        <h2 className="text-lg font-semibold">Aylık Aidat</h2>
+        {done && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ {periodLabel(done)} aidatı {doneCount} sporcuya yazıldı.</p>}
+        <div className="grid gap-3 md:grid-cols-2">
+          <MonthDuesButton period={thisPeriod} title={periodLabel(thisPeriod)} count={pThis.count} total={formatTRY(fromKurus(pThis.total))} billedCount={pThis.billedCount} noContractFee={pThis.noContractFee} />
+          <MonthDuesButton period={nextPeriod} title={periodLabel(nextPeriod)} count={pNext.count} total={formatTRY(fromKurus(pNext.total))} billedCount={pNext.billedCount} noContractFee={pNext.noContractFee} />
+        </div>
+        <p className="text-sm text-slate-500">Her sporcuya sözleşmesinde anlaşılan aylık ücret yazılır (kardeş ve aile indirimleri dahil). Aynı ay iki kez yazılmaz. Aidat ayrıca her ayın 1&apos;inde otomatik de yazılır.</p>
+        {noFee.length > 0 && (
+          <details className="card">
+            <summary className="cursor-pointer font-semibold text-amber-800">{noFee.length} sporcunun sözleşme ücreti girilmemiş (grup ücreti kullanılıyor)</summary>
+            <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {noFee.map((m) => (
+                <li key={m.id}>
+                  <Link href={`/panel/uyeler/${m.id}#sozlesme`} className="text-brand-600 hover:underline">{m.firstName} {m.lastName}</Link>
+                  <span className={`ml-1 text-xs ${cityColor(m.branch.name).text}`}>{m.group?.name ?? m.branch.name}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <details className="text-sm text-slate-500">
+          <summary className="cursor-pointer">Başka bir ay için aidat yaz</summary>
+          <div className="mt-2"><GenerateDuesForm defaultPeriod={thisPeriod} /></div>
+        </details>
+      </section>
+
+      <section className="card space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold">Toplu Borç Yaz</h2>
+          <p className="text-sm text-slate-500">Tutarı ve açıklamayı yazın, herkese, bir şubeye, bir gruba ya da tek bir sporcuya borç olarak gitsin. Bireysel borçlar sporcunun sayfasından da eklenebilir.</p>
+        </div>
+        <BulkChargeForm
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+          groups={groups.map((g) => ({ id: g.id, name: g.name, branch: g.branch.name }))}
+          members={active.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, branch: m.branch.name }))}
+          defaultDue={dueDefault}
+        />
+      </section>
+
+      <h2 className="text-lg font-semibold">Borçlar</h2>
 
       <div className="flex gap-2 border-b border-slate-200">
         {tabs.map((t) => (
