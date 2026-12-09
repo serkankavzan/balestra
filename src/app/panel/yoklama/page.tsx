@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cityColor } from "@/lib/branch-color";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
@@ -29,10 +30,10 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
         </div>
         {branches.map((b) => (
           <section key={b.id} className="space-y-3">
-            <h2 className="text-lg font-semibold">{b.name}</h2>
+            <h2 className={`inline-block rounded-full px-4 py-1.5 text-lg font-semibold text-white ${cityColor(b.name).solid}`}>{b.name}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {b.groups.filter((g) => g._count.members > 0).map((g) => (
-                <Link key={g.id} href={`/panel/yoklama?grup=${g.id}`} className="flex min-h-24 flex-col justify-between rounded-2xl bg-brand-600 p-4 text-white shadow-sm active:scale-[0.98]">
+              {b.groups.map((g) => (
+                <Link key={g.id} href={`/panel/yoklama?grup=${g.id}`} className={`flex min-h-24 flex-col justify-between rounded-2xl ${cityColor(b.name).solid} p-4 text-white shadow-sm active:scale-[0.98]`}>
                   <b className="text-lg leading-tight">{g.name}</b>
                   <span className="text-sm text-white/80">{g._count.members} sporcu</span>
                 </Link>

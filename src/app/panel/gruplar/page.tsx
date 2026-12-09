@@ -4,6 +4,7 @@ import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { DAYS } from "@/lib/profile";
 import { parseSchedule } from "@/lib/events";
 import { saveGroupSchedule } from "../actions";
+import { cityColor } from "@/lib/branch-color";
 
 export const metadata: Metadata = { title: "Ders Programı" };
 
@@ -24,15 +25,15 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
         <h1 className="text-2xl font-bold">Grup Ders Programı</h1>
         <p className="text-slate-500">Her grubun haftalık antrenman günlerini ve saatlerini girin. Veliler sporcunun grubunun programını takvimde görür.</p>
       </div>
-      {branches.map((b) => (
+      {branches.map((b) => { const c = cityColor(b.name); return (
         <section key={b.id} className="space-y-3">
-          <h2 className="text-lg font-semibold">{b.name}</h2>
+          <h2 className={`inline-block rounded-full px-4 py-1.5 text-lg font-semibold text-white ${c.solid}`}>{b.name}</h2>
           <div className="grid gap-3 md:grid-cols-2">
-            {b.groups.filter((g) => g._count.members > 0 || g.schedule.length > 0).map((g) => {
+            {b.groups.map((g) => {
               const sched = parseSchedule(g.schedule);
               const isOpen = open === g.id;
               return (
-                <div key={g.id} className="card space-y-3">
+                <div key={g.id} className={`card space-y-3 border-l-8 ${c.border}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <b className="text-lg">{g.name}</b>
@@ -43,7 +44,7 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
                   {sched.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {sched.map((s) => (
-                        <span key={s.day} className="rounded-lg bg-sky-100 px-2.5 py-1 text-sm font-medium text-sky-900">
+                        <span key={s.day} className={`rounded-lg px-2.5 py-1 text-sm font-medium ${c.soft}`}>
                           {DAYS[s.day - 1].short} {s.start}{s.end && `–${s.end}`}
                         </span>
                       ))}
@@ -69,14 +70,14 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
                       <button className="btn-primary h-12 w-full rounded-xl text-base">Programı Kaydet</button>
                     </form>
                   ) : (
-                    <a href={`/panel/gruplar?grup=${g.id}`} className="block h-11 rounded-xl bg-sky-600 text-center font-semibold leading-[2.75rem] text-white">Programı Düzenle</a>
+                    <a href={`/panel/gruplar?grup=${g.id}`} className={`block h-11 rounded-xl ${c.solid} text-center font-semibold leading-[2.75rem] text-white`}>Programı Düzenle</a>
                   )}
                 </div>
               );
             })}
           </div>
         </section>
-      ))}
+      ); })}
     </div>
   );
 }
