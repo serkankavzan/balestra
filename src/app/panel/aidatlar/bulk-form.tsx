@@ -14,13 +14,13 @@ const norm = (t: string) => t.toLocaleLowerCase("tr").normalize("NFD").replace(/
  * Toplu Aidat (ay seçilir, herkese kendi sözleşme ücreti) ve Toplu Harcırah (tutar + açıklama).
  * Kime: herkese, şubeye, gruba ya da listeden seçilen sporculara.
  */
-export function BulkChargeForm({ branches, groups, members, months, defaultDue }: {
+export function BulkChargeForm({ branches, groups, members, months, defaultMonth, defaultDue }: {
   branches: Opt[]; groups: (Opt & { branch: string })[]; members: MemberOpt[];
-  months: { value: string; label: string }[]; defaultDue: string;
+  months: { value: string; label: string }[]; defaultMonth: string; defaultDue: string;
 }) {
   const [state, action, pending] = useActionState<BulkState, FormData>(bulkCharge, {});
   const [stale, setStale] = useState(false);
-  const [v, setV] = useState({ category: "AIDAT", period: months[0]?.value ?? "", description: "", amount: "", dueDate: defaultDue, target: "all" });
+  const [v, setV] = useState({ category: "AIDAT", period: defaultMonth, description: "", amount: "", dueDate: defaultDue, target: "all" });
   const [scope, setScope] = useState<"all" | "branch" | "group" | "selected">("all");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");

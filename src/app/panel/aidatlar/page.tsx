@@ -41,9 +41,12 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
   const total = fromKurus(sumKurus(invoices.map((i) => i.amount)));
 
   const thisPeriod = periodOf(today);
-  const first = thisPeriod >= START_PERIOD ? thisPeriod : START_PERIOD;
-  const [fy, fm] = first.split("-").map(Number);
-  const months = Array.from({ length: 12 }, (_, i) => periodOf(new Date(Date.UTC(fy, fm - 1 + i, 1)))).map((p) => ({ value: p, label: periodLabel(p) }));
+  // Kayan liste: geçen ay + bu ay + önümüzdeki 12 ay (Ocak 2027 öncesi gösterilmez); varsayılan bu ay
+  const [ty, tm] = thisPeriod.split("-").map(Number);
+  const months = Array.from({ length: 14 }, (_, i) => periodOf(new Date(Date.UTC(ty, tm - 2 + i, 1))))
+    .filter((p) => p >= START_PERIOD)
+    .map((p) => ({ value: p, label: periodLabel(p) }));
+  const defaultMonth = months.find((m) => m.value === thisPeriod)?.value ?? months[0]?.value ?? START_PERIOD;
   const [branches, groups, active] = await Promise.all([
     db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
@@ -54,7 +57,10 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
+        <Link href="/panel/tahsilat" className="flex h-14 items-center gap-2 rounded-2xl bg-emerald-600 px-6 text-lg font-bold text-white shadow-sm">+ Tahsilat Gir (ödeme aldım)</Link>
+      </div>
 
       <section id="aidat-olustur" className="card scroll-mt-24 space-y-3">
         <div>
@@ -66,6 +72,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
           groups={groups.map((g) => ({ id: g.id, name: g.name, branch: g.branch.name }))}
           members={active.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, branch: m.branch.name, group: m.group?.name ?? "" }))}
           months={months}
+          defaultMonth={defaultMonth}
           defaultDue={dueDefault}
         />
         {noFee.length > 0 && (
