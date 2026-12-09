@@ -349,19 +349,23 @@ model Attendance {
 }
 
 model Coach {
-  id        String      @id @default(cuid())
-  clubId    String
-  club      Club        @relation(fields: [clubId], references: [id])
-  branchId  String?
-  branch    Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  name      String
-  phone     String?
-  active    Boolean     @default(true)
+  id           String      @id @default(cuid())
+  clubId       String
+  club         Club        @relation(fields: [clubId], references: [id])
+  branchId     String?
+  branch       Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  name         String
+  phone        String?
+  active       Boolean     @default(true)
+  /// Takvim rengi (src/lib/coach-color.ts anahtarı)
+  color        String?
+  photoVersion Int         @default(0)
+  photo        CoachPhoto?
   /// Antrenörün giriş hesabı (rol TRAINER)
-  userId    String?     @unique
-  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt DateTime    @default(now())
-  slots     CoachSlot[]
+  userId       String?     @unique
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  slots        CoachSlot[]
 }
 
 /// Hocanın özel ders için açtığı boş saat. memberId doluysa veli tarafından kapatılmıştır.
@@ -391,4 +395,12 @@ model ChargeItemImage {
   mimeType  String
   data      Bytes
   updatedAt DateTime   @updatedAt
+}
+
+model CoachPhoto {
+  coachId   String   @id
+  coach     Coach    @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime @updatedAt
 }

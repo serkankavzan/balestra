@@ -2,6 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { dayKey, fmtDay, fmtTime } from "@/lib/events";
 import { bookSlot, cancelBooking } from "../actions";
+import { CoachAvatar } from "@/components/coach-avatar";
+import { coachColor } from "@/lib/coach-color";
 
 type Child = { id: string; firstName: string; branchId: string; left: number };
 
@@ -59,6 +61,7 @@ export async function Booking({ clubId, kids, sp, now }: {
         <div className="space-y-2">
           {upcoming.map((u) => (
             <div key={u.id} className={`flex items-center gap-3 rounded-xl border-2 p-3 ${(STATUS[u.status] ?? STATUS.CONFIRMED)[0]}`}>
+              <CoachAvatar coach={u.coach} size={44} />
               <div className="flex-1">
                 <p className="font-semibold">{fmtDay(u.startsAt)} · {fmtTime(u.startsAt) || "00:00"}</p>
                 <p className="text-sm text-slate-600">{u.coach.name} · {u.durationMin} dk</p>
@@ -80,8 +83,11 @@ export async function Booking({ clubId, kids, sp, now }: {
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {coaches.map((c) => (
-            <Link key={c.id} href={q({ hoca: c.id })} className={`rounded-2xl p-4 text-center font-semibold ${coach?.id === c.id ? "bg-violet-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>
-              🎓 {c.name}
+            <Link key={c.id} href={q({ hoca: c.id })}
+              style={coach?.id === c.id ? { background: coachColor(c), color: "white" } : { boxShadow: `inset 0 0 0 2px ${coachColor(c)}` }}
+              className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center font-semibold">
+              <CoachAvatar coach={c} size={72} />
+              {c.name}
             </Link>
           ))}
         </div>
@@ -89,12 +95,12 @@ export async function Booking({ clubId, kids, sp, now }: {
 
       {coach && (
         <div className="card space-y-3">
-          <p className="font-semibold">{coach.name} – boş saatler (3 hafta)</p>
+          <div className="flex items-center gap-3"><CoachAvatar coach={coach} size={48} /><p className="font-semibold">{coach.name} – boş saatler (3 hafta, 30 dk)</p></div>
           {free.length === 0 && <p className="text-sm text-slate-500">Şu an boş saat yok.</p>}
           {[...days.entries()].map(([k, list]) => (
             <div key={k}>
               <p className="mb-1 text-sm font-semibold capitalize text-slate-600">{fmtDay(list[0].startsAt)}</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {list.map((f) => (
                   <form key={f.id} action={bookSlot.bind(null, f.id, child.id)}>
                     <button disabled={usable <= 0} className="h-12 w-full rounded-xl bg-emerald-600 text-base font-semibold text-white disabled:bg-slate-200 disabled:text-slate-400">

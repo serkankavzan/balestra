@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { createLessonPackage } from "@/lib/lessons";
+import { COACH_COLORS } from "@/lib/coach-color";
 import { recordManualPayment } from "@/lib/payments/service";
 import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
 
@@ -522,7 +523,9 @@ export async function addCoach(formData: FormData) {
   if (!name) return;
   const branchId = String(formData.get("branchId") ?? "");
   const branch = branchId ? await db.branch.findFirst({ where: { id: branchId, clubId: user.clubId } }) : null;
-  await db.coach.create({ data: { clubId: user.clubId, name, phone: opt(formData.get("phone")), branchId: branch?.id ?? null } });
+  const used = new Set((await db.coach.findMany({ where: { clubId: user.clubId }, select: { color: true } })).map((c) => c.color));
+  const color = COACH_COLORS.find((c) => !used.has(c.key))?.key ?? null;
+  await db.coach.create({ data: { clubId: user.clubId, name, phone: opt(formData.get("phone")), branchId: branch?.id ?? null, color } });
   revalidatePath("/panel/hocalar");
 }
 

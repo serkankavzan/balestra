@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
-import { dayKey, fmtDay, fmtTime } from "@/lib/events";
+import { fmtDay, fmtTime } from "@/lib/events";
 import { DAYS, parseDateInput, todayTR } from "@/lib/profile";
 import { statusOf } from "@/lib/private-lessons";
+import { coachColor } from "@/lib/coach-color";
+import { CoachAvatar } from "@/components/coach-avatar";
+import { WeekCalendar, trMinutes } from "./calendar";
 import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
 
-const HOURS = Array.from({ length: 15 }, (_, i) => `${String(i + 8).padStart(2, "0")}:00`);
+const TIMES = Array.from({ length: 31 }, (_, i) => { const m = 7 * 60 + i * 30; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; });
 const DAY_MS = 86_400_000;
 
 const MSG: Record<string, [string, string]> = {
@@ -20,7 +23,7 @@ const MSG: Record<string, [string, string]> = {
   silindi: ["bg-slate-100 text-slate-700", "Boş saat silindi."],
   paket: ["bg-emerald-50 text-emerald-800", "✓ Özel ders paketi açıldı."],
   h_paket: ["bg-red-50 text-red-700", "Sporcunun paketinde ders kalmamış. Önce paket açın."],
-  h_saat: ["bg-red-50 text-red-700", "Gün ve en az bir saat seçin."],
+  h_saat: ["bg-red-50 text-red-700", "Gün seçin; bitiş saati başlangıçtan sonra olmalı."],
   h_yok: ["bg-red-50 text-red-700", "Bu saat değişmiş, sayfa yenilendi."],
   h_paketac: ["bg-red-50 text-red-700", "Sporcu ve paket seçin."],
 };
@@ -33,11 +36,13 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
 
   const today = todayTR();
+  const dayView = s("gorunum") === "gun";
   const anchor = parseDateInput(s("hafta")) ?? today;
-  const weekStart = new Date(anchor.getTime() - ((anchor.getUTCDay() + 6) % 7) * DAY_MS);
+  const weekStart = dayView ? anchor : new Date(anchor.getTime() - ((anchor.getUTCDay() + 6) % 7) * DAY_MS);
+  const span = dayView ? 1 : 7;
   const ymd = (d: Date) => d.toISOString().slice(0, 10);
   const from = new Date(`${ymd(weekStart)}T00:00:00+03:00`);
-  const to = new Date(from.getTime() + 7 * DAY_MS);
+  const to = new Date(from.getTime() + span * DAY_MS);
   const now = new Date();
 
   const coaches = await db.coach.findMany({
@@ -45,6 +50,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
     include: { branch: true },
     orderBy: { name: "asc" },
   });
+  const me = scope ? coaches[0] : undefined;
   const coachFilter = scope ? scope.coachId : coaches.find((c) => c.id === s("hoca"))?.id ?? "";
   const slotWhere = { coach: { clubId: user.clubId }, ...(coachFilter ? { coachId: coachFilter } : {}) };
   const branchWhere = scope ? (scope.branchId ? { branchId: scope.branchId } : {}) : {};
@@ -76,26 +82,28 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
     : [];
 
   const q = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(coachFilter && isStaff ? { hoca: coachFilter } : {}), hafta: ymd(weekStart), ...extra });
+    const p = new URLSearchParams({ ...(coachFilter && isStaff ? { hoca: coachFilter } : {}), hafta: ymd(weekStart), ...(dayView ? { gorunum: "gun" } : {}), ...extra });
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
     return "/panel/ozel-ders?" + p.toString();
   };
   const backUrl = q({});
   const msgKey = s("ok") || (s("hata") ? `h_${s("hata")}` : "");
-  const days = Array.from({ length: 7 }, (_, i) => new Date(weekStart.getTime() + i * DAY_MS));
-  const byDay = new Map<string, typeof slots>();
-  for (const sl of slots) byDay.set(dayKey(sl.startsAt), [...(byDay.get(dayKey(sl.startsAt)) ?? []), sl]);
+  const days = Array.from({ length: span }, (_, i) => new Date(weekStart.getTime() + i * DAY_MS));
   const showCoach = !coachFilter && coaches.length > 1;
+  const sel = slots.find((x) => x.id === s("slot"));
   const fmtShort = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: "UTC", day: "numeric", month: "short" });
   const back = <input type="hidden" name="back" value={backUrl} />;
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex items-center gap-4">
+        {me && <CoachAvatar coach={me} size={72} />}
+        <div>
         <h1 className="text-2xl font-bold">Özel Dersler</h1>
         <p className="text-slate-500">
           {scope ? `${scope.coachName} · ders takvimi.` : "Boş saat açın, veli taleplerini onaylayın, sporcuya ders yazın."} Onaylanan her ders paketten 1 ders düşer.
         </p>
+        </div>
       </div>
       {s("eklendi") && <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">✓ {s("eklendi")} boş saat açıldı.</p>}
       {msgKey && MSG[msgKey] && <p className={`rounded-xl p-4 font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
@@ -108,6 +116,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           const pk = p.memberId ? byMember.get(p.memberId) : undefined;
           return (
             <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-3">
+              <CoachAvatar coach={p.coach} size={44} />
               <div className="min-w-48 flex-1">
                 <p className="font-semibold">{p.member?.firstName} {p.member?.lastName}</p>
                 <p className="text-sm text-slate-600">{fmtDay(p.startsAt)} · {fmtTime(p.startsAt) || "00:00"} · {p.coach.name} · {p.durationMin} dk</p>
@@ -123,86 +132,96 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
       <section className="space-y-3">
         {isStaff && coaches.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Link href={q({ hoca: "" })} className={`rounded-full px-4 py-2 text-sm font-semibold ${!coachFilter ? "bg-violet-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>Tüm hocalar</Link>
+            <Link href={q({ hoca: "", slot: "" })} className={`rounded-full px-4 py-2 text-sm font-semibold ${!coachFilter ? "bg-slate-900 text-white" : "bg-white ring-1 ring-slate-200"}`}>Tüm hocalar</Link>
             {coaches.map((c) => (
-              <Link key={c.id} href={q({ hoca: c.id })} className={`rounded-full px-4 py-2 text-sm font-semibold ${coachFilter === c.id ? "bg-violet-600 text-white" : "bg-white ring-1 ring-slate-200"}`}>{c.name}</Link>
+              <Link key={c.id} href={q({ hoca: c.id, slot: "" })}
+                style={coachFilter === c.id ? { background: coachColor(c), color: "white" } : { boxShadow: `inset 0 0 0 2px ${coachColor(c)}` }}
+                className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-4 text-sm font-semibold">
+                <CoachAvatar coach={c} size={30} ring={false} />{c.name}
+              </Link>
             ))}
           </div>
         )}
         {isStaff && coaches.length === 0 && (
           <p className="card text-slate-500">Henüz hoca yok. <Link href="/panel/hocalar" className="font-medium text-brand-700">Hocalar sayfasından ekleyin ›</Link></p>
         )}
-        <div className="flex items-center gap-2">
-          <Link href={q({ hafta: ymd(new Date(weekStart.getTime() - 7 * DAY_MS)) })} className="btn-secondary h-11 rounded-xl">‹</Link>
-          <b className="flex-1 text-center text-lg">{fmtShort(days[0])} – {fmtShort(days[6])}</b>
-          <Link href={q({ hafta: ymd(today) })} className="btn-secondary h-11 rounded-xl text-sm">Bu hafta</Link>
-          <Link href={q({ hafta: ymd(new Date(weekStart.getTime() + 7 * DAY_MS)) })} className="btn-secondary h-11 rounded-xl">›</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={q({ hafta: ymd(new Date(weekStart.getTime() - span * DAY_MS)), slot: "" })} className="btn-secondary h-11 rounded-xl">‹</Link>
+          <Link href={q({ hafta: ymd(today), slot: "" })} className="btn-secondary h-11 rounded-xl text-sm">Bugün</Link>
+          <Link href={q({ hafta: ymd(new Date(weekStart.getTime() + span * DAY_MS)), slot: "" })} className="btn-secondary h-11 rounded-xl">›</Link>
+          <b className="flex-1 text-lg text-white">{dayView ? fmtDay(from) : `${fmtShort(days[0])} – ${fmtShort(days[days.length - 1])}`}</b>
+          <div className="flex overflow-hidden rounded-xl ring-1 ring-slate-200">
+            <Link href={q({ gorunum: "", slot: "" })} className={`px-4 py-2.5 text-sm font-semibold ${!dayView ? "bg-violet-600 text-white" : "bg-white"}`}>Hafta</Link>
+            <Link href={q({ gorunum: "gun", slot: "" })} className={`px-4 py-2.5 text-sm font-semibold ${dayView ? "bg-violet-600 text-white" : "bg-white"}`}>Gün</Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3 text-xs">
-          {(["OPEN", "REQUESTED", "CONFIRMED"] as const).map((k) => (
-            <span key={k} className={`rounded-full border px-3 py-1 font-medium ${statusOf(k).cls}`}>{statusOf(k).label}</span>
-          ))}
+        <div className="flex flex-wrap gap-3 text-xs text-white/90">
+          <span className="rounded bg-white px-2 py-1 text-slate-700 outline outline-1 outline-dashed outline-slate-400">Boş saat</span>
+          <span className="rounded px-2 py-1 text-amber-900" style={{ background: "repeating-linear-gradient(45deg,#fef3c7,#fef3c7 6px,#fde68a 6px,#fde68a 12px)" }}>⏳ Onay bekliyor</span>
+          <span className="rounded bg-violet-600 px-2 py-1 text-white">Onaylı ders</span>
+          <span>Bir derse dokunun, işlemler açılır.</span>
         </div>
-        <div className="grid gap-3 lg:grid-cols-7">
-          {days.map((d, i) => {
-            const list = byDay.get(ymd(d)) ?? [];
-            const isToday = ymd(d) === ymd(today);
-            return (
-              <div key={i} className={`rounded-2xl bg-white p-2 ring-1 ${isToday ? "ring-2 ring-violet-500" : "ring-slate-200"}`}>
-                <p className="mb-2 px-1 text-sm font-semibold text-slate-600">{DAYS[i].short} {fmtShort(d)}</p>
-                {list.length === 0 && <p className="px-1 pb-1 text-xs text-slate-400">—</p>}
-                <div className="space-y-2">
-                  {list.map((sl) => {
-                    const st = statusOf(sl.status);
-                    const past = sl.startsAt < now;
-                    return (
-                      <div key={sl.id} className={`rounded-xl border p-2 text-sm ${st.cls} ${past ? "opacity-60" : ""}`}>
-                        <p className="font-bold">{fmtTime(sl.startsAt) || "00:00"} <span className="font-normal">· {sl.durationMin} dk</span></p>
-                        {showCoach && <p className="text-xs">{sl.coach.name}</p>}
-                        <p className="text-xs font-medium">{sl.member ? `${sl.member.firstName} ${sl.member.lastName}` : st.label}</p>
-                        {sl.status === "REQUESTED" && <p className="text-xs">Onay bekliyor</p>}
-                        {sl.status === "CONFIRMED" && past && <p className="text-xs">Yapıldı sayıldı</p>}
-                        {!past && sl.status === "OPEN" && (
-                          <details className="mt-1">
-                            <summary className="cursor-pointer text-xs font-semibold text-violet-700">Sporcu yaz</summary>
-                            <form action={assignSlot.bind(null, sl.id)} className="mt-1 space-y-1">
-                              {back}
-                              <select name="memberId" required className="input h-10 w-full text-xs">
-                                <option value="">Sporcu seçin</option>
-                                {assignable.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.left})</option>)}
-                              </select>
-                              <button className="h-9 w-full rounded-lg bg-violet-600 text-xs font-semibold text-white">Yaz (1 ders düşer)</button>
-                            </form>
-                            <form action={removeSlot.bind(null, sl.id)} className="mt-1">{back}<button className="text-xs text-slate-500 underline">Boş saati sil</button></form>
-                          </details>
-                        )}
-                        {!past && sl.status === "REQUESTED" && (
-                          <div className="mt-1 flex gap-1">
-                            <form action={approveRequest.bind(null, sl.id)} className="flex-1">{back}<button className="h-9 w-full rounded-lg bg-emerald-600 text-xs font-semibold text-white">Onayla</button></form>
-                            <form action={rejectRequest.bind(null, sl.id)} className="flex-1">{back}<button className="h-9 w-full rounded-lg bg-white text-xs font-semibold ring-1 ring-slate-300">Reddet</button></form>
-                          </div>
-                        )}
-                        {!past && sl.status === "CONFIRMED" && (
-                          <details className="mt-1">
-                            <summary className="cursor-pointer text-xs text-slate-600">İptal</summary>
-                            <form action={cancelLesson.bind(null, sl.id)} className="mt-1">{back}<button className="h-9 w-full rounded-lg bg-white text-xs font-semibold text-red-700 ring-1 ring-red-300">Dersi iptal et (pakete iade)</button></form>
-                          </details>
-                        )}
-                      </div>
-                    );
-                  })}
+
+        {sel && (() => {
+          const st = statusOf(sel.status);
+          const past = sel.startsAt < now;
+          const pk = sel.memberId ? byMember.get(sel.memberId) : undefined;
+          const m0 = trMinutes(sel.startsAt);
+          const t = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+          return (
+            <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl space-y-3 rounded-t-3xl border-t-8 bg-white p-5 shadow-[0_-10px_40px_rgba(0,0,0,0.35)]" style={{ borderColor: coachColor(sel.coach) }}>
+              <div className="flex items-start gap-3">
+                <CoachAvatar coach={sel.coach} size={52} />
+                <div className="flex-1">
+                  <p className="text-lg font-bold">{fmtDay(sel.startsAt)} · {t(m0)}–{t(m0 + sel.durationMin)}</p>
+                  <p className="text-slate-600">{sel.coach.name} · <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span></p>
+                  {sel.member && <p className="font-semibold">{sel.member.firstName} {sel.member.lastName} <span className="text-sm font-normal text-slate-500">· pakette kalan {pk ? pk.total - pk.used : 0}</span></p>}
+                  {past && sel.status === "CONFIRMED" && <p className="text-sm text-slate-500">Ders saati geçti, yapılmış sayıldı.</p>}
                 </div>
+                <Link href={q({ slot: "" })} scroll={false} className="text-2xl text-slate-400" aria-label="Kapat">×</Link>
               </div>
-            );
-          })}
-        </div>
+              {!past && sel.status === "OPEN" && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <form action={assignSlot.bind(null, sel.id)} className="flex flex-1 flex-wrap gap-2">
+                    {back}
+                    <select name="memberId" required className="input h-12 min-w-56 flex-1">
+                      <option value="">Sporcu seçin (paketi olanlar)</option>
+                      {assignable.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.left} ders)</option>)}
+                    </select>
+                    <button className="h-12 rounded-xl bg-violet-600 px-5 font-semibold text-white">Derse Yaz (1 ders düşer)</button>
+                  </form>
+                  <form action={removeSlot.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-300">Boş saati sil</button></form>
+                </div>
+              )}
+              {!past && sel.status === "REQUESTED" && (
+                <div className="flex gap-2">
+                  <form action={approveRequest.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-emerald-600 px-6 font-semibold text-white">Onayla</button></form>
+                  <form action={rejectRequest.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300">Reddet</button></form>
+                </div>
+              )}
+              {!past && sel.status === "CONFIRMED" && (
+                <form action={cancelLesson.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-5 font-semibold text-red-700 ring-1 ring-red-300">Dersi iptal et (ders pakete geri döner)</button></form>
+              )}
+            </div>
+          );
+        })()}
+
+        <WeekCalendar
+          days={days.map((d, i) => ({ ymd: ymd(d), label: dayView ? fmtShort(d) : `${DAYS[i].short} ${fmtShort(d)}` }))}
+          slots={slots}
+          todayYmd={ymd(today)}
+          nowMin={trMinutes(now)}
+          href={(id) => q({ slot: id })}
+          selected={sel?.id}
+          showCoach={showCoach}
+        />
       </section>
 
       {coaches.length > 0 && (
         <form action={openSlots} className="card space-y-4">
           <h2 className="text-lg font-semibold">Boş Saat Aç</h2>
           {back}
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-5">
             {isStaff && (
               <div>
                 <label className="label">Hoca *</label>
@@ -214,10 +233,12 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
             )}
             <div><label className="label">Gün *</label><input type="date" name="date" required defaultValue={ymd(today)} className="input h-12" /></div>
             <div>
-              <label className="label">Ders süresi</label>
-              <select name="duration" defaultValue="60" className="input h-12">
-                <option value="30">30 dk</option><option value="45">45 dk</option><option value="60">60 dk</option><option value="90">90 dk</option>
-              </select>
+              <label className="label">Başlangıç</label>
+              <select name="start" defaultValue="16:00" className="input h-12">{TIMES.slice(0, -1).map((t) => <option key={t}>{t}</option>)}</select>
+            </div>
+            <div>
+              <label className="label">Bitiş</label>
+              <select name="end" defaultValue="18:00" className="input h-12">{TIMES.slice(1).map((t) => <option key={t}>{t}</option>)}</select>
             </div>
             <div>
               <label className="label">Tekrar</label>
@@ -226,16 +247,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
               </select>
             </div>
           </div>
-          <div>
-            <label className="label">Saatler (birden fazla seçebilirsiniz)</label>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-              {HOURS.map((h) => (
-                <label key={h} className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 font-semibold text-slate-600 has-checked:border-violet-600 has-checked:bg-violet-600 has-checked:text-white">
-                  <input type="checkbox" name="time" value={h} className="sr-only" />{h}
-                </label>
-              ))}
-            </div>
-          </div>
+          <p className="text-sm text-slate-500">Seçilen aralık 30&apos;ar dakikalık derslere bölünür. Örnek: 16:00–18:00 → 4 ders (16:00, 16:30, 17:00, 17:30).</p>
           <button className="btn-primary h-14 w-full rounded-2xl text-lg">Boş Saatleri Aç</button>
         </form>
       )}

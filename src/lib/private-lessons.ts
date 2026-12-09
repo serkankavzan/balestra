@@ -3,6 +3,9 @@ import type { Prisma } from "@/generated/prisma/client";
 
 type Tx = Prisma.TransactionClient;
 
+/** Tüm özel dersler 30 dakika. */
+export const SLOT_MIN = 30;
+
 /** Paketlerde kalan ders (onaylı/yapılmış dersler düşülmüş). */
 export async function lessonsLeft(memberId: string, tx: Tx = db) {
   const packages = await tx.lessonPackage.findMany({ where: { memberId }, include: { _count: { select: { uses: true } } } });

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { addCoach } from "../actions";
+import { CoachAvatar } from "@/components/coach-avatar";
+import { coachColor } from "@/lib/coach-color";
 
 export const metadata: Metadata = { title: "Özel Ders Hocaları" };
 
@@ -30,8 +32,8 @@ export default async function CoachesPage() {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {coaches.map((c) => (
-          <Link key={c.id} href={`/panel/hocalar/${c.id}`} className={`flex min-h-28 flex-col justify-between rounded-2xl p-4 text-white shadow-sm active:scale-[0.98] ${c.active ? "bg-violet-600" : "bg-slate-400"}`}>
-            <b className="text-lg leading-tight">{c.name}</b>
+          <Link key={c.id} href={`/panel/hocalar/${c.id}`} style={{ background: c.active ? coachColor(c) : "#94a3b8" }} className="flex min-h-28 flex-col justify-between gap-2 rounded-2xl p-4 text-white shadow-sm active:scale-[0.98]">
+            <span className="flex items-center gap-3"><CoachAvatar coach={c} size={52} ring={false} /><b className="text-lg leading-tight">{c.name}</b></span>
             <span className="text-sm text-white/85">
               {c.branch?.name ?? "Tüm şubeler"}<br />{c._count.slots} boş saat · {c.slots.length} ders{c.user ? " · girişi var" : ""}{!c.active && " · pasif"}
             </span>

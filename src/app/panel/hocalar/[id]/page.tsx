@@ -4,8 +4,11 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { setCoachActive } from "../../actions";
-import { removeTrainerAccount } from "../../ozel-ders/actions";
+import { removeCoachPhoto, removeTrainerAccount, setCoachColor } from "../../ozel-ders/actions";
 import { TrainerAccountForm } from "./account-form";
+import { CoachPhotoUpload } from "./photo-upload";
+import { CoachAvatar } from "@/components/coach-avatar";
+import { COACH_COLORS, coachColor } from "@/lib/coach-color";
 
 export const metadata: Metadata = { title: "Hoca" };
 
@@ -24,21 +27,48 @@ export default async function CoachPage({ params }: PageProps<"/panel/hocalar/[i
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href="/panel/hocalar" className="text-sm text-brand-700">‹ Hocalar</Link>
-          <h1 className="text-2xl font-bold">{coach.name}</h1>
-          <p className="text-slate-500">{coach.branch?.name ?? "Tüm şubeler"}{coach.phone && ` · ${coach.phone}`}</p>
+          <div className="mt-1 flex items-center gap-4">
+            <CoachAvatar coach={coach} size={88} />
+            <div>
+              <h1 className="text-2xl font-bold">{coach.name}</h1>
+              <p className="text-slate-500">{coach.branch?.name ?? "Tüm şubeler"}{coach.phone && ` · ${coach.phone}`}</p>
+            </div>
+          </div>
         </div>
         <form action={setCoachActive.bind(null, coach.id, !coach.active)}>
           <button className="btn-secondary h-12 rounded-xl">{coach.active ? "Pasife al" : "Aktif yap"}</button>
         </form>
       </div>
 
-      <Link href={`/panel/ozel-ders?hoca=${coach.id}`} className="flex min-h-24 items-center justify-between rounded-2xl bg-violet-600 p-5 text-white shadow-sm active:scale-[0.98]">
+      <Link href={`/panel/ozel-ders?hoca=${coach.id}`} style={{ background: coachColor(coach) }} className="flex min-h-24 items-center justify-between rounded-2xl p-5 text-white shadow-sm active:scale-[0.98]">
         <div>
           <b className="text-xl">Özel Ders Takvimi</b>
           <p className="text-sm text-white/85">{open} boş saat · {requested} onay bekleyen · {confirmed} onaylı ders</p>
         </div>
         <span className="text-3xl">›</span>
       </Link>
+
+      <section className="card space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Profil Fotoğrafı ve Renk</h2>
+          <p className="text-sm text-slate-500">Fotoğraf velilere, yöneticilere ve hocanın kendisine görünür. Renk, takvimde bu hocanın derslerini gösterir.</p>
+        </div>
+        <CoachPhotoUpload coachId={coach.id} hasPhoto={coach.photoVersion > 0} />
+        {coach.photoVersion > 0 && (
+          <form action={removeCoachPhoto.bind(null, coach.id)}><button className="text-sm text-slate-500 underline">Fotoğrafı kaldır</button></form>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {COACH_COLORS.map((c) => {
+            const on = coachColor(coach) === c.hex;
+            return (
+              <form key={c.key} action={setCoachColor.bind(null, coach.id, c.key)}>
+                <button title={c.label} aria-label={c.label} style={{ background: c.hex }}
+                  className={`h-12 w-12 rounded-full text-lg font-bold text-white ${on ? "ring-4 ring-slate-900 ring-offset-2" : ""}`}>{on ? "✓" : ""}</button>
+              </form>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="card space-y-3">
         <div>

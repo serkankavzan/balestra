@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROLES, trainerScope } from "@/lib/auth";
 import { parseDateInput } from "@/lib/profile";
-import { consumeLesson } from "@/lib/private-lessons";
+import { consumeLesson, SLOT_MIN } from "@/lib/private-lessons";
+import { COACH_COLORS } from "@/lib/coach-color";
 
 const PAGE = "/panel/ozel-ders";
 
@@ -28,23 +29,27 @@ function back(formData?: FormData, extra?: Record<string, string>) {
   return url.pathname + url.search + url.hash;
 }
 
-/** Boş özel ders saatleri açar (antrenör yalnızca kendine). */
+/** Boş özel ders saatleri açar: başlangıç–bitiş arası 30'ar dakikalık dilimler (antrenör yalnızca kendine). */
 export async function openSlots(formData: FormData) {
   const user = await requireUser(PANEL_ROLES);
   const scope = await trainerScope(user);
   const coachId = scope ? scope.coachId : String(formData.get("coachId") ?? "");
   const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId } });
   const date = parseDateInput(formData.get("date"));
-  const times = formData.getAll("time").map(String).filter((t) => /^\d{2}:\d{2}$/.test(t));
+  const toMin = (v: FormDataEntryValue | null) => {
+    const m = String(v ?? "").match(/^(\d{2}):(\d{2})$/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  };
+  const start = toMin(formData.get("start"));
+  const end = toMin(formData.get("end"));
   const weeks = Math.min(12, Math.max(1, Number(formData.get("weeks") ?? 1) || 1));
-  const duration = [30, 45, 60, 90].includes(Number(formData.get("duration"))) ? Number(formData.get("duration")) : 60;
-  if (!coach || !date || times.length === 0) redirect(back(formData, { hata: "saat" }));
+  if (!coach || !date || !(end > start)) redirect(back(formData, { hata: "saat" }));
   const ymd = date.toISOString().slice(0, 10);
+  const base = new Date(`${ymd}T00:00:00+03:00`).getTime();
   const data = [];
   for (let w = 0; w < weeks; w++) {
-    for (const t of times) {
-      const startsAt = new Date(new Date(`${ymd}T${t}:00+03:00`).getTime() + w * 7 * 86_400_000);
-      data.push({ coachId: coach.id, startsAt, durationMin: duration });
+    for (let m = start; m + SLOT_MIN <= end; m += SLOT_MIN) {
+      data.push({ coachId: coach.id, startsAt: new Date(base + (w * 7 * 1440 + m) * 60_000), durationMin: SLOT_MIN });
     }
   }
   const r = await db.coachSlot.createMany({ data, skipDuplicates: true });
@@ -166,4 +171,44 @@ export async function removeTrainerAccount(coachId: string) {
     ]);
   }
   revalidatePath(`/panel/hocalar/${coachId}`);
+}
+
+export async function setCoachColor(coachId: string, color: string) {
+  const user = await requireUser(STAFF_ROLES);
+  if (!COACH_COLORS.some((c) => c.key === color)) return;
+  await db.coach.updateMany({ where: { id: coachId, clubId: user.clubId }, data: { color } });
+  revalidatePath(`/panel/hocalar/${coachId}`);
+  revalidatePath("/panel/hocalar");
+}
+
+export type PhotoState = { error?: string; ok?: string };
+
+/** Hoca profil fotoğrafı (tarayıcıda küçültülüp gelir). */
+export async function uploadCoachPhoto(coachId: string, _prev: PhotoState, formData: FormData): Promise<PhotoState> {
+  const user = await requireUser(STAFF_ROLES);
+  const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId } });
+  if (!coach) return { error: "Hoca bulunamadı." };
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Fotoğraf seçin." };
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return { error: "JPG, PNG veya WEBP yükleyin." };
+  if (file.size > 3 * 1024 * 1024) return { error: "Fotoğraf en fazla 3 MB olabilir." };
+  const data = new Uint8Array(await file.arrayBuffer());
+  await db.$transaction([
+    db.coachPhoto.upsert({ where: { coachId: coach.id }, update: { data, mimeType: file.type }, create: { coachId: coach.id, data, mimeType: file.type } }),
+    db.coach.update({ where: { id: coach.id }, data: { photoVersion: coach.photoVersion + 1 } }),
+  ]);
+  revalidatePath(`/panel/hocalar/${coach.id}`);
+  revalidatePath("/panel/hocalar");
+  return { ok: "Fotoğraf yüklendi; veliler, yöneticiler ve hoca görüyor." };
+}
+
+export async function removeCoachPhoto(coachId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId } });
+  if (!coach) return;
+  await db.$transaction([
+    db.coachPhoto.deleteMany({ where: { coachId: coach.id } }),
+    db.coach.update({ where: { id: coach.id }, data: { photoVersion: 0 } }),
+  ]);
+  revalidatePath(`/panel/hocalar/${coach.id}`);
 }
