@@ -12,6 +12,9 @@ import { markInvoicesPaid } from "../actions";
 import { GenerateDuesForm } from "./generate-form";
 import type { Prisma } from "@/generated/prisma/client";
 
+/** Balestra'da tahsilat 1 Ocak 2027'de başlar; daha eski ay için aidat tuşu gösterilmez. */
+const START_PERIOD = "2027-01";
+
 export const metadata: Metadata = { title: "Aidat ve Ödemeler" };
 
 const tabs = [
@@ -62,7 +65,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
         <h2 className="text-lg font-semibold">Aylık Aidat</h2>
         {done && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ {periodLabel(done)} aidatı {doneCount} sporcuya yazıldı.</p>}
         <div className="grid gap-3 md:grid-cols-2">
-          <MonthDuesButton period={thisPeriod} title={periodLabel(thisPeriod)} count={pThis.count} total={formatTRY(fromKurus(pThis.total))} billedCount={pThis.billedCount} noContractFee={pThis.noContractFee} />
+          {thisPeriod >= START_PERIOD && <MonthDuesButton period={thisPeriod} title={periodLabel(thisPeriod)} count={pThis.count} total={formatTRY(fromKurus(pThis.total))} billedCount={pThis.billedCount} noContractFee={pThis.noContractFee} />}
           <MonthDuesButton period={nextPeriod} title={periodLabel(nextPeriod)} count={pNext.count} total={formatTRY(fromKurus(pNext.total))} billedCount={pNext.billedCount} noContractFee={pNext.noContractFee} />
         </div>
         <p className="text-sm text-slate-500">Her sporcuya sözleşmesinde anlaşılan aylık ücret yazılır (kardeş ve aile indirimleri dahil). Aynı ay iki kez yazılmaz. Aidat ayrıca her ayın 1&apos;inde otomatik de yazılır.</p>
