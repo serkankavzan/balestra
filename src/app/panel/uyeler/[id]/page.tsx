@@ -169,7 +169,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <span className="text-sm font-medium text-violet-900">Ödeme alındıysa paket açın:</span>
             {[10, 20].map((n) => (
               <label key={n} className="flex h-11 cursor-pointer items-center rounded-xl border-2 border-violet-200 bg-white px-4 font-semibold has-checked:border-violet-600 has-checked:bg-violet-600 has-checked:text-white">
-                <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n}&apos;lu
+                <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n === 20 ? "20'li" : "10'lu"}
               </label>
             ))}
             <button className="btn-primary h-11 rounded-xl px-5">Paketi Aç</button>

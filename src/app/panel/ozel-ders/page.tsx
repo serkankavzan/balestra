@@ -258,7 +258,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
             <div className="grid grid-cols-2 gap-2">
               {[10, 20].map((n) => (
                 <label key={n} className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 font-semibold has-checked:border-violet-600 has-checked:bg-violet-600 has-checked:text-white">
-                  <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n}&apos;lu
+                  <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n === 20 ? "20'li" : "10'lu"}
                 </label>
               ))}
             </div>
