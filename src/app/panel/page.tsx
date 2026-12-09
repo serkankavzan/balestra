@@ -71,6 +71,8 @@ export default async function Dashboard() {
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
         <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
           title="Takvim" hint="Müsabaka, antrenman, tatil ekle" />
+        <ActionTile href="/panel/musabakalar" color="amber" icon={Icons.users}
+          title="Gidilecek Müsabakalar" hint="Velilerin katılıyorum dediği müsabakalar" />
         <ActionTile href="/panel/gruplar" color="teal" icon={Icons.calendar}
           title="Ders Programı" hint="Grupların haftalık antrenman saatleri" />
         <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
@@ -88,6 +90,10 @@ export default async function Dashboard() {
           title="Veli Şifresi Ver" hint="Sporcuyu seç, giriş şifresi oluştur" />
         <ActionTile href="/panel/aidatlar?durum=odendi" color="slate" icon={Icons.check}
           title="Ödenenler" hint={`Bu ay ${collectedTotal}`} />
+        {user.role === "ADMIN" && (
+          <ActionTile href="/panel/kullanicilar" color="violet" icon={Icons.key}
+            title="Kullanıcılar" hint="Yönetici ekle, şifre ver" />
+        )}
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/aktar" color="slate" icon={Icons.upload}
             title="Veri Aktarımı" hint="ClubON dosyasını yükle" />

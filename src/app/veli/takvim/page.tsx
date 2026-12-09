@@ -249,7 +249,7 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
                     return (
                       <form key={c.id} action={toggleGoing.bind(null, it.eventId!, c.id)}>
                         <button className={`h-10 rounded-xl px-4 text-sm font-semibold ${going ? "bg-white text-emerald-700" : "bg-orange-500 text-white"}`}>
-                          {multi ? `${c.firstName}: ` : ""}{going ? "✓ Gidiyor" : "Gideceğim"}
+                          {multi ? `${c.firstName}: ` : ""}{going ? "✓ Katılıyor" : "Katılıyorum"}
                         </button>
                       </form>
                     );

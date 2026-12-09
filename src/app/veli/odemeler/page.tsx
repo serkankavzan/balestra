@@ -6,7 +6,7 @@ import { fmtDate } from "@/components/format";
 import Link from "next/link";
 import { PayForm } from "./pay-form";
 
-export const metadata: Metadata = { title: "Ödemelerim" };
+export const metadata: Metadata = { title: "Ödeme Yap" };
 
 export default async function ParentHome() {
   const user = await requireUser(["PARENT"]);
@@ -38,7 +38,7 @@ export default async function ParentHome() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Ödeme Portalı</h1>
+        <h1 className="text-xl font-bold">Ödeme Yap</h1>
         <p className="text-sm text-slate-500">
           {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ") || "Hesabınıza bağlı sporcu yok."}
         </p>

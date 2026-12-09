@@ -71,20 +71,22 @@ model Branch {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  clubId       String
-  club         Club       @relation(fields: [clubId], references: [id])
-  email        String     @unique
+  id                 String     @id @default(cuid())
+  clubId             String
+  club               Club       @relation(fields: [clubId], references: [id])
+  email              String     @unique
   /// Boşsa kullanıcı henüz şifre almamıştır (ör. içe aktarılan veli)
-  passwordHash String?
-  name         String
-  phone        String?
-  role         Role
-  createdAt    DateTime   @default(now())
-  sessions     Session[]
-  guardianOf   Guardian[]
-  payments     Payment[]
-  coach        Coach?
+  passwordHash       String?
+  name               String
+  phone              String?
+  role               Role
+  /// Geçici şifreyle açıldı: ilk girişte yeni şifre belirlemek zorunlu
+  mustChangePassword Boolean    @default(false)
+  createdAt          DateTime   @default(now())
+  sessions           Session[]
+  guardianOf         Guardian[]
+  payments           Payment[]
+  coach              Coach?
 }
 
 model Session {
@@ -152,6 +154,8 @@ model Member {
   trainingDays      Int[]               @default([])
   licenseNo         String?
   licenseValidUntil DateTime?           @db.Date
+  photoVersion      Int                 @default(0)
+  photo             MemberPhoto?
   createdAt         DateTime            @default(now())
   guardians         Guardian[]
   invoices          Invoice[]
@@ -400,6 +404,14 @@ model ChargeItemImage {
 model CoachPhoto {
   coachId   String   @id
   coach     Coach    @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
+
+model MemberPhoto {
+  memberId  String   @id
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
   mimeType  String
   data      Bytes
   updatedAt DateTime @updatedAt

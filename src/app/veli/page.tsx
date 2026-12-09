@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ActionTile, Icons } from "@/components/action-tile";
+import { MemberAvatar } from "@/components/member-avatar";
 import { remaining } from "@/lib/lessons";
+import { isOverdue, toKurus } from "@/lib/billing";
 
 export const metadata: Metadata = { title: "Veli Portalı" };
+
+const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(k / 100);
 
 export default async function ParentHome() {
   const user = await requireUser(["PARENT"]);
@@ -15,27 +19,44 @@ export default async function ParentHome() {
     include: {
       branch: true,
       group: true,
-      invoices: { where: { status: "OPEN", dueDate: { lte: monthEnd } }, select: { id: true } },
+      invoices: { where: { status: "OPEN", dueDate: { lte: monthEnd } }, select: { id: true, status: true, dueDate: true, amount: true } },
       lessonPackages: { include: { uses: { select: { id: true } } } },
     },
     orderBy: { firstName: "asc" },
   });
-  const openCount = children.reduce((n, c) => n + c.invoices.length, 0);
+  const invoices = children.flatMap((c) => c.invoices);
+  const overdue = invoices.filter((i) => isOverdue(i, now));
+  const overdueSum = overdue.reduce((t, i) => t + toKurus(i.amount), 0);
   const lessonsLeft = children.reduce((n, c) => n + c.lessonPackages.reduce((m, p) => m + remaining(p), 0), 0);
   return (
     <div className="space-y-4">
-      <div>
+      <div className="space-y-3">
         <h1 className="text-2xl font-bold">Merhaba {user.name.split(" ")[0]}</h1>
-        <p className="text-sm text-slate-500">
-          {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ")}
-        </p>
+        {children.map((c) => (
+          <div key={c.id} className="card flex items-center gap-3 !p-3">
+            <MemberAvatar member={c} size={56} branch={c.branch.name} />
+            <div>
+              <p className="text-lg font-bold leading-tight">{c.firstName} {c.lastName}</p>
+              <p className="text-sm text-slate-600">{c.group?.name ?? c.branch.name}</p>
+            </div>
+          </div>
+        ))}
       </div>
+      {overdue.length > 0 && (
+        <a href="/veli/bakiye" className="flex items-center gap-3 rounded-2xl border-2 border-red-500 bg-red-50 p-4 text-red-900">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-2xl font-black text-white">!</span>
+          <span className="flex-1"><b className="block">Geciken ödeme: {tl(overdueSum)}</b><span className="text-sm">Bakiye durumunu görmek için dokunun</span></span>
+        </a>
+      )}
       <div className="grid grid-cols-2 gap-3">
-        <ActionTile href="/veli/odemeler" title="Ödeme Portalı" hint={openCount ? "Bekleyen ödemeler" : "Borcunuz yok"} badge={openCount ? String(openCount) : undefined} color="blue" icon={Icons.cash} />
-        <ActionTile href="/veli/market" title="Market" hint="Kıyafet, ekipman, ders paketi" color="teal" icon={Icons.cart} />
-        <ActionTile href="/veli/dersler" title="Özel Ders Takip" hint="Kalan dersler" badge={lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
-        <ActionTile href="/veli/takvim" title="Takvim" hint="Antrenman ve müsabakalar" color="amber" icon={Icons.calendar} />
-        <ActionTile href="/veli/profil" title="Profil" hint="Bilgilerim ve şifre" color="slate" icon={Icons.user} />
+        <ActionTile href="/veli/profil" title="Profil" hint="Sporcu ve hesap bilgileri" color="slate" icon={Icons.user} />
+        <ActionTile href="/veli/bakiye" title="Bakiye Durumu" hint={overdue.length ? "Geciken ödeme var!" : invoices.length ? "Bu ay ödenecekler" : "Borcunuz yok"}
+          badge={overdue.length ? `! ${tl(overdueSum)}` : undefined} color={overdue.length ? "red" : "blue"} icon={overdue.length ? Icons.alert : Icons.cash} />
+        <ActionTile href="/veli/program" title="Ders Programı" hint="Haftalık antrenmanlar" color="teal" icon={Icons.calendar} />
+        <ActionTile href="/veli/dersler" title="Özel Dersler" hint="Ders talep et, kalan dersler" badge={lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
+        <ActionTile href="/veli/takvim" title="Takvim" hint="Müsabakalar, katılıyorum" color="amber" icon={Icons.calendar} />
+        <ActionTile href="/veli/market" title="Fiyat Listesi" hint="Kıyafet, ekipman, sipariş" color="teal" icon={Icons.cart} />
+        <ActionTile href="/veli/odemeler" title="Ödeme Yap" hint="Kartla öde" badge={invoices.length ? String(invoices.length) : undefined} color="green" icon={Icons.cash} />
         <ActionTile href="https://veri.balestra.com.tr" title="Eskrim Data" hint="Sonuçlar ve istatistikler" color="red" icon={Icons.chart} />
       </div>
     </div>

@@ -11,9 +11,11 @@ const nav = [
   { href: "/panel/yoklama", label: "Yoklama" },
   { href: "/panel/ozel-ders", label: "Özel Dersler" },
   { href: "/panel/takvim", label: "Takvim" },
+  { href: "/panel/musabakalar", label: "Gidilecek Müsabakalar" },
   { href: "/panel/gruplar", label: "Ders Programı" },
   { href: "/panel/hocalar", label: "Hocalar" },
   { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
+  { href: "/panel/kullanicilar", label: "Kullanıcılar" },
   { href: "/panel/aktar", label: "Veri aktarımı" },
 ] as const;
 
@@ -23,12 +25,14 @@ const trainerNav = [
   { href: "/panel/gruplar", label: "Ders Programı" },
   { href: "/panel/takvim", label: "Takvim" },
   { href: "/panel/uyeler", label: "Üyeler" },
+  { href: "/panel/musabakalar", label: "Gidilecek Müsabakalar" },
   { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
+  { href: "/panel/hesabim", label: "Hesabım" },
 ] as const;
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   const user = await requireUser(PANEL_ROLES);
-  const links = user.role === "TRAINER" ? trainerNav : nav;
+  const links = user.role === "TRAINER" ? trainerNav : user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar" && n.href !== "/panel/aktar");
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
@@ -45,7 +49,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
               </Link>
             ))}
           </nav>
-          <span className="ml-auto hidden text-sm text-slate-500 sm:inline">{user.name}</span>
+          <Link href="/panel/hesabim" className="ml-auto hidden rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 sm:inline">👤 {user.name}</Link>
           <div className="ml-auto sm:ml-0"><LogoutButton /></div>
         </div>
       </header>

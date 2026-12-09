@@ -162,7 +162,7 @@ export async function trainerAccount(_prev: TrainerAccountState, formData: FormD
   const passwordHash = await hashPassword(password);
   if (coach.user) {
     await db.$transaction([
-      db.user.update({ where: { id: coach.user.id }, data: { passwordHash } }),
+      db.user.update({ where: { id: coach.user.id }, data: { passwordHash, mustChangePassword: true } }),
       db.session.deleteMany({ where: { userId: coach.user.id } }),
     ]);
     return { password, email: coach.user.email };
@@ -172,7 +172,7 @@ export async function trainerAccount(_prev: TrainerAccountState, formData: FormD
   const taken = await db.user.findUnique({ where: { email } });
   if (taken) return { error: "Bu e-posta başka bir hesapta kullanılıyor" };
   await db.$transaction(async (tx) => {
-    const u = await tx.user.create({ data: { clubId: user.clubId, email, name: coach.name, phone: coach.phone, role: "TRAINER", passwordHash } });
+    const u = await tx.user.create({ data: { clubId: user.clubId, email, name: coach.name, phone: coach.phone, role: "TRAINER", passwordHash, mustChangePassword: true } });
     await tx.coach.update({ where: { id: coach.id }, data: { userId: u.id } });
   });
   revalidatePath(`/panel/hocalar/${coach.id}`);

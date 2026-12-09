@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/components/format";
 import { LogoutButton } from "@/components/logout-button";
 import { addDays, DAYS, docKindLabel, todayTR, weekStart } from "@/lib/profile";
-import { PasswordForm, PhoneForm } from "./forms";
+import { MemberAvatar } from "@/components/member-avatar";
+import { EmailForm, PasswordForm, ProfileForm } from "@/app/hesap/forms";
 
 export const metadata: Metadata = { title: "Profil" };
 
@@ -45,8 +46,13 @@ export default async function ParentProfile() {
         return (
           <div key={c.id} className="space-y-3">
             <div className="card space-y-1">
-              <p className="text-lg font-bold">{c.firstName} {c.lastName}</p>
-              <p className="text-sm text-slate-600">{c.branch.name}</p>
+              <div className="flex items-center gap-3">
+                <MemberAvatar member={c} size={72} branch={c.branch.name} />
+                <div>
+                  <p className="text-lg font-bold">{c.firstName} {c.lastName}</p>
+                  <p className="text-sm text-slate-600">{c.branch.name}</p>
+                </div>
+              </div>
               <div className="flex flex-wrap gap-2 pt-1">
                 <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">Grup: {c.group?.name ?? "—"}</span>
                 {c.memberGroup && <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold">{c.memberGroup}</span>}
@@ -129,12 +135,9 @@ export default async function ParentProfile() {
       })}
 
       <h2 className="pt-2 text-lg font-bold">Veli hesabım</h2>
-      <div className="card space-y-1">
-        <p className="font-semibold">{user.name}</p>
-        <p className="text-sm text-slate-600">{user.email}</p>
-      </div>
-      <PhoneForm phone={user.phone ?? ""} />
-      <PasswordForm />
+      <div className="card space-y-3"><h3 className="font-semibold">Bilgilerim</h3><ProfileForm name={user.name} phone={user.phone ?? ""} /></div>
+      <div className="card space-y-3"><h3 className="font-semibold">Giriş e-postası</h3><EmailForm email={user.email} /></div>
+      <div className="card space-y-3"><h3 className="font-semibold">Şifre</h3><PasswordForm /></div>
       <div className="text-center"><LogoutButton /></div>
     </div>
   );

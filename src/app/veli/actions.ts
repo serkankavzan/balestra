@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
@@ -75,30 +75,6 @@ export async function buyItem(_prev: BuyState, formData: FormData): Promise<BuyS
     throw err;
   }
   redirect(url);
-}
-
-export type ProfileState = { error?: string; ok?: string };
-
-export async function changePassword(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
-  const user = await requireUser(["PARENT"]);
-  const current = String(formData.get("current") ?? "");
-  const next = String(formData.get("next") ?? "");
-  const again = String(formData.get("again") ?? "");
-  const row = await db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
-  if (!row?.passwordHash || !(await verifyPassword(current, row.passwordHash))) return { error: "Mevcut şifre yanlış." };
-  if (next.length < 8) return { error: "Yeni şifre en az 8 karakter olmalı." };
-  if (next !== again) return { error: "Yeni şifreler birbirini tutmuyor." };
-  if (next === current) return { error: "Yeni şifre eskisiyle aynı olamaz." };
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  return { ok: "Şifreniz değiştirildi." };
-}
-
-export async function updatePhone(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
-  const user = await requireUser(["PARENT"]);
-  const phone = String(formData.get("phone") ?? "").trim();
-  if (phone && !/^[+0-9 ()-]{10,20}$/.test(phone)) return { error: "Telefon numarası geçersiz." };
-  await db.user.update({ where: { id: user.id }, data: { phone: phone || null } });
-  return { ok: "Telefon kaydedildi." };
 }
 
 async function myActiveChild(userId: string, memberId: string) {

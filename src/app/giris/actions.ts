@@ -23,7 +23,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: "Kulüpte aktif sporcu kaydınız bulunmuyor. Bilgi için kulüple iletişime geçin." };
   }
   await createSession(user.id);
-  redirect(homeFor(user.role));
+  redirect(user.mustChangePassword ? "/sifre-belirle" : homeFor(user.role));
 }
 
 export async function logout() {

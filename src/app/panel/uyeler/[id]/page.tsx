@@ -4,6 +4,9 @@ import { memberBalances } from "@/lib/balance";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
 import { openLessonPackage } from "../../ozel-ders/actions";
+import { MemberAvatar } from "@/components/member-avatar";
+import { MemberPhotoUpload } from "./photo-upload";
+import { removeMemberPhoto } from "../../actions";
 import { cancelInvoice, deleteDocument, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
 import { LeftButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
@@ -48,7 +51,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex items-start gap-4">
+          <div className="flex flex-col items-center gap-2">
+            <MemberAvatar member={member} size={96} branch={member.branch.name} />
+            <MemberPhotoUpload memberId={member.id} hasPhoto={member.photoVersion > 0} />
+            {member.photoVersion > 0 && <form action={removeMemberPhoto.bind(null, member.id)}><button className="text-xs text-slate-500 underline">Kaldır</button></form>}
+          </div>
+          <div>
           <h1 className="text-2xl font-bold">{member.firstName} {member.lastName}</h1>
           <p className="text-sm text-slate-500">
             {member.branch.name} · {member.group?.name ?? "Grup yok"} · {fmtDate(member.startDate)} başlangıç
@@ -63,6 +72,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
               {member.fatherName && <>Baba: {member.fatherName}{member.fatherPhone && ` (${member.fatherPhone})`}</>}
             </p>
           )}
+          </div>
         </div>
         {member.leftAt ? null : (
           <div className="flex flex-wrap items-start gap-3">

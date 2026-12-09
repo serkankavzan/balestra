@@ -67,6 +67,7 @@ export const PANEL_ROLES: Role[] = ["ADMIN", "STAFF", "TRAINER"];
 export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/giris");
+  if (user.mustChangePassword) redirect("/sifre-belirle");
   if (roles && !roles.includes(user.role)) redirect(homeFor(user.role));
   return user;
 }

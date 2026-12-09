@@ -86,6 +86,7 @@ export async function addGuardian(_prev: GuardianState, formData: FormData): Pro
         phone: d.phone || null,
         role: "PARENT",
         passwordHash: await hashPassword(password),
+        mustChangePassword: true,
       },
     });
     parentId = parent.id;
@@ -152,7 +153,7 @@ export async function resetParentPassword(_prev: ResetState, formData: FormData)
   if (!parent) return { error: "Veli bulunamadı" };
   const password = generateTempPassword();
   await db.$transaction([
-    db.user.update({ where: { id: parent.id }, data: { passwordHash: await hashPassword(password) } }),
+    db.user.update({ where: { id: parent.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true } }),
     db.session.deleteMany({ where: { userId: parent.id } }),
   ]);
   return { password, email: parent.email };
@@ -773,4 +774,34 @@ export async function deleteReceipt(paymentId: string) {
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");
   if (p.memberId) revalidatePath(`/panel/uyeler/${p.memberId}`);
+}
+
+// ---- Sporcu fotoğrafı ----
+
+export async function uploadMemberPhoto(memberId: string, _prev: ImageState, formData: FormData): Promise<ImageState> {
+  const user = await requireUser(STAFF_ROLES);
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+  if (!member) return { error: "Sporcu bulunamadı." };
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Fotoğraf seçin." };
+  if (!IMAGE_TYPES.includes(file.type)) return { error: "JPG, PNG veya WEBP yükleyin." };
+  if (file.size > 3 * 1024 * 1024) return { error: "Fotoğraf en fazla 3 MB olabilir." };
+  const data = new Uint8Array(await file.arrayBuffer());
+  await db.$transaction([
+    db.memberPhoto.upsert({ where: { memberId: member.id }, update: { data, mimeType: file.type }, create: { memberId: member.id, data, mimeType: file.type } }),
+    db.member.update({ where: { id: member.id }, data: { photoVersion: member.photoVersion + 1 } }),
+  ]);
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  return { ok: "Fotoğraf yüklendi; veli de görüyor." };
+}
+
+export async function removeMemberPhoto(memberId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+  if (!member) return;
+  await db.$transaction([
+    db.memberPhoto.deleteMany({ where: { memberId: member.id } }),
+    db.member.update({ where: { id: member.id }, data: { photoVersion: 0 } }),
+  ]);
+  revalidatePath(`/panel/uyeler/${member.id}`);
 }
