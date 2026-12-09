@@ -26,7 +26,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/panel/fiy
       </div>
 
       <form action={saveCatalogPrices} className="space-y-6">
-        {CATEGORIES.filter((c) => c.key !== "AIDAT" && c.key !== "HARCIRAH").map((c) => (
+        {CATEGORIES.filter((c) => c.key !== "AIDAT" && c.key !== "HARCIRAH" && c.key !== "GECMIS").map((c) => (
           <section key={c.key} className="card">
             <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
               <span className="text-brand-600">{Icons[CATEGORY_ICON[c.key]]}</span>{c.label}

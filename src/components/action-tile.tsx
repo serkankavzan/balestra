@@ -52,6 +52,7 @@ const svg = (d: React.ReactNode) => (
 export const Icons = {
   chart: svg(<><path {...p} d="M3 3v18h18" /><path {...p} d="M7 15l4-4 3 3 6-7" /><path {...p} d="M16 7h4v4" /></>),
   cash: svg(<><rect {...p} x="2" y="6" width="20" height="12" rx="2" /><circle {...p} cx="12" cy="12" r="3" /></>),
+  history: svg(<><path {...p} d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path {...p} d="M3 3v5h5M12 7v5l3 2" /></>),
   alert: svg(<><circle {...p} cx="12" cy="12" r="9" /><path {...p} d="M12 7v6M12 17h.01" /></>),
   calendar: svg(<><rect {...p} x="3" y="5" width="18" height="16" rx="2" /><path {...p} d="M3 10h18M8 3v4M16 3v4M12 14v4M10 16h4" /></>),
   userPlus: svg(<><circle {...p} cx="9" cy="8" r="4" /><path {...p} d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6" /></>),

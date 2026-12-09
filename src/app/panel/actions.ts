@@ -237,7 +237,7 @@ export async function undoMemberLeft(memberId: string) {
 
 const chargeSchema = z.object({
   memberId: z.string().min(1),
-  category: z.enum(["AIDAT", "HARCIRAH", "OZEL_DERS", "KIYAFET", "EKIPMAN"]),
+  category: z.enum(["AIDAT", "HARCIRAH", "OZEL_DERS", "KIYAFET", "EKIPMAN", "GECMIS"]),
   item: z.string().trim().optional(),
   text: z.string().trim().max(200).optional(),
   quantity: z.coerce.number().int().min(1).max(50).default(1),
@@ -269,6 +269,11 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
     if (exists) return { error: `${periodLabel(d.period!)} aidatı bu sporcu için zaten var.` };
   }
 
+  if (d.category === "GECMIS") {
+    const exists = await db.invoice.findFirst({ where: { memberId: member.id, type: cat.type, status: { not: "CANCELLED" } } });
+    if (exists) return { error: "Bu sporcunun Geçmişe Ait Borç kaydı zaten var. Değiştirmek için önce onu iptal edin." };
+  }
+
   const invoice = await db.invoice.create({
     data: {
       clubId: user.clubId,
@@ -288,7 +293,7 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
   }
   revalidatePath(`/panel/uyeler/${member.id}`);
   revalidatePath("/panel");
-  return { ok: `${cat.label} borcu eklendi.` };
+  return { ok: d.category === "GECMIS" ? "Geçmişe Ait Borç eklendi." : `${cat.label} borcu eklendi.` };
 }
 
 export async function saveCatalogPrices(formData: FormData) {

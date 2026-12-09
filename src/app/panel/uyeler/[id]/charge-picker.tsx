@@ -13,6 +13,7 @@ const tileColor: Record<string, string> = {
   violet: "bg-violet-600 hover:bg-violet-700",
   teal: "bg-teal-600 hover:bg-teal-700",
   slate: "bg-slate-700 hover:bg-slate-800",
+  red: "bg-rose-700 hover:bg-rose-800",
 };
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -49,7 +50,7 @@ export function ChargePicker({ memberId, items, monthlyFee, year, month }: {
       {state.ok && !cat && <p className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{state.ok}</p>}
 
       {!cat && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {CATEGORIES.map((c) => (
             <button key={c.key} type="button" onClick={() => setCat(c.key)}
               className={`flex min-h-28 flex-col items-start justify-between rounded-2xl p-4 text-left text-white transition active:scale-[0.98] ${tileColor[c.color]}`}>
@@ -88,6 +89,12 @@ export function ChargePicker({ memberId, items, monthlyFee, year, month }: {
                   return <option key={v} value={v}>{m} {y}</option>;
                 }))}
               </select>
+            </div>
+          )}
+          {cat === "GECMIS" && (
+            <div className="sm:col-span-2">
+              <label className="label">Not (isteğe bağlı)</label>
+              <input name="text" placeholder="Örn. 2026 aidat borcu" className="input h-12 text-base" />
             </div>
           )}
           {cat === "HARCIRAH" && (

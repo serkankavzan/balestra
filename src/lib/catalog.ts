@@ -1,5 +1,5 @@
 /**
- * Velilerden tahsil edilebilecek kalemler. Yalnızca bu 5 tür kullanılır.
+ * Velilerden tahsil edilebilecek kalemler. Yalnızca bu 5 tür ve açılış için "Geçmişe Ait Borç" kullanılır.
  * Fiyatlar panelde "Fiyat Listesi" sayfasından girilir.
  */
 export const CATEGORIES = [
@@ -8,6 +8,7 @@ export const CATEGORIES = [
   { key: "OZEL_DERS", type: "ÖZEL DERS", label: "Özel Ders", hint: "10'lu veya 20'li paket", color: "violet" },
   { key: "KIYAFET", type: "KIYAFET", label: "Kıyafet", hint: "Eşofman, tişört, sweat…", color: "teal" },
   { key: "EKIPMAN", type: "EKİPMAN", label: "Ekipman", hint: "Elbise, maske, kordon…", color: "slate" },
+  { key: "GECMIS", type: "GEÇMİŞ BORÇ", label: "Geçmişe Ait Borç", hint: "1 Ocak 2027 öncesi toplam borç", color: "red" },
 ] as const;
 
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];
@@ -23,6 +24,7 @@ export const DEFAULT_ITEMS: Record<CategoryKey, string[]> = {
     "Seremoni Beyaz T-shirt", "Seremoni Mavi T-shirt", "BF Beyaz T-shirt", "BF Lacivert T-shirt",
     "BF Hoodie", "BF Şapka", "BF Kolej Ceketi", OTHER_ITEM,
   ],
+  GECMIS: [],
   EKIPMAN: [
     "350 Nw Eskrim Elbisesi Takım", "350 Nw Eskrim Ceket", "350 Nw Eskrim Pantolon", "350 Nw Eskrim Plastron",
     "800 Nw FIE Eskrim Elbisesi Takım", "800 Nw FIE Eskrim Ceket", "800 Nw FIE Eskrim Pantolon", "800 Nw FIE Eskrim Plastron",
@@ -47,10 +49,11 @@ export function chargeDescription(opts: { category: CategoryKey; item?: string; 
 /** Velilerin Market'ten satın alabileceği kategoriler. */
 export const MARKET_CATEGORIES: CategoryKey[] = ["KIYAFET", "EKIPMAN", "OZEL_DERS"];
 
-export const CATEGORY_ICON: Record<CategoryKey, "calendar" | "trip" | "lesson" | "shirt" | "sword"> = {
+export const CATEGORY_ICON: Record<CategoryKey, "calendar" | "trip" | "lesson" | "shirt" | "sword" | "history"> = {
   AIDAT: "calendar",
   HARCIRAH: "trip",
   OZEL_DERS: "lesson",
   KIYAFET: "shirt",
   EKIPMAN: "sword",
+  GECMIS: "history",
 };
