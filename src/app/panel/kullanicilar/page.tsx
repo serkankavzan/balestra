@@ -7,13 +7,16 @@ import { AccountForm, ResetButton } from "./forms";
 
 export const metadata: Metadata = { title: "Kullanıcılar" };
 
+/** Sözleşme aidatı varsayılanı (Serkan): İzmir 11.500, İstanbul ve Ankara 13.500 TL. Formda değiştirilebilir. */
+const defaultFee = (branch: string) => (branch.toLocaleLowerCase("tr").includes("izmir") ? "11.500" : "13.500");
+
 export default async function UsersPage({ searchParams }: PageProps<"/panel/kullanicilar">) {
   const me = await requireUser(["ADMIN"]);
   const sp = await searchParams;
   const tab = sp.liste === "antrenor" ? "TRAINER" : sp.liste === "veli" ? "PARENT" : "ADMIN";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const [branches, members, users, counts] = await Promise.all([
-    db.branch.findMany({ where: { clubId: me.clubId }, orderBy: { name: "asc" } }),
+    db.branch.findMany({ where: { clubId: me.clubId }, include: { groups: { orderBy: { name: "asc" } } }, orderBy: { name: "asc" } }),
     db.member.findMany({ where: { clubId: me.clubId, status: "ACTIVE" }, include: { group: true, branch: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
     db.user.findMany({
       where: {
@@ -47,7 +50,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/kull
 
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Yeni Hesap Aç</h2>
-        <AccountForm branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+        <AccountForm
+          branches={branches.map((b) => ({ id: b.id, name: b.name, fee: defaultFee(b.name) }))}
+          groups={branches.flatMap((b) => b.groups.map((g) => ({ id: g.id, name: g.name, branchId: b.id })))}
           members={members.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, group: m.group?.name ?? m.branch.name }))} />
       </section>
 

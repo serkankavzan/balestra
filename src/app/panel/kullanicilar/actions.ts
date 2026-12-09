@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, requireUser } from "@/lib/auth";
 import { COACH_COLORS } from "@/lib/coach-color";
+import { fromKurus, parseAmount } from "@/lib/billing";
 
 export type StaffState = { error?: string; email?: string; password?: string; name?: string };
 
@@ -15,7 +16,17 @@ const schema = z.object({
   phone: z.string().trim().optional(),
   branchId: z.string().optional(),
   memberIds: z.string().optional(),
+  newMembers: z.string().optional(),
 });
+
+const newMemberSchema = z.array(z.object({
+  firstName: z.string().trim().min(1, "Yeni sporcunun adını yazın."),
+  lastName: z.string().trim().min(1, "Yeni sporcunun soyadını yazın."),
+  branchId: z.string().min(1, "Yeni sporcunun şubesini seçin."),
+  groupId: z.string().optional(),
+  fee: z.string().optional(),
+  birthDate: z.string().optional(),
+})).max(6);
 
 /** Yönetici; yönetici, antrenör veya veli hesabı açar. Geçici şifre bir kez gösterilir, ilk girişte değiştirilir. */
 export async function addAccount(_prev: StaffState, formData: FormData): Promise<StaffState> {
@@ -32,7 +43,20 @@ export async function addAccount(_prev: StaffState, formData: FormData): Promise
   const members = memberIds.length
     ? await db.member.findMany({ where: { id: { in: memberIds }, clubId: me.clubId }, select: { id: true } })
     : [];
-  if (d.kind === "PARENT" && members.length === 0) return { error: "Velinin sporcusunu seçin." };
+  let fresh: z.infer<typeof newMemberSchema> = [];
+  if (d.kind === "PARENT" && d.newMembers) {
+    const nm = newMemberSchema.safeParse(JSON.parse(d.newMembers || "[]"));
+    if (!nm.success) return { error: nm.error.issues[0].message };
+    fresh = nm.data;
+  }
+  const clubBranches = await db.branch.findMany({ where: { clubId: me.clubId }, include: { groups: { select: { id: true } } } });
+  for (const f of fresh) {
+    const b = clubBranches.find((x) => x.id === f.branchId);
+    if (!b) return { error: "Yeni sporcunun şubesini seçin." };
+    if (f.groupId && !b.groups.some((g) => g.id === f.groupId)) return { error: "Seçilen grup o şubede değil." };
+    if (f.fee && parseAmount(f.fee) === null && f.fee.trim() !== "0") return { error: `${f.firstName} için aylık aidatı doğru yazın (örn. 13.500).` };
+  }
+  if (d.kind === "PARENT" && members.length === 0 && fresh.length === 0) return { error: "Velinin sporcusunu seçin ya da yeni sporcu ekleyin." };
   const branch = d.kind === "TRAINER" && d.branchId ? await db.branch.findFirst({ where: { id: d.branchId, clubId: me.clubId } }) : null;
   if (d.kind === "TRAINER" && !branch) return { error: "Antrenörün şubesini seçin." };
 
@@ -54,11 +78,29 @@ export async function addAccount(_prev: StaffState, formData: FormData): Promise
       await tx.coach.create({ data: { clubId: me.clubId, name: d.name, phone, branchId: branch!.id, color, userId: u.id } });
     }
     if (d.kind === "PARENT") {
+      const today = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }) + "T00:00:00Z");
+      for (const f of fresh) {
+        const k = f.fee ? parseAmount(f.fee) : null;
+        const m = await tx.member.create({
+          data: {
+            clubId: me.clubId,
+            branchId: f.branchId,
+            groupId: f.groupId || null,
+            firstName: f.firstName.toLocaleUpperCase("tr-TR"),
+            lastName: f.lastName.toLocaleUpperCase("tr-TR"),
+            birthDate: f.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(f.birthDate) ? new Date(`${f.birthDate}T00:00:00Z`) : null,
+            startDate: today,
+            monthlyFee: f.fee?.trim() === "0" ? 0 : k ? fromKurus(k) : null,
+          },
+        });
+        members.push({ id: m.id });
+      }
       await tx.guardian.createMany({ data: members.map((m) => ({ userId: u.id, memberId: m.id, relation: "Veli" })), skipDuplicates: true });
     }
   });
   revalidatePath("/panel/kullanicilar");
   revalidatePath("/panel/hocalar");
+  revalidatePath("/panel/uyeler");
   return { email: d.email, password, name: d.name };
 }
 
