@@ -6,6 +6,7 @@ const nav = [
   { href: "/panel", label: "Ana Sayfa" },
   { href: "/panel/uyeler", label: "Üyeler" },
   { href: "/panel/aidatlar", label: "Aidat ve Ödemeler" },
+  { href: "/panel/tahsilat", label: "Tahsilat" },
   { href: "/panel/yoklama", label: "Yoklama" },
   { href: "/panel/takvim", label: "Takvim" },
   { href: "/panel/gruplar", label: "Ders Programı" },

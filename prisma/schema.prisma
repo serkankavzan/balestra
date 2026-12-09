@@ -160,6 +160,7 @@ model Member {
   events     Event[]
   registrations EventRegistration[]
   coachSlots CoachSlot[]
+  payments   Payment[]
 
   @@index([clubId, status])
 }
@@ -215,9 +216,17 @@ model Payment {
   failureReason  String?
   paidById       String?
   paidBy         User?         @relation(fields: [paidById], references: [id])
+  /// Elle girilen tahsilatta ödemeyi yapan sporcu (bakiye bu sporcuya işler)
+  memberId       String?
+  member         Member?       @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  /// Banka ekstresindeki gönderen adı vb.
+  payerName      String?
+  note           String?
   invoices       Invoice[]
   createdAt      DateTime      @default(now())
   completedAt    DateTime?
+
+  @@index([memberId])
 }
 
 /// Veliden tahsil edilebilecek kalemler ve fiyatları (Ayarlar → Fiyat listesi)

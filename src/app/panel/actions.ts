@@ -715,3 +715,91 @@ export async function bulkCharge(_prev: BulkState, formData: FormData): Promise<
   revalidatePath("/panel");
   return { ok: `${res.count} sporcuya borç yazıldı.` };
 }
+
+// ---- Tahsilat (elle ödeme girişi) ----
+
+const receiptSchema = z.object({
+  memberId: z.string().min(1),
+  amount: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  method: z.enum(["TRANSFER", "CASH", "CARD"]),
+  payerName: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(300).optional(),
+  invoiceIds: z.string().optional(),
+  back: z.string().optional(),
+});
+
+export type ReceiptState = { error?: string; ok?: string };
+
+/**
+ * Bankadan / elden gelen parayı işler: ödeme sporcuya bağlanır, seçilen borçlar kapatılır.
+ * Tutar seçilen borçlardan az ya da fazlaysa fark sporcunun bakiyesine eksi / artı olarak yazılır.
+ * Kardeşlerin (aynı veliye bağlı) borçları da aynı ödemeyle kapatılabilir.
+ */
+export async function recordReceipt(_prev: ReceiptState, formData: FormData): Promise<ReceiptState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parsed = receiptSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Tutar, tarih ve ödeme şeklini kontrol edin." };
+  const d = parsed.data;
+  const member = await db.member.findFirst({ where: { id: d.memberId, clubId: user.clubId }, include: { guardians: true } });
+  if (!member) return { error: "Sporcu bulunamadı." };
+  const kurus = parseAmount(d.amount);
+  if (!kurus) return { error: "Tutarı doğru girin (örn. 13.500 veya 13500,00)." };
+  const ids = (d.invoiceIds ?? "").split(",").filter(Boolean);
+  const family = await db.member.findMany({
+    where: { clubId: user.clubId, OR: [{ id: member.id }, { guardians: { some: { userId: { in: member.guardians.map((g) => g.userId) } } } }] },
+    select: { id: true },
+  });
+  const invoices = ids.length
+    ? await db.invoice.findMany({ where: { id: { in: ids }, clubId: user.clubId, status: "OPEN", memberId: { in: family.map((f) => f.id) } } })
+    : [];
+  if (invoices.length !== ids.length) return { error: "Seçilen borçlardan biri artık açık değil; sayfayı yenileyin." };
+  const paidAt = new Date(`${d.date}T12:00:00Z`);
+  await db.$transaction(async (tx) => {
+    const payment = await tx.payment.create({
+      data: {
+        clubId: user.clubId,
+        memberId: member.id,
+        amount: fromKurus(kurus),
+        method: d.method,
+        status: "SUCCEEDED",
+        provider: "manual",
+        paidById: user.id,
+        payerName: d.payerName || null,
+        note: d.note || null,
+        completedAt: paidAt,
+      },
+    });
+    if (invoices.length) {
+      await tx.invoice.updateMany({
+        where: { id: { in: invoices.map((i) => i.id) }, status: "OPEN" },
+        data: { status: "PAID", paidAt, paymentId: payment.id },
+      });
+    }
+  });
+  const covered = invoices.reduce((t, i) => t + toKurus(i.amount), 0);
+  const diff = kurus - covered;
+  revalidatePath("/panel/tahsilat");
+  revalidatePath("/panel/aidatlar");
+  revalidatePath(`/panel/uyeler/${member.id}`);
+  const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
+  return {
+    ok: `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
+      (invoices.length ? `, ${invoices.length} borç kapandı` : "") +
+      (diff > 0 ? `. ${tl(diff)} fazla ödeme, bakiyeye alacak yazıldı.` : diff < 0 ? `. ${tl(diff)} eksik ödeme, bakiyeye borç yazıldı.` : "."),
+  };
+}
+
+/** Elle girilen tahsilatı geri alır: kapattığı borçlar tekrar açılır. */
+export async function deleteReceipt(paymentId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const p = await db.payment.findFirst({ where: { id: paymentId, clubId: user.clubId, provider: "manual" } });
+  if (!p) return;
+  await db.$transaction([
+    db.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } }),
+    db.payment.delete({ where: { id: p.id } }),
+  ]);
+  revalidatePath("/panel/tahsilat");
+  revalidatePath("/panel/aidatlar");
+  if (p.memberId) revalidatePath(`/panel/uyeler/${p.memberId}`);
+}

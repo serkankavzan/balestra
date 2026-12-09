@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { memberBalances } from "@/lib/balance";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
 import { cancelInvoice, deleteDocument, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
@@ -42,6 +43,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
   const thisMonthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
   const futureOpen = open.filter((i) => i.dueDate > thisMonthEnd).length;
 
+  const balance = (await memberBalances(user.clubId, [member.id])).get(member.id)?.balance ?? 0;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -199,7 +201,15 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
       )}
 
       <section className="card">
-        <h2 className="mb-3 font-semibold">Borç ve ödemeler</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Borç ve ödemeler</h2>
+          <div className="flex items-center gap-2">
+            <span className={`rounded-full px-3 py-1 text-sm font-semibold ${balance < 0 ? "bg-rose-100 text-rose-800" : balance > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+              Bakiye {balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}
+            </span>
+            <a href={`/panel/tahsilat?sporcu=${member.id}`} className="btn-primary h-10 rounded-xl px-4">Tahsilat Gir</a>
+          </div>
+        </div>
         <form action={markInvoicesPaid}>
           <input type="hidden" name="back" value={back} />
           <div className="overflow-x-auto">

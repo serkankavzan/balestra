@@ -58,14 +58,14 @@ export default async function Dashboard() {
       </form>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <ActionTile href="/panel/aidatlar?durum=acik" color="green" icon={Icons.cash}
-          title="Ödeme Al" hint="Nakit veya havale ödemesini işle" badge={`${open.length} açık`} />
+        <ActionTile href="/panel/tahsilat" color="green" icon={Icons.cash}
+          title="Tahsilat Gir" hint="Bankadan / elden gelen ödemeyi işle" badge={`${open.length} açık`} />
         <ActionTile href="/panel/aidatlar?durum=gecikmis" color="red" icon={Icons.alert}
           title="Gecikenler" hint={overdue.length ? `Toplam ${overdueTotal}` : "Gecikmiş borç yok"} badge={String(overdue.length)} />
         <ActionTile href="/panel/aidatlar#aidat-olustur" color="blue" icon={Icons.calendar}
-          title="Aylık Aidat Oluştur" hint="Bu ayın aidatlarını tek tuşla yaz" />
+          title="Toplu Aidat / Harcırah" hint="Herkese, şubeye, gruba ya da seçilenlere" />
         <ActionTile href="/panel/uyeler?borc=ekle" color="amber" icon={Icons.plus}
-          title="Borç Ekle" hint="Harcırah, özel ders, kıyafet, ekipman" />
+          title="Borç Ekle" hint="Tek sporcuya: kıyafet, ekipman, özel ders, geçmiş borç" />
         <ActionTile href="/panel/yoklama" color="green" icon={Icons.check}
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
         <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
