@@ -4,33 +4,61 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, requireUser } from "@/lib/auth";
+import { COACH_COLORS } from "@/lib/coach-color";
 
 export type StaffState = { error?: string; email?: string; password?: string; name?: string };
 
 const schema = z.object({
+  kind: z.enum(["ADMIN", "TRAINER", "PARENT"]),
   name: z.string().trim().min(3, "Ad soyad yazın."),
   email: z.string().trim().toLowerCase().email("Geçerli bir e-posta yazın."),
-  role: z.enum(["ADMIN", "STAFF"]),
+  phone: z.string().trim().optional(),
+  branchId: z.string().optional(),
+  memberIds: z.string().optional(),
 });
 
-/** Yönetici, başka birine yönetici (veya personel) girişi açar. Geçici şifre bir kez gösterilir. */
-export async function addStaff(_prev: StaffState, formData: FormData): Promise<StaffState> {
+/** Yönetici; yönetici, antrenör veya veli hesabı açar. Geçici şifre bir kez gösterilir, ilk girişte değiştirilir. */
+export async function addAccount(_prev: StaffState, formData: FormData): Promise<StaffState> {
   const me = await requireUser(["ADMIN"]);
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
-  if (await db.user.findUnique({ where: { email: d.email } })) return { error: "Bu e-posta başka bir hesapta kullanılıyor." };
+  const phone = d.phone || null;
+  if (phone && !/^[+0-9 ()-]{10,20}$/.test(phone)) return { error: "Telefon numarası geçersiz." };
+  if (await db.user.findUnique({ where: { email: d.email } })) {
+    return { error: "Bu e-posta ile zaten bir hesap var. Veliyse sporcu sayfasından o veliye sporcu bağlayabilirsiniz." };
+  }
+  const memberIds = (d.memberIds ?? "").split(",").filter(Boolean);
+  const members = memberIds.length
+    ? await db.member.findMany({ where: { id: { in: memberIds }, clubId: me.clubId }, select: { id: true } })
+    : [];
+  if (d.kind === "PARENT" && members.length === 0) return { error: "Velinin sporcusunu seçin." };
+  const branch = d.kind === "TRAINER" && d.branchId ? await db.branch.findFirst({ where: { id: d.branchId, clubId: me.clubId } }) : null;
+  if (d.kind === "TRAINER" && !branch) return { error: "Antrenörün şubesini seçin." };
+
   const password = generateTempPassword();
-  await db.user.create({
-    data: { clubId: me.clubId, email: d.email, name: d.name, role: d.role, passwordHash: await hashPassword(password), mustChangePassword: true },
+  const passwordHash = await hashPassword(password);
+  await db.$transaction(async (tx) => {
+    const u = await tx.user.create({
+      data: { clubId: me.clubId, email: d.email, name: d.name, phone, role: d.kind, passwordHash, mustChangePassword: true },
+    });
+    if (d.kind === "TRAINER") {
+      const used = new Set((await tx.coach.findMany({ where: { clubId: me.clubId }, select: { color: true } })).map((c) => c.color));
+      const color = COACH_COLORS.find((c) => !used.has(c.key))?.key ?? null;
+      await tx.coach.create({ data: { clubId: me.clubId, name: d.name, phone, branchId: branch!.id, color, userId: u.id } });
+    }
+    if (d.kind === "PARENT") {
+      await tx.guardian.createMany({ data: members.map((m) => ({ userId: u.id, memberId: m.id, relation: "Veli" })), skipDuplicates: true });
+    }
   });
   revalidatePath("/panel/kullanicilar");
+  revalidatePath("/panel/hocalar");
   return { email: d.email, password, name: d.name };
 }
 
 export async function resetStaffPassword(userId: string): Promise<StaffState> {
   const me = await requireUser(["ADMIN"]);
-  const u = await db.user.findFirst({ where: { id: userId, clubId: me.clubId, role: { in: ["ADMIN", "STAFF", "TRAINER"] } } });
+  const u = await db.user.findFirst({ where: { id: userId, clubId: me.clubId } });
   if (!u) return { error: "Kullanıcı bulunamadı." };
   const password = generateTempPassword();
   await db.$transaction([
@@ -40,25 +68,21 @@ export async function resetStaffPassword(userId: string): Promise<StaffState> {
   return { email: u.email, password, name: u.name };
 }
 
-export async function setStaffRole(userId: string, role: "ADMIN" | "STAFF") {
-  const me = await requireUser(["ADMIN"]);
-  if (userId === me.id) return;
-  await db.user.updateMany({ where: { id: userId, clubId: me.clubId, role: { in: ["ADMIN", "STAFF"] } }, data: { role } });
-  revalidatePath("/panel/kullanicilar");
-}
-
-/** Girişi kapatır. Kişi kendi hesabını kapatamaz. */
+/** Girişi kapatır. Kişi kendi hesabını kapatamaz. Velinin sporcu bağlantısı ve antrenörün hoca kaydı kalır. */
 export async function removeStaff(userId: string) {
   const me = await requireUser(["ADMIN"]);
   if (userId === me.id) return;
-  const u = await db.user.findFirst({ where: { id: userId, clubId: me.clubId, role: { in: ["ADMIN", "STAFF"] } } });
+  const u = await db.user.findFirst({ where: { id: userId, clubId: me.clubId } });
   if (!u) return;
   await db.session.deleteMany({ where: { userId: u.id } });
-  try {
-    await db.user.delete({ where: { id: u.id } });
-  } catch {
-    // Kayıtlarda adı geçiyorsa silinmez; girişi kapatılır
-    await db.user.update({ where: { id: u.id }, data: { passwordHash: null, role: "STAFF", email: `kapali-${u.id}@balestra.invalid` } });
+  if (u.role === "PARENT") {
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: null, mustChangePassword: false } });
+  } else {
+    try {
+      await db.user.delete({ where: { id: u.id } });
+    } catch {
+      await db.user.update({ where: { id: u.id }, data: { passwordHash: null, email: `kapali-${u.id}@balestra.invalid` } });
+    }
   }
   revalidatePath("/panel/kullanicilar");
 }
