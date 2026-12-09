@@ -151,7 +151,7 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
       push(dayKey(s.startsAt), {
         key: `s-${s.id}`,
         time: fmtTime(s.startsAt),
-        title: multi ? `Özel Ders · ${c.firstName}` : "Özel Ders",
+        title: (multi ? `Özel Ders · ${c.firstName}` : "Özel Ders") + (s.status === "REQUESTED" ? " (onay bekliyor)" : ""),
         sub: [s.coach.name, `${s.durationMin} dk`].join(" · "),
         color: CAL_COLORS.OZEL_DERS,
         layer: "OZEL_DERS",

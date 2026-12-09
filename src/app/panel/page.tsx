@@ -11,7 +11,7 @@ export default async function Dashboard() {
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
-  const [activeMembers, open, overdue, collected, recent] = await Promise.all([
+  const [activeMembers, open, overdue, collected, recent, lessonRequests] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
     db.invoice.findMany({
@@ -29,6 +29,7 @@ export default async function Dashboard() {
       orderBy: { completedAt: "desc" },
       take: 8,
     }),
+    db.coachSlot.count({ where: { status: "REQUESTED", startsAt: { gt: new Date() }, coach: { clubId: user.clubId } } }),
   ]);
 
   const openTotal = money(fromKurus(sumKurus(open.map((o) => o.amount))));
@@ -72,8 +73,11 @@ export default async function Dashboard() {
           title="Takvim" hint="Müsabaka, antrenman, tatil ekle" />
         <ActionTile href="/panel/gruplar" color="teal" icon={Icons.calendar}
           title="Ders Programı" hint="Grupların haftalık antrenman saatleri" />
-        <ActionTile href="/panel/hocalar" color="violet" icon={Icons.lesson}
-          title="Özel Ders Hocaları" hint="Hocalar ve boş saatleri" />
+        <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
+          title="Özel Dersler" hint={lessonRequests ? "Onay bekleyen ders talepleri var" : "Takvim, talepler, paket aç"}
+          badge={lessonRequests ? `${lessonRequests} talep` : undefined} />
+        <ActionTile href="/panel/hocalar" color="violet" icon={Icons.users}
+          title="Hocalar" hint="Hoca ekle, antrenör girişi aç" />
         <ActionTile href="/panel/fiyatlar" color="teal" icon={Icons.tag}
           title="Fiyat Listesi" hint="Market ve kalem fiyatları" />
         <ActionTile href="/panel/uyeler#yeni-uye" color="violet" icon={Icons.userPlus}

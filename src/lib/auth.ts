@@ -61,6 +61,8 @@ export async function getCurrentUser() {
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
 export const STAFF_ROLES: Role[] = ["ADMIN", "STAFF"];
+/** Panelde antrenörün de girebildiği sayfalar (yoklama, özel dersler). */
+export const PANEL_ROLES: Role[] = ["ADMIN", "STAFF", "TRAINER"];
 
 export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
   const user = await getCurrentUser();
@@ -76,5 +78,17 @@ export async function parentHasActiveChild(userId: string): Promise<boolean> {
 }
 
 export function homeFor(role: Role) {
-  return role === "PARENT" ? "/veli" : "/panel";
+  if (role === "PARENT") return "/veli";
+  if (role === "TRAINER") return "/panel/ozel-ders";
+  return "/panel";
+}
+
+/**
+ * Antrenör ise bağlı olduğu hoca kaydını ve şubesini döner; yönetici/personel için null (her şeyi görür).
+ * Hesabı hocaya bağlı olmayan antrenör hiçbir şube göremez.
+ */
+export async function trainerScope(user: CurrentUser) {
+  if (user.role !== "TRAINER") return null;
+  const coach = await db.coach.findUnique({ where: { userId: user.id } });
+  return { coachId: coach?.id ?? "__none__", branchId: coach ? coach.branchId : "__none__", coachName: coach?.name ?? user.name };
 }

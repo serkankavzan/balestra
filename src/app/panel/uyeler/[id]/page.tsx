@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { memberBalances } from "@/lib/balance";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
+import { openLessonPackage } from "../../ozel-ders/actions";
 import { cancelInvoice, deleteDocument, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
 import { LeftButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
@@ -141,7 +142,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <p key={r.id} className="text-sm">🏆 <b>{r.event.title}</b> · {fmtDate(r.event.startsAt)} · veli “Gideceğim” dedi</p>
           ))}
           {member.coachSlots.map((c) => (
-            <p key={c.id} className="text-sm">🎓 Özel ders · {c.coach.name} · {fmtDate(c.startsAt)} {fmtTime(c.startsAt)}</p>
+            <p key={c.id} className="text-sm">🎓 Özel ders · {c.coach.name} · {fmtDate(c.startsAt)} {fmtTime(c.startsAt)}{c.status === "REQUESTED" ? " · onay bekliyor" : ""}</p>
           ))}
         </section>
       )}
@@ -156,9 +157,24 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         />
       )}
 
-      {member.lessonPackages.length > 0 && (
-        <section className="card">
-          <h2 className="mb-3 text-lg font-semibold">Özel Ders Paketleri</h2>
+      {!member.leftAt && (
+        <section className="card space-y-3" id="ozel-ders">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Özel Ders Paketleri</h2>
+            <a href="/panel/ozel-ders" className="rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Özel Ders Takvimi ›</a>
+          </div>
+          <form action={openLessonPackage} className="flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3">
+            <input type="hidden" name="memberId" value={member.id} />
+            <input type="hidden" name="back" value={`/panel/uyeler/${member.id}#ozel-ders`} />
+            <span className="text-sm font-medium text-violet-900">Ödeme alındıysa paket açın:</span>
+            {[10, 20].map((n) => (
+              <label key={n} className="flex h-11 cursor-pointer items-center rounded-xl border-2 border-violet-200 bg-white px-4 font-semibold has-checked:border-violet-600 has-checked:bg-violet-600 has-checked:text-white">
+                <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n}&apos;lu
+              </label>
+            ))}
+            <button className="btn-primary h-11 rounded-xl px-5">Paketi Aç</button>
+          </form>
+          {member.lessonPackages.length === 0 && <p className="text-sm text-slate-500">Paket yok. Paket olmadan özel ders yazılamaz, veli de talep edemez.</p>}
           <div className="grid gap-4 lg:grid-cols-2">
             {member.lessonPackages.map((p) => {
               const left = Math.max(0, p.total - p.uses.length);

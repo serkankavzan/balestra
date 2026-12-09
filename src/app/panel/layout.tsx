@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { homeFor, PANEL_ROLES, requireUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/logout-button";
 
 const nav = [
@@ -8,6 +8,7 @@ const nav = [
   { href: "/panel/aidatlar", label: "Aidat ve Ödemeler" },
   { href: "/panel/tahsilat", label: "Tahsilat" },
   { href: "/panel/yoklama", label: "Yoklama" },
+  { href: "/panel/ozel-ders", label: "Özel Dersler" },
   { href: "/panel/takvim", label: "Takvim" },
   { href: "/panel/gruplar", label: "Ders Programı" },
   { href: "/panel/hocalar", label: "Hocalar" },
@@ -15,19 +16,25 @@ const nav = [
   { href: "/panel/aktar", label: "Veri aktarımı" },
 ] as const;
 
+const trainerNav = [
+  { href: "/panel/ozel-ders", label: "Özel Dersler" },
+  { href: "/panel/yoklama", label: "Yoklama" },
+] as const;
+
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
+  const links = user.role === "TRAINER" ? trainerNav : nav;
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-          <Link href="/panel" className="flex items-center gap-2 font-bold text-brand-600">
+          <Link href={homeFor(user.role)} className="flex items-center gap-2 font-bold text-brand-600">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-7 w-7" />
             {user.club.name}
           </Link>
-          <nav className="hidden flex-1 gap-2 overflow-x-auto text-sm sm:flex">
-            {nav.map((n) => (
+          <nav className={`${user.role === "TRAINER" ? "flex" : "hidden sm:flex"} flex-1 gap-2 overflow-x-auto text-sm`}>
+            {links.map((n) => (
               <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-4 py-2 font-medium text-slate-700 hover:border-brand-600 hover:bg-brand-50 hover:text-brand-600">
                 {n.label}
               </Link>

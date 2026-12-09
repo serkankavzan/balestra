@@ -51,7 +51,7 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
                     <div>
                       <p className="font-semibold">{p.name}</p>
                       <p className="text-xs text-slate-500">
-                        {fmtDate(p.createdAt)} · {p.invoiceId && paid.has(p.invoiceId) ? "Ödendi" : "Ödeme bekleniyor"}
+                        {fmtDate(p.createdAt)} · {!p.invoiceId || paid.has(p.invoiceId) ? "Ödendi" : "Ödeme bekleniyor"}
                       </p>
                     </div>
                     <div className="text-right">

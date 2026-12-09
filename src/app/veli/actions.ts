@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
 import { createLessonPackage } from "@/lib/lessons";
+import { lessonsRequestable } from "@/lib/private-lessons";
 
 export type PayState = { error?: string };
 
@@ -117,28 +118,37 @@ export async function toggleGoing(eventId: string, memberId: string) {
 }
 
 /** Hocanın boş saatini sporcu için kapatır. Pakette kalan ders yoksa izin vermez. */
+/** Veli boş saate ders talebi gönderir; hoca veya yönetici onaylayınca paketten düşer. */
 export async function bookSlot(slotId: string, memberId: string) {
   const user = await requireUser(["PARENT"]);
   const child = await myActiveChild(user.id, memberId);
   if (!child) redirect("/veli/dersler");
-  const packages = await db.lessonPackage.findMany({ where: { memberId }, include: { _count: { select: { uses: true } } } });
-  const left = packages.reduce((n, p) => n + Math.max(0, p.total - p._count.uses), 0);
-  const upcoming = await db.coachSlot.count({ where: { memberId, startsAt: { gte: new Date() } } });
-  if (left - upcoming <= 0) redirect("/veli/dersler?hata=paket");
+  if ((await lessonsRequestable(memberId)) <= 0) redirect(`/veli/dersler?sporcu=${memberId}&hata=paket`);
   const r = await db.coachSlot.updateMany({
-    where: { id: slotId, memberId: null, startsAt: { gt: new Date() }, coach: { clubId: user.clubId, active: true } },
-    data: { memberId, bookedAt: new Date() },
+    where: {
+      id: slotId, status: "OPEN", memberId: null, startsAt: { gt: new Date() },
+      coach: { clubId: user.clubId, active: true, OR: [{ branchId: null }, { branchId: child.branchId }] },
+    },
+    data: { memberId, status: "REQUESTED", requestedAt: new Date(), bookedAt: new Date() },
   });
-  redirect(r.count ? "/veli/dersler?ayrildi=1" : "/veli/dersler?hata=dolu");
+  redirect(`/veli/dersler?sporcu=${memberId}&` + (r.count ? "ayrildi=1" : "hata=dolu"));
 }
 
-/** Veli, dersten en az 24 saat önce rezervasyonu iptal edebilir. */
+/**
+ * Onay bekleyen talep her zaman geri çekilebilir.
+ * Onaylı ders en az 24 saat önce iptal edilirse pakete geri döner; daha geç iptal edilemez, yapılmış sayılır.
+ */
 export async function cancelBooking(slotId: string) {
   const user = await requireUser(["PARENT"]);
-  const limit = new Date(Date.now() + 24 * 3600_000);
   const slot = await db.coachSlot.findFirst({
-    where: { id: slotId, startsAt: { gt: limit }, member: { guardians: { some: { userId: user.id } } } },
+    where: { id: slotId, startsAt: { gt: new Date() }, member: { guardians: { some: { userId: user.id } } } },
   });
-  if (slot) await db.coachSlot.update({ where: { id: slot.id }, data: { memberId: null, bookedAt: null } });
-  redirect(slot ? "/veli/dersler?iptal=1" : "/veli/dersler?hata=gec");
+  const base = `/veli/dersler?sporcu=${slot?.memberId ?? ""}&`;
+  if (!slot) redirect(base + "hata=gec");
+  if (slot.status === "CONFIRMED" && slot.startsAt.getTime() - Date.now() < 24 * 3600_000) redirect(base + "hata=gec");
+  await db.$transaction(async (tx) => {
+    await tx.coachSlot.update({ where: { id: slot.id }, data: { status: "OPEN", memberId: null, bookedAt: null, requestedAt: null, lessonUseId: null } });
+    if (slot.lessonUseId) await tx.lessonUse.deleteMany({ where: { id: slot.lessonUseId } });
+  });
+  redirect(base + "iptal=1");
 }

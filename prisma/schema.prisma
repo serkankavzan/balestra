@@ -38,22 +38,22 @@ enum PaymentMethod {
 }
 
 model Club {
-  id        String          @id @default(cuid())
-  name      String
-  slug      String          @unique
-  createdAt DateTime        @default(now())
-  branches  Branch[]
-  users     User[]
-  groups    TrainingGroup[]
-  members   Member[]
-  invoices  Invoice[]
-  payments  Payment[]
-  chargeItems ChargeItem[]
+  id             String           @id @default(cuid())
+  name           String
+  slug           String           @unique
+  createdAt      DateTime         @default(now())
+  branches       Branch[]
+  users          User[]
+  groups         TrainingGroup[]
+  members        Member[]
+  invoices       Invoice[]
+  payments       Payment[]
+  chargeItems    ChargeItem[]
   lessonPackages LessonPackage[]
-  events      Event[]
-  documents   MemberDocument[]
-  attendance  Attendance[]
-  coaches     Coach[]
+  events         Event[]
+  documents      MemberDocument[]
+  attendance     Attendance[]
+  coaches        Coach[]
 }
 
 model Branch {
@@ -84,6 +84,7 @@ model User {
   sessions     Session[]
   guardianOf   Guardian[]
   payments     Payment[]
+  coach        Coach?
 }
 
 model Session {
@@ -114,53 +115,53 @@ model TrainingGroup {
 }
 
 model Member {
-  id        String         @id @default(cuid())
-  clubId    String
-  club      Club           @relation(fields: [clubId], references: [id])
-  branchId  String
-  branch    Branch         @relation(fields: [branchId], references: [id])
-  groupId   String?
-  group     TrainingGroup? @relation(fields: [groupId], references: [id])
+  id                String              @id @default(cuid())
+  clubId            String
+  club              Club                @relation(fields: [clubId], references: [id])
+  branchId          String
+  branch            Branch              @relation(fields: [branchId], references: [id])
+  groupId           String?
+  group             TrainingGroup?      @relation(fields: [groupId], references: [id])
   /// ClubON vb. eski sistemdeki kimlik (içe aktarma için)
-  externalId   String?   @unique
-  firstName    String
-  lastName     String
-  birthDate    DateTime? @db.Date
-  phone        String?
-  email        String?
-  nationalId   String?
-  address      String?
-  school       String?
-  sport        String?
-  memberGroup  String?
+  externalId        String?             @unique
+  firstName         String
+  lastName          String
+  birthDate         DateTime?           @db.Date
+  phone             String?
+  email             String?
+  nationalId        String?
+  address           String?
+  school            String?
+  sport             String?
+  memberGroup       String?
   /// Üyeye özel aylık aidat (indirim, kardeş vb.). Boşsa grubun aidatı kullanılır.
-  monthlyFee   Decimal?  @db.Decimal(10, 2)
-  motherName   String?
-  motherPhone  String?
-  fatherName   String?
-  fatherPhone  String?
+  monthlyFee        Decimal?            @db.Decimal(10, 2)
+  motherName        String?
+  motherPhone       String?
+  fatherName        String?
+  fatherPhone       String?
   emergencyName     String?
   emergencyPhone    String?
   emergencyRelation String?
-  status    MemberStatus   @default(ACTIVE)
-  startDate DateTime       @db.Date
-  endDate   DateTime?      @db.Date
-  leftAt    DateTime?      @db.Date
-  leftNote  String?
+  status            MemberStatus        @default(ACTIVE)
+  startDate         DateTime            @db.Date
+  endDate           DateTime?           @db.Date
+  leftAt            DateTime?           @db.Date
+  leftNote          String?
   /// Antrenmana gelebildiği günler: 1=Pazartesi … 7=Pazar
-  trainingDays Int[]    @default([])
+  trainingDays      Int[]               @default([])
   licenseNo         String?
-  licenseValidUntil DateTime? @db.Date
-  createdAt DateTime       @default(now())
-  guardians Guardian[]
-  invoices  Invoice[]
-  lessonPackages LessonPackage[]
-  documents MemberDocument[]
-  attendance Attendance[]
-  events     Event[]
-  registrations EventRegistration[]
-  coachSlots CoachSlot[]
-  payments   Payment[]
+  licenseValidUntil DateTime?           @db.Date
+  createdAt         DateTime            @default(now())
+  guardians         Guardian[]
+  invoices          Invoice[]
+  lessonPackages    LessonPackage[]
+  documents         MemberDocument[]
+  attendance        Attendance[]
+  events            Event[]
+  registrations     EventRegistration[]
+  coachSlots        CoachSlot[]
+  payments          Payment[]
 
   @@index([clubId, status])
 }
@@ -201,47 +202,47 @@ model Invoice {
 }
 
 model Payment {
-  id             String        @id @default(cuid())
-  externalId     String?       @unique
-  clubId         String
-  club           Club          @relation(fields: [clubId], references: [id])
-  amount         Decimal       @db.Decimal(10, 2)
-  currency       String        @default("TRY")
-  method         PaymentMethod
-  status         PaymentStatus @default(PENDING)
-  provider       String?
+  id            String        @id @default(cuid())
+  externalId    String?       @unique
+  clubId        String
+  club          Club          @relation(fields: [clubId], references: [id])
+  amount        Decimal       @db.Decimal(10, 2)
+  currency      String        @default("TRY")
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  provider      String?
   /// Sağlayıcının işlem/oturum kimliği (iyzico token vb.)
-  providerToken  String?       @unique
-  providerRef    String?
-  failureReason  String?
-  paidById       String?
-  paidBy         User?         @relation(fields: [paidById], references: [id])
+  providerToken String?       @unique
+  providerRef   String?
+  failureReason String?
+  paidById      String?
+  paidBy        User?         @relation(fields: [paidById], references: [id])
   /// Elle girilen tahsilatta ödemeyi yapan sporcu (bakiye bu sporcuya işler)
-  memberId       String?
-  member         Member?       @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  memberId      String?
+  member        Member?       @relation(fields: [memberId], references: [id], onDelete: SetNull)
   /// Banka ekstresindeki gönderen adı vb.
-  payerName      String?
-  note           String?
-  invoices       Invoice[]
-  createdAt      DateTime      @default(now())
-  completedAt    DateTime?
+  payerName     String?
+  note          String?
+  invoices      Invoice[]
+  createdAt     DateTime      @default(now())
+  completedAt   DateTime?
 
   @@index([memberId])
 }
 
 /// Veliden tahsil edilebilecek kalemler ve fiyatları (Ayarlar → Fiyat listesi)
 model ChargeItem {
-  id       String   @id @default(cuid())
-  clubId   String
-  club     Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  category String
-  name     String
-  price    Decimal? @db.Decimal(12, 2)
-  sort     Int      @default(0)
-  active   Boolean  @default(true)
+  id           String           @id @default(cuid())
+  clubId       String
+  club         Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  category     String
+  name         String
+  price        Decimal?         @db.Decimal(12, 2)
+  sort         Int              @default(0)
+  active       Boolean          @default(true)
   /// Görsel yüklüyse artan sürüm numarası (önbellek için); boşsa görsel yok
   imageVersion Int?
-  image    ChargeItemImage?
+  image        ChargeItemImage?
 
   @@unique([clubId, category, name])
   @@index([clubId, category])
@@ -270,34 +271,35 @@ model LessonUse {
   date      DateTime      @db.Date
   note      String?
   createdAt DateTime      @default(now())
+  slot      CoachSlot?
 
   @@index([packageId])
 }
 
 /// Takvim: antrenman, müsabaka, tatil vb. branchId boşsa tüm şubeler
 model Event {
-  id       String    @id @default(cuid())
-  clubId   String
-  club     Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  branchId String?
-  branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  kind     String
-  title    String
-  startsAt DateTime
+  id            String              @id @default(cuid())
+  clubId        String
+  club          Club                @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  branchId      String?
+  branch        Branch?             @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  kind          String
+  title         String
+  startsAt      DateTime
   /// Çok günlü müsabakalarda son gün
-  endDate  DateTime? @db.Date
+  endDate       DateTime?           @db.Date
   /// Müsabakalar için: ULUSAL veya ULUSLARARASI
-  scope    String?
+  scope         String?
   /// Müsabaka serisi: TEF, EFC, FIE, CIRCUIT
-  series   String?
+  series        String?
   /// Yaş kategorisi metni (ör. "U10 · U12 · U14")
-  ageGroup String?
+  ageGroup      String?
   /// Özel ders etkinliği hangi sporcu için
-  memberId String?
-  member   Member?   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  location String?
-  note     String?
-  createdAt DateTime @default(now())
+  memberId      String?
+  member        Member?             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  location      String?
+  note          String?
+  createdAt     DateTime            @default(now())
   registrations EventRegistration[]
 
   @@index([clubId, startsAt])
@@ -355,21 +357,29 @@ model Coach {
   name      String
   phone     String?
   active    Boolean     @default(true)
+  /// Antrenörün giriş hesabı (rol TRAINER)
+  userId    String?     @unique
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())
   slots     CoachSlot[]
 }
 
 /// Hocanın özel ders için açtığı boş saat. memberId doluysa veli tarafından kapatılmıştır.
 model CoachSlot {
-  id          String    @id @default(cuid())
+  id          String     @id @default(cuid())
   coachId     String
-  coach       Coach     @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  coach       Coach      @relation(fields: [coachId], references: [id], onDelete: Cascade)
   startsAt    DateTime
-  durationMin Int       @default(60)
+  durationMin Int        @default(60)
   memberId    String?
-  member      Member?   @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  member      Member?    @relation(fields: [memberId], references: [id], onDelete: SetNull)
   bookedAt    DateTime?
-  createdAt   DateTime  @default(now())
+  /// OPEN (boş) · REQUESTED (veli talep etti) · CONFIRMED (onaylı, paketten düşüldü)
+  status      String     @default("OPEN")
+  requestedAt DateTime?
+  lessonUseId String?    @unique
+  lessonUse   LessonUse? @relation(fields: [lessonUseId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
 
   @@unique([coachId, startsAt])
   @@index([startsAt])

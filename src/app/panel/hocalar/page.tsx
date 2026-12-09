@@ -14,8 +14,9 @@ export default async function CoachesPage() {
       where: { clubId: user.clubId },
       include: {
         branch: true,
-        _count: { select: { slots: { where: { startsAt: { gte: now }, memberId: null } } } },
-        slots: { where: { startsAt: { gte: now }, memberId: { not: null } }, select: { id: true } },
+        user: { select: { id: true } },
+        _count: { select: { slots: { where: { startsAt: { gte: now }, status: "OPEN" } } } },
+        slots: { where: { startsAt: { gte: now }, status: { not: "OPEN" } }, select: { id: true } },
       },
       orderBy: [{ active: "desc" }, { name: "asc" }],
     }),
@@ -25,14 +26,14 @@ export default async function CoachesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Özel Ders Hocaları</h1>
-        <p className="text-slate-500">Hocaya dokunun, boş saatlerini açın. Veliler bu saatleri veli portalından seçip kapatır.</p>
+        <p className="text-slate-500">Hocaya dokunun: antrenör girişi açın, takvimine gidin. Ders saatleri ve talepler <Link href="/panel/ozel-ders" className="font-medium text-brand-700">Özel Dersler</Link> sayfasında.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {coaches.map((c) => (
           <Link key={c.id} href={`/panel/hocalar/${c.id}`} className={`flex min-h-28 flex-col justify-between rounded-2xl p-4 text-white shadow-sm active:scale-[0.98] ${c.active ? "bg-violet-600" : "bg-slate-400"}`}>
             <b className="text-lg leading-tight">{c.name}</b>
             <span className="text-sm text-white/85">
-              {c.branch?.name ?? "Tüm şubeler"}<br />{c._count.slots} boş saat · {c.slots.length} randevu{!c.active && " · pasif"}
+              {c.branch?.name ?? "Tüm şubeler"}<br />{c._count.slots} boş saat · {c.slots.length} ders{c.user ? " · girişi var" : ""}{!c.active && " · pasif"}
             </span>
           </Link>
         ))}

@@ -5,12 +5,17 @@ import { bookSlot, cancelBooking } from "../actions";
 
 type Child = { id: string; firstName: string; branchId: string; left: number };
 
+const STATUS: Record<string, [string, string]> = {
+  REQUESTED: ["border-amber-400 bg-amber-50", "⏳ Onay bekliyor"],
+  CONFIRMED: ["border-violet-300 bg-violet-50", "✓ Onaylandı"],
+};
+
 const MSG: Record<string, [string, string]> = {
-  ayrildi: ["bg-emerald-50 text-emerald-800", "✓ Ders saati sizin için ayrıldı. Takvimde de görünüyor."],
-  iptal: ["bg-emerald-50 text-emerald-800", "Rezervasyon iptal edildi."],
+  ayrildi: ["bg-emerald-50 text-emerald-800", "✓ Ders talebiniz gönderildi. Hoca onaylayınca paketinizden 1 ders düşer."],
+  iptal: ["bg-emerald-50 text-emerald-800", "Ders iptal edildi."],
   paket: ["bg-amber-50 text-amber-900", "Pakette kullanılabilir ders kalmadı. Market’ten yeni paket alabilirsiniz."],
   dolu: ["bg-red-50 text-red-700", "Bu saat az önce doldu, başka bir saat seçin."],
-  gec: ["bg-red-50 text-red-700", "Derse 24 saatten az kaldığı için iptal edilemez; kulüple görüşün."],
+  gec: ["bg-red-50 text-red-700", "Derse 24 saatten az kaldığı için iptal edilemez; ders yapılmış sayılır ve paketten düşer."],
 };
 
 export async function Booking({ clubId, kids, sp, now }: {
@@ -25,10 +30,10 @@ export async function Booking({ clubId, kids, sp, now }: {
     db.coach.findMany({ where: { clubId, active: true, OR: [{ branchId: null }, { branchId: child.branchId }] }, orderBy: { name: "asc" } }),
     db.coachSlot.findMany({ where: { memberId: child.id, startsAt: { gte: now } }, include: { coach: true }, orderBy: { startsAt: "asc" } }),
   ]);
-  const usable = Math.max(0, child.left - upcoming.length);
+  const usable = Math.max(0, child.left - upcoming.filter((u) => u.status === "REQUESTED").length);
   const coach = coaches.find((c) => c.id === s("hoca"));
   const free = coach
-    ? await db.coachSlot.findMany({ where: { coachId: coach.id, memberId: null, startsAt: { gt: now, lt: horizon } }, orderBy: { startsAt: "asc" } })
+    ? await db.coachSlot.findMany({ where: { coachId: coach.id, status: "OPEN", memberId: null, startsAt: { gt: now, lt: horizon } }, orderBy: { startsAt: "asc" } })
     : [];
   const days = new Map<string, typeof free>();
   for (const f of free) days.set(dayKey(f.startsAt), [...(days.get(dayKey(f.startsAt)) ?? []), f]);
@@ -38,7 +43,7 @@ export async function Booking({ clubId, kids, sp, now }: {
   return (
     <section className="space-y-3">
       {msgKey && MSG[msgKey] && <p className={`rounded-xl p-3 text-sm font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
-      <h2 className="text-lg font-semibold">Ders Saati Seç</h2>
+      <h2 className="text-lg font-semibold">Ders Talep Et</h2>
       {kids.length > 1 && (
         <div className="flex gap-2">
           {kids.map((k) => (
@@ -47,19 +52,23 @@ export async function Booking({ clubId, kids, sp, now }: {
         </div>
       )}
       <p className="text-sm text-slate-600">
-        {usable > 0 ? <>Seçebileceğiniz ders: <b>{usable}</b></> : <>Kullanılabilir ders yok. <Link href="/veli/market" className="font-medium text-brand-700">Paket al ›</Link></>}
+        {usable > 0 ? <>Talep edebileceğiniz ders: <b>{usable}</b></> : <>Kullanılabilir ders yok. Paket için kulüple görüşün veya <Link href="/veli/market" className="font-medium text-brand-700">Market’e bakın ›</Link></>}
       </p>
 
       {upcoming.length > 0 && (
         <div className="space-y-2">
           {upcoming.map((u) => (
-            <div key={u.id} className="flex items-center gap-3 rounded-xl border-2 border-violet-300 bg-violet-50 p-3">
+            <div key={u.id} className={`flex items-center gap-3 rounded-xl border-2 p-3 ${(STATUS[u.status] ?? STATUS.CONFIRMED)[0]}`}>
               <div className="flex-1">
                 <p className="font-semibold">{fmtDay(u.startsAt)} · {fmtTime(u.startsAt) || "00:00"}</p>
                 <p className="text-sm text-slate-600">{u.coach.name} · {u.durationMin} dk</p>
+                <p className="text-sm font-semibold">{(STATUS[u.status] ?? STATUS.CONFIRMED)[1]}</p>
+                {u.status === "CONFIRMED" && u.startsAt <= lateLimit && <p className="text-xs text-slate-500">24 saatten az kaldı, iptal edilemez.</p>}
               </div>
-              {u.startsAt > lateLimit && (
-                <form action={cancelBooking.bind(null, u.id)}><button className="h-10 rounded-lg bg-white px-3 text-sm text-slate-600 ring-1 ring-slate-200">İptal</button></form>
+              {(u.status === "REQUESTED" || u.startsAt > lateLimit) && (
+                <form action={cancelBooking.bind(null, u.id)}>
+                  <button className="h-10 rounded-lg bg-white px-3 text-sm text-slate-600 ring-1 ring-slate-200">{u.status === "REQUESTED" ? "Vazgeç" : "İptal"}</button>
+                </form>
               )}
             </div>
           ))}
@@ -96,7 +105,7 @@ export async function Booking({ clubId, kids, sp, now }: {
               </div>
             </div>
           ))}
-          {free.length > 0 && <p className="text-xs text-slate-500">Saate dokununca sizin için kapanır. Derse 24 saatten fazla varsa iptal edebilirsiniz.</p>}
+          {free.length > 0 && <p className="text-xs text-slate-500">Saate dokununca talep gönderilir, hoca onaylayınca paketten 1 ders düşer. Onaylı dersi en geç 24 saat önce iptal edebilirsiniz; daha geç iptal edilmeyen ders yapılmış sayılır.</p>}
         </div>
       )}
     </section>

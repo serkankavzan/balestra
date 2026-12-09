@@ -3,14 +3,16 @@ import { cityColor } from "@/lib/branch-color";
 import { AttendanceSaveButton } from "./save-button";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { DAYS, isoDay, parseDateInput, todayTR } from "@/lib/profile";
 import { saveAttendance } from "../actions";
 
 export const metadata: Metadata = { title: "Yoklama" };
 
 export default async function AttendancePage({ searchParams }: PageProps<"/panel/yoklama">) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
+  const scope = await trainerScope(user);
+  const branchOnly = scope?.branchId ? { branchId: scope.branchId } : {};
   const sp = await searchParams;
   const groupId = typeof sp.grup === "string" ? sp.grup : "";
   const date = parseDateInput(typeof sp.tarih === "string" ? sp.tarih : null) ?? todayTR();
@@ -19,7 +21,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
 
   if (!groupId) {
     const branches = await db.branch.findMany({
-      where: { clubId: user.clubId },
+      where: { clubId: user.clubId, ...(scope?.branchId ? { id: scope.branchId } : {}) },
       include: { groups: { include: { _count: { select: { members: { where: { status: "ACTIVE" } } } } }, orderBy: { name: "asc" } } },
       orderBy: { name: "asc" },
     });
@@ -46,7 +48,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
     );
   }
 
-  const group = await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId }, include: { branch: true } });
+  const group = await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId, ...branchOnly }, include: { branch: true } });
   if (!group) return <p className="card">Grup bulunamadı. <Link href="/panel/yoklama" className="text-brand-700">Geri dön</Link></p>;
   const members = await db.member.findMany({
     where: { groupId: group.id, status: "ACTIVE" },

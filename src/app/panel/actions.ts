@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { generateTempPassword, hashPassword, requireUser, STAFF_ROLES } from "@/lib/auth";
+import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROLES, trainerScope } from "@/lib/auth";
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { createLessonPackage } from "@/lib/lessons";
@@ -338,7 +338,11 @@ export async function undoLesson(useId: string) {
   const user = await requireUser(STAFF_ROLES);
   const use = await db.lessonUse.findFirst({ where: { id: useId, package: { clubId: user.clubId } }, include: { package: true } });
   if (!use) return;
-  await db.lessonUse.delete({ where: { id: use.id } });
+  await db.$transaction([
+    // Takvimden yazılmış dersse saat de boşalır
+    db.coachSlot.updateMany({ where: { lessonUseId: use.id }, data: { status: "OPEN", memberId: null, bookedAt: null, requestedAt: null, lessonUseId: null } }),
+    db.lessonUse.delete({ where: { id: use.id } }),
+  ]);
   revalidatePath(`/panel/uyeler/${use.package.memberId}`);
 }
 
@@ -489,13 +493,17 @@ export async function deleteDocument(docId: string) {
 // ---- Yoklama ----
 
 export async function saveAttendance(formData: FormData) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
+  const scope = await trainerScope(user);
   const date = parseDateInput(formData.get("date"));
   const back = String(formData.get("back") ?? "/panel/yoklama");
   if (!date) redirect(back);
   const listed = formData.getAll("memberId").map(String);
   const present = new Set(formData.getAll("present").map(String));
-  const members = await db.member.findMany({ where: { id: { in: listed }, clubId: user.clubId }, select: { id: true } });
+  const members = await db.member.findMany({
+    where: { id: { in: listed }, clubId: user.clubId, ...(scope?.branchId ? { branchId: scope.branchId } : {}) },
+    select: { id: true },
+  });
   await db.$transaction(
     members.map((m) =>
       db.attendance.upsert({
@@ -526,45 +534,6 @@ export async function setCoachActive(coachId: string, active: boolean) {
   const user = await requireUser(STAFF_ROLES);
   await db.coach.updateMany({ where: { id: coachId, clubId: user.clubId }, data: { active } });
   revalidatePath("/panel/hocalar");
-}
-
-/** Seçilen gün(ler) ve saatler için boş özel ders saatleri açar. */
-export async function addCoachSlots(formData: FormData) {
-  const user = await requireUser(STAFF_ROLES);
-  const coachId = String(formData.get("coachId") ?? "");
-  const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId } });
-  const date = parseDateInput(formData.get("date"));
-  const times = formData.getAll("time").map(String).filter((t) => /^\d{2}:\d{2}$/.test(t));
-  const weeks = Math.min(12, Math.max(1, Number(formData.get("weeks") ?? 1) || 1));
-  const duration = [30, 45, 60, 90].includes(Number(formData.get("duration"))) ? Number(formData.get("duration")) : 60;
-  const back = `/panel/hocalar/${coachId}`;
-  if (!coach || !date || times.length === 0) redirect(`${back}?hata=1`);
-  const ymd = date.toISOString().slice(0, 10);
-  const data = [];
-  for (let w = 0; w < weeks; w++) {
-    for (const t of times) {
-      const startsAt = new Date(new Date(`${ymd}T${t}:00+03:00`).getTime() + w * 7 * 86_400_000);
-      data.push({ coachId: coach.id, startsAt, durationMin: duration });
-    }
-  }
-  const r = await db.coachSlot.createMany({ data, skipDuplicates: true });
-  redirect(`${back}?eklendi=${r.count}`);
-}
-
-export async function deleteCoachSlot(slotId: string) {
-  const user = await requireUser(STAFF_ROLES);
-  const slot = await db.coachSlot.findFirst({ where: { id: slotId, coach: { clubId: user.clubId } } });
-  if (!slot) return;
-  await db.coachSlot.delete({ where: { id: slot.id } });
-  revalidatePath(`/panel/hocalar/${slot.coachId}`);
-}
-
-export async function releaseCoachSlot(slotId: string) {
-  const user = await requireUser(STAFF_ROLES);
-  const slot = await db.coachSlot.findFirst({ where: { id: slotId, coach: { clubId: user.clubId } } });
-  if (!slot) return;
-  await db.coachSlot.update({ where: { id: slot.id }, data: { memberId: null, bookedAt: null } });
-  revalidatePath(`/panel/hocalar/${slot.coachId}`);
 }
 
 // ---- Ürün görselleri ----
