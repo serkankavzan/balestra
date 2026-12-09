@@ -73,6 +73,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
           <h1 className="text-2xl font-bold">Tahsilat</h1>
           <p className="text-slate-500">Bankadan ya da elden gelen ödemeyi sporcuya işleyin, hangi borca düşeceğini seçin.</p>
         </div>
+        <a href={member ? `/panel/borc-ekle?sporcu=${member.id}` : "/panel/borc-ekle"} className="flex h-12 items-center rounded-2xl bg-rose-700 px-5 font-bold text-white shadow-sm">+ Borç Ekle</a>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

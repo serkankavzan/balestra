@@ -59,7 +59,10 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
-        <Link href="/panel/tahsilat" className="flex h-14 items-center gap-2 rounded-2xl bg-emerald-600 px-6 text-lg font-bold text-white shadow-sm">+ Tahsilat Gir (ödeme aldım)</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/panel/borc-ekle" className="flex h-14 items-center gap-2 rounded-2xl bg-rose-700 px-6 text-lg font-bold text-white shadow-sm">+ Borç Ekle (tek sporcu)</Link>
+          <Link href="/panel/tahsilat" className="flex h-14 items-center gap-2 rounded-2xl bg-emerald-600 px-6 text-lg font-bold text-white shadow-sm">+ Tahsilat Gir (ödeme aldım)</Link>
+        </div>
       </div>
 
       <section id="aidat-olustur" className="card scroll-mt-24 space-y-3">

@@ -223,6 +223,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <span className={`rounded-full px-3 py-1 text-sm font-semibold ${balance < 0 ? "bg-rose-100 text-rose-800" : balance > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
               Bakiye {balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}
             </span>
+            <a href={`/panel/borc-ekle?sporcu=${member.id}`} className="h-10 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white">+ Borç Ekle</a>
             <a href={`/panel/tahsilat?sporcu=${member.id}`} className="btn-primary h-10 rounded-xl px-4">Tahsilat Gir</a>
           </div>
         </div>

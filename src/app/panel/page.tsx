@@ -65,7 +65,7 @@ export default async function Dashboard() {
           title="Gecikenler" hint={overdue.length ? `Toplam ${overdueTotal}` : "Gecikmiş borç yok"} badge={String(overdue.length)} />
         <ActionTile href="/panel/aidatlar#aidat-olustur" color="blue" icon={Icons.calendar}
           title="Toplu Aidat / Harcırah" hint="Herkese, şubeye, gruba ya da seçilenlere" />
-        <ActionTile href="/panel/uyeler?borc=ekle" color="amber" icon={Icons.plus}
+        <ActionTile href="/panel/borc-ekle" color="amber" icon={Icons.plus}
           title="Borç Ekle" hint="Tek sporcuya: kıyafet, ekipman, özel ders, geçmiş borç" />
         <ActionTile href="/panel/yoklama" color="green" icon={Icons.check}
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
