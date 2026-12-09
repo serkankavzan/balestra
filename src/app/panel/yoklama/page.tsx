@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
+import { AttendanceSaveButton } from "./save-button";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
@@ -89,7 +90,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
           })}
         </div>
         {members.length === 0 && <p className="card text-slate-500">Bu grupta aktif sporcu yok.</p>}
-        <button className="btn-primary sticky bottom-4 h-16 w-full rounded-2xl text-xl shadow-lg">Yoklamayı Kaydet</button>
+        <AttendanceSaveButton saved={saved} />
       </form>
     </div>
   );
