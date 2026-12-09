@@ -22,7 +22,7 @@ const MSG: Record<string, [string, string]> = {
   iptal: ["bg-slate-100 text-slate-700", "Ders iptal edildi, ders pakete geri eklendi."],
   silindi: ["bg-slate-100 text-slate-700", "Boş saat silindi."],
   paket: ["bg-emerald-50 text-emerald-800", "✓ Özel ders paketi açıldı."],
-  h_paket: ["bg-red-50 text-red-700", "Sporcunun paketinde ders kalmamış. Önce paket açın."],
+  h_paket: ["bg-red-50 text-red-700", "Paket hakkı bitti. Ders yazmak için önce yeni paket açın."],
   h_saat: ["bg-red-50 text-red-700", "Gün seçin; bitiş saati başlangıçtan sonra olmalı."],
   h_yok: ["bg-red-50 text-red-700", "Bu saat değişmiş, sayfa yenilendi."],
   h_paketac: ["bg-red-50 text-red-700", "Sporcu ve paket seçin."],
@@ -110,7 +110,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">
           ✓ {s("n")} ders takvime yazıldı, paketten {s("n")} ders düşüldü.
           {Number(s("dolu")) > 0 && <span className="block text-amber-800">{s("dolu")} haftada o saat dolu olduğu için atlandı.</span>}
-          {Number(s("eksik")) > 0 && <span className="block text-red-700">Paket yetmediği için {s("eksik")} hafta yazılamadı. Yeni paket açıp kalan haftaları yazın.</span>}
+          {Number(s("eksik")) > 0 && <span className="block text-red-700">Paket hakkı bitti, burada durduruldu ({s("eksik")} hafta yazılmadı). Devam etmek için yeni paket açılmalı.</span>}
         </p>
       ) : msgKey && MSG[msgKey] && <p className={`rounded-xl p-4 font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
       {scope && scope.coachId === "__none__" && <p className="rounded-xl bg-amber-50 p-4 text-amber-900">Hesabınız henüz bir hocaya bağlı değil. Yöneticiye haber verin.</p>}
