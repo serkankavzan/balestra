@@ -46,7 +46,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
   const now = new Date();
 
   const coaches = await db.coach.findMany({
-    where: { clubId: user.clubId, ...(scope ? { id: scope.coachId } : { active: true }) },
+    where: { clubId: user.clubId, ...(scope ? { id: scope.coachId } : { active: true, userId: { not: null } }) },
     include: { branch: true },
     orderBy: { name: "asc" },
   });
@@ -149,7 +149,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           </div>
         )}
         {isStaff && coaches.length === 0 && (
-          <p className="card text-slate-500">Henüz hoca yok. <Link href="/panel/hocalar" className="font-medium text-brand-700">Hocalar sayfasından ekleyin ›</Link></p>
+          <p className="card text-slate-500">Henüz girişi olan antrenör yok. <Link href="/panel/kullanicilar" className="font-medium text-brand-700">Kullanıcılar › Antrenör ile hesap açın ›</Link></p>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Link href={q({ hafta: ymd(new Date(weekStart.getTime() - span * DAY_MS)), slot: "" })} className="btn-secondary h-11 rounded-xl">‹</Link>

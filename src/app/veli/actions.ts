@@ -103,7 +103,7 @@ export async function bookSlot(slotId: string, memberId: string) {
   const r = await db.coachSlot.updateMany({
     where: {
       id: slotId, status: "OPEN", memberId: null, startsAt: { gt: new Date() },
-      coach: { clubId: user.clubId, active: true, OR: [{ branchId: null }, { branchId: child.branchId }] },
+      coach: { clubId: user.clubId, active: true, userId: { not: null }, OR: [{ branchId: null }, { branchId: child.branchId }] },
     },
     data: { memberId, status: "REQUESTED", requestedAt: new Date(), bookedAt: new Date() },
   });

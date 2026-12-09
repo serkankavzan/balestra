@@ -29,7 +29,7 @@ export async function Booking({ clubId, kids, sp, now }: {
   const msgKey = s("hata") || (s("ayrildi") ? "ayrildi" : s("iptal") ? "iptal" : "");
   const horizon = new Date(now.getTime() + 21 * 86_400_000);
   const [coaches, upcoming] = await Promise.all([
-    db.coach.findMany({ where: { clubId, active: true, OR: [{ branchId: null }, { branchId: child.branchId }] }, orderBy: { name: "asc" } }),
+    db.coach.findMany({ where: { clubId, active: true, userId: { not: null }, OR: [{ branchId: null }, { branchId: child.branchId }] }, orderBy: { name: "asc" } }),
     db.coachSlot.findMany({ where: { memberId: child.id, startsAt: { gte: now } }, include: { coach: true }, orderBy: { startsAt: "asc" } }),
   ]);
   const usable = Math.max(0, child.left - upcoming.filter((u) => u.status === "REQUESTED").length);
