@@ -106,7 +106,13 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         </div>
       </div>
       {s("eklendi") && <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">✓ {s("eklendi")} boş saat açıldı.</p>}
-      {msgKey && MSG[msgKey] && <p className={`rounded-xl p-4 font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
+      {msgKey === "atandi" && s("n") ? (
+        <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">
+          ✓ {s("n")} ders takvime yazıldı, paketten {s("n")} ders düşüldü.
+          {Number(s("dolu")) > 0 && <span className="block text-amber-800">{s("dolu")} haftada o saat dolu olduğu için atlandı.</span>}
+          {Number(s("eksik")) > 0 && <span className="block text-red-700">Paket yetmediği için {s("eksik")} hafta yazılamadı. Yeni paket açıp kalan haftaları yazın.</span>}
+        </p>
+      ) : msgKey && MSG[msgKey] && <p className={`rounded-xl p-4 font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
       {scope && scope.coachId === "__none__" && <p className="rounded-xl bg-amber-50 p-4 text-amber-900">Hesabınız henüz bir hocaya bağlı değil. Yöneticiye haber verin.</p>}
 
       <section className="card space-y-3 border-2 border-amber-300">
@@ -188,7 +194,14 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                       <option value="">Sporcu seçin (paketi olanlar)</option>
                       {assignable.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.left} ders)</option>)}
                     </select>
-                    <button className="h-12 rounded-xl bg-violet-600 px-5 font-semibold text-white">Derse Yaz (1 ders düşer)</button>
+                    <select name="weeks" defaultValue="1" className="input h-12 w-48" aria-label="Tekrar">
+                      <option value="1">Sadece bu ders</option>
+                      <option value="4">4 hafta aynı gün ve saat</option>
+                      <option value="8">8 hafta aynı gün ve saat</option>
+                      <option value="12">12 hafta aynı gün ve saat</option>
+                    </select>
+                    <button className="h-12 rounded-xl bg-violet-600 px-5 font-semibold text-white">Derse Yaz</button>
+                    <p className="w-full text-xs text-slate-500">Her ders paketten 1 ders düşer. Sonraki haftalarda saat açık değilse otomatik açılır, doluysa atlanır.</p>
                   </form>
                   <form action={removeSlot.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-300">Boş saati sil</button></form>
                 </div>

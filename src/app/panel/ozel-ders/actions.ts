@@ -24,7 +24,7 @@ async function slotFor(slotId: string) {
 function back(formData?: FormData, extra?: Record<string, string>) {
   const raw = String(formData?.get("back") ?? PAGE);
   const url = new URL(raw.startsWith("/panel") ? raw : PAGE, "http://x");
-  for (const k of ["ok", "hata", "eklendi"]) url.searchParams.delete(k);
+  for (const k of ["ok", "hata", "eklendi", "n", "dolu", "eksik", "slot"]) url.searchParams.delete(k);
   for (const [k, v] of Object.entries(extra ?? {})) url.searchParams.set(k, v);
   return url.pathname + url.search + url.hash;
 }
@@ -78,23 +78,44 @@ export async function rejectRequest(slotId: string, formData: FormData) {
   redirect(back(formData, { ok: "red" }));
 }
 
-/** Boş saate sporcu yazar (onaylı, paketten düşer). */
+/**
+ * Boş saate sporcu yazar (onaylı, paketten düşer). "weeks" > 1 ise sonraki haftaların aynı gün ve saatine de yazar;
+ * o haftada saat açık değilse açar, doluysa atlar, paket biterse durur.
+ */
 export async function assignSlot(slotId: string, formData: FormData) {
   const { user, slot } = await slotFor(slotId);
   const memberId = String(formData.get("memberId") ?? "");
+  const weeks = Math.min(12, Math.max(1, Number(formData.get("weeks") ?? 1) || 1));
   const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId, status: "ACTIVE" } });
   if (!slot || slot.status !== "OPEN" || !member) redirect(back(formData, { hata: "yok" }));
-  const ok = await db.$transaction(async (tx) => {
-    const use = await consumeLesson(tx, member.id, slot.startsAt, "Özel ders (takvim)");
-    if (!use) return false;
-    const r = await tx.coachSlot.updateMany({
-      where: { id: slot.id, status: "OPEN" },
-      data: { status: "CONFIRMED", memberId: member.id, bookedAt: new Date(), lessonUseId: use.id },
-    });
-    if (r.count === 0) throw new Error("dolu");
-    return true;
-  }).catch(() => false);
-  redirect(back(formData, ok ? { ok: "atandi" } : { hata: "paket" }));
+  let written = 0, busy = 0, noPackage = 0;
+  for (let w = 0; w < weeks; w++) {
+    const startsAt = new Date(slot.startsAt.getTime() + w * 7 * 86_400_000);
+    const r = await db.$transaction(async (tx) => {
+      const target =
+        w === 0
+          ? await tx.coachSlot.findUnique({ where: { id: slot.id } })
+          : await tx.coachSlot.upsert({
+              where: { coachId_startsAt: { coachId: slot.coachId, startsAt } },
+              update: {},
+              create: { coachId: slot.coachId, startsAt, durationMin: slot.durationMin },
+            });
+      if (!target || target.status !== "OPEN") return "busy";
+      const use = await consumeLesson(tx, member.id, startsAt, "Özel ders (takvim)");
+      if (!use) return "nopkg";
+      const u = await tx.coachSlot.updateMany({
+        where: { id: target.id, status: "OPEN" },
+        data: { status: "CONFIRMED", memberId: member.id, bookedAt: new Date(), lessonUseId: use.id },
+      });
+      if (u.count === 0) throw new Error("dolu");
+      return "ok";
+    }).catch(() => "busy");
+    if (r === "ok") written++;
+    else if (r === "busy") busy++;
+    else { noPackage = weeks - w; break; }
+  }
+  if (written === 0) redirect(back(formData, { hata: noPackage ? "paket" : "yok" }));
+  redirect(back(formData, { ok: "atandi", n: String(written), dolu: String(busy), eksik: String(noPackage) }));
 }
 
 /** Onaylı dersi iptal eder (kulüp tarafı): ders pakete geri döner, saat boşalır. */
