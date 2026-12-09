@@ -2,14 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { formatTRY, fromKurus, overdueCutoff, periodLabel, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
-import { previewMonthlyDues } from "@/lib/dues";
+import { fromKurus, overdueCutoff, periodLabel, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
 import { cityColor } from "@/lib/branch-color";
-import { MonthDuesButton } from "./month-button";
 import { BulkChargeForm } from "./bulk-form";
 import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
 import { markInvoicesPaid } from "../actions";
-import { GenerateDuesForm } from "./generate-form";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** Balestra'da tahsilat 1 Ocak 2027'de başlar; daha eski ay için aidat tuşu gösterilmez. */
@@ -44,33 +41,35 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
   const total = fromKurus(sumKurus(invoices.map((i) => i.amount)));
 
   const thisPeriod = periodOf(today);
-  const nextPeriod = periodOf(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1)));
-  const [pThis, pNext, branches, groups, active] = await Promise.all([
-    previewMonthlyDues(user.clubId, thisPeriod),
-    previewMonthlyDues(user.clubId, nextPeriod),
+  const first = thisPeriod >= START_PERIOD ? thisPeriod : START_PERIOD;
+  const [fy, fm] = first.split("-").map(Number);
+  const months = Array.from({ length: 12 }, (_, i) => periodOf(new Date(Date.UTC(fy, fm - 1 + i, 1)))).map((p) => ({ value: p, label: periodLabel(p) }));
+  const [branches, groups, active] = await Promise.all([
     db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
     db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, include: { branch: true, group: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
   ]);
   const noFee = active.filter((m) => m.monthlyFee == null);
-  const done = typeof sp.yansitildi === "string" ? sp.yansitildi : "";
-  const doneCount = typeof sp.adet === "string" ? sp.adet : "0";
   const dueDefault = new Date(today.getTime() + 14 * 86_400_000).toISOString().slice(0, 10);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Aidat ve Ödemeler</h1>
 
-      <section id="aidat-olustur" className="scroll-mt-24 space-y-3">
-        <h2 className="text-lg font-semibold">Aylık Aidat</h2>
-        {done && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ {periodLabel(done)} aidatı {doneCount} sporcuya yazıldı.</p>}
-        <div className="grid gap-3 md:grid-cols-2">
-          {thisPeriod >= START_PERIOD && <MonthDuesButton period={thisPeriod} title={periodLabel(thisPeriod)} count={pThis.count} total={formatTRY(fromKurus(pThis.total))} billedCount={pThis.billedCount} noContractFee={pThis.noContractFee} />}
-          <MonthDuesButton period={nextPeriod} title={periodLabel(nextPeriod)} count={pNext.count} total={formatTRY(fromKurus(pNext.total))} billedCount={pNext.billedCount} noContractFee={pNext.noContractFee} />
+      <section id="aidat-olustur" className="card scroll-mt-24 space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold">Toplu Borç Yaz</h2>
+          <p className="text-sm text-slate-500">Aidatı ya da harcırahı herkese, bir şubeye, bir gruba veya listeden seçtiğiniz sporculara tek seferde yazın. Kıyafet, ekipman ve tek sporcuya borç sporcunun sayfasından eklenir.</p>
         </div>
-        <p className="text-sm text-slate-500">Her sporcuya sözleşmesinde anlaşılan aylık ücret yazılır (kardeş ve aile indirimleri dahil). Aynı ay iki kez yazılmaz. Aidat ayrıca her ayın 1&apos;inde otomatik de yazılır.</p>
+        <BulkChargeForm
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+          groups={groups.map((g) => ({ id: g.id, name: g.name, branch: g.branch.name }))}
+          members={active.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, branch: m.branch.name, group: m.group?.name ?? "" }))}
+          months={months}
+          defaultDue={dueDefault}
+        />
         {noFee.length > 0 && (
-          <details className="card">
+          <details className="rounded-xl bg-amber-50 p-3">
             <summary className="cursor-pointer font-semibold text-amber-800">{noFee.length} sporcunun sözleşme ücreti girilmemiş (grup ücreti kullanılıyor)</summary>
             <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
               {noFee.map((m) => (
@@ -82,23 +81,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
             </ul>
           </details>
         )}
-        <details className="text-sm text-slate-500">
-          <summary className="cursor-pointer">Başka bir ay için aidat yaz</summary>
-          <div className="mt-2"><GenerateDuesForm defaultPeriod={thisPeriod} /></div>
-        </details>
-      </section>
-
-      <section className="card space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold">Toplu Borç Yaz</h2>
-          <p className="text-sm text-slate-500">Tutarı ve açıklamayı yazın, herkese, bir şubeye, bir gruba ya da tek bir sporcuya borç olarak gitsin. Bireysel borçlar sporcunun sayfasından da eklenebilir.</p>
-        </div>
-        <BulkChargeForm
-          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
-          groups={groups.map((g) => ({ id: g.id, name: g.name, branch: g.branch.name }))}
-          members={active.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, branch: m.branch.name }))}
-          defaultDue={dueDefault}
-        />
+        <p className="text-xs text-slate-500">Aidat ayrıca her ayın 1&apos;inde otomatik olarak da yazılır; önceden elle yazdıysanız tekrar yazılmaz.</p>
       </section>
 
       <h2 className="text-lg font-semibold">Borçlar</h2>

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { planMonthlyDues, sumKurus } from "@/lib/billing";
+import { planMonthlyDues } from "@/lib/billing";
 
 async function planFor(clubId: string, period: string) {
   const members = await db.member.findMany({ where: { clubId }, include: { group: true } });
@@ -20,23 +20,7 @@ async function planFor(clubId: string, period: string) {
     period,
     new Set(billed.map((b) => b.memberId)),
   );
-  return { plan, members, billedCount: new Set(billed.map((b) => b.memberId)).size };
-}
-
-/** Tuşa basmadan önce gösterilecek özet: kaç sporcuya, toplam ne kadar yazılacak. */
-export async function previewMonthlyDues(clubId: string, period: string) {
-  const { plan, members, billedCount } = await planFor(clubId, period);
-  const planned = new Set(plan.map((p) => p.memberId));
-  const active = members.filter((m) => m.status === "ACTIVE");
-  return {
-    count: plan.length,
-    total: sumKurus(plan.map((p) => p.amount)),
-    billedCount,
-    /** Sözleşme ücreti girilmemiş, grup ücretiyle yazılacak sporcular */
-    noContractFee: active.filter((m) => planned.has(m.id) && m.monthlyFee == null).length,
-    /** Grubu da sözleşme ücreti de olmadığı için aidat yazılamayacak aktif sporcular */
-    skipped: active.filter((m) => !planned.has(m.id) && !m.group).length,
-  };
+  return { plan };
 }
 
 /** Seçilen ay için aktif tüm sporculara aidat yazar. Aynı ay için tekrar çalıştırmak güvenlidir. */
