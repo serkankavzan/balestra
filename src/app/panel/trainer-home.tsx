@@ -32,7 +32,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
       },
     }),
     db.member.count({ where: { clubId: user.clubId, ...memberWhere } }),
-    db.coachSlot.count({ where: { coachId: scope.coachId, status: "CONFIRMED", completedAt: null, memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 30 * 86400000) } } }),
+    db.coachSlot.count({ where: { coachId: scope.coachId, status: "CONFIRMED", OR: [{ completedAt: null }, { lessonNote: null }], memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 60 * 86400000) } } }),
   ]);
 
   return (

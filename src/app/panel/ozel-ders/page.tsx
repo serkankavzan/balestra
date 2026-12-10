@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { WeekCalendar, trMinutes } from "./calendar";
-import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
+import { addPastLesson, approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
 
@@ -32,6 +32,8 @@ const MSG: Record<string, [string, string]> = {
   h_tamam: ["bg-red-50 text-red-700", "Ders saati başlamadan tamamlandı denemez."],
   not: ["bg-emerald-50 text-emerald-800", "✓ Gönderildi. Ders notu velinin hesabında görünüyor."],
   h_not: ["bg-red-50 text-red-700", "Not yalnızca onaylı derslere yazılabilir."],
+  gecmis: ["bg-emerald-50 text-emerald-800", "✓ Geçmiş ders eklendi ve yapıldı işaretlendi; paketten 1 ders düştü. Hoca ders notunu yazınca veliye gider."],
+  h_gecmis: ["bg-red-50 text-red-700", "Geçmiş ders eklenemedi: tarih/saat geçmişte olmalı ve o saatte hocanın başka dersi olmamalı."],
   h_gec: ["bg-red-50 text-red-700", "Derse 6 saatten az kaldı, antrenör iptal edemez. Yönetici iptal edebilir."],
 };
 
@@ -74,7 +76,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
       orderBy: { createdAt: "asc" },
     }),
     db.coachSlot.findMany({
-      where: { ...slotWhere, status: "CONFIRMED", completedAt: null, memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 30 * DAY_MS) } },
+      where: { ...slotWhere, status: "CONFIRMED", OR: [{ completedAt: null }, { lessonNote: null }], memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 60 * DAY_MS) } },
       include: { member: true, coach: true },
       orderBy: { startsAt: "desc" },
     }),
@@ -140,15 +142,16 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
 
       {toComplete.length > 0 && (
         <section className="space-y-2 rounded-2xl border-2 border-emerald-400 bg-white p-4">
-          <h2 className="text-lg font-semibold">Tamamlanmayı bekleyen dersler ({toComplete.length})</h2>
-          <p className="text-sm text-slate-500">Dersi yaptıysanız açıp &quot;Ders Tamamlandı&quot;ya basın, sonra ders notunu yazın.</p>
+          <h2 className="text-lg font-semibold">Tamamlanmayı / not bekleyen dersler ({toComplete.length})</h2>
+          <p className="text-sm text-slate-500">Dersi açın: yapıldıysa &quot;Ders Tamamlandı&quot;ya basın, sonra &quot;Ders Hakkında&quot; notunu yazıp veliye gönderin. Yöneticinin geçmişe eklediği dersler de burada not bekler.</p>
           <div className="flex flex-wrap gap-2">
             {toComplete.map((x) => {
               const d = x.startsAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
               return (
                 <Link key={x.id} href={"/panel/ozel-ders?" + new URLSearchParams({ ...(isStaff && coachFilter ? { hoca: coachFilter } : {}), hafta: d, slot: x.id }).toString()} scroll={false}
                   className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 ring-1 ring-emerald-300">
-                  {fmtDay(x.startsAt)} {x.startsAt.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })} · {x.member?.firstName} {x.member?.lastName}{showCoach ? ` · ${x.coach.name}` : ""}
+                  {x.completedAt ? "📝 " : "⏳ "}{fmtDay(x.startsAt)} {x.startsAt.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })} · {x.member?.firstName} {x.member?.lastName}{showCoach ? ` · ${x.coach.name}` : ""}
+                  <span className="ml-1 text-xs font-normal text-emerald-700">{x.completedAt ? "not bekliyor" : "tamamlanmadı"}</span>
                 </Link>
               );
             })}
@@ -304,6 +307,40 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           </div>
         </div>
       </section>
+
+      {isStaff && coaches.length > 0 && (
+        <form action={addPastLesson} className="card space-y-4 border-2 border-emerald-300">
+          <div>
+            <h2 className="text-lg font-semibold">🕘 Geçmişe Ders Ekle</h2>
+            <p className="text-sm text-slate-500">Takvime girilmeden yapılmış bir dersi sonradan yazın. Ders &quot;yapıldı&quot; işaretlenir, paketten 1 ders düşer; hocaya not yazması için düşer, not veliye gider.</p>
+          </div>
+          {back}
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <label className="label">Hoca *</label>
+              <select name="coachId" required defaultValue={coachFilter} className="input h-12">
+                <option value="">Seçin</option>
+                {coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Sporcu * (paketi olanlar)</label>
+              <select name="memberId" required className="input h-12">
+                <option value="">Seçin</option>
+                {assignable.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.left} ders)</option>)}
+              </select>
+            </div>
+            <div><label className="label">Tarih *</label><input type="date" name="date" required max={ymd(today)} defaultValue={ymd(today)} className="input h-12" /></div>
+            <div>
+              <label className="label">Saat *</label>
+              <select name="time" required defaultValue="17:00" className="input h-12">
+                {TIMES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+          <SubmitButton pendingText="Ekleniyor…" className="h-12 w-full rounded-xl bg-emerald-600 font-semibold text-white">Geçmiş Dersi Ekle (yapıldı)</SubmitButton>
+        </form>
+      )}
 
       {coaches.length > 0 && (
         <form id="bos-saat" action={openSlots} className="card scroll-mt-20 space-y-4">

@@ -271,3 +271,35 @@ export async function completeLesson(slotId: string, formData: FormData) {
   revalidatePath("/veli/dersler");
   redirect(back(formData, { ok: "tamam", slot: slot.id }));
 }
+
+/**
+ * Yönetici, takvime girilmeden yapılmış geçmiş bir dersi sonradan ekler (Serkan 2026-12-10):
+ * ders onaylı + "yapıldı" olur, paketten 1 ders düşer; not yazılmadığı için hocanın listesine düşer.
+ */
+export async function addPastLesson(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const coach = await db.coach.findFirst({ where: { id: String(formData.get("coachId") ?? ""), clubId: user.clubId } });
+  const member = await db.member.findFirst({ where: { id: String(formData.get("memberId") ?? ""), clubId: user.clubId, status: "ACTIVE" } });
+  const date = parseDateInput(formData.get("date"));
+  const time = String(formData.get("time") ?? "");
+  if (!coach || !member || !date || !/^\d{2}:\d{2}$/.test(time)) redirect(back(formData, { hata: "gecmis" }));
+  const ymd = date.toISOString().slice(0, 10);
+  const startsAt = new Date(`${ymd}T${time}:00+03:00`);
+  if (startsAt.getTime() > Date.now()) redirect(back(formData, { hata: "gecmis" }));
+  const r = await db.$transaction(async (tx) => {
+    const existing = await tx.coachSlot.findUnique({ where: { coachId_startsAt: { coachId: coach.id, startsAt } } });
+    if (existing && existing.status !== "OPEN") return "busy";
+    const use = await consumeLesson(tx, member.id, startsAt, "Sonradan eklenen ders (yönetici)");
+    if (!use) return "nopkg";
+    const data = { status: "CONFIRMED", memberId: member.id, bookedAt: new Date(), lessonUseId: use.id, completedAt: new Date() };
+    const slot = existing
+      ? await tx.coachSlot.update({ where: { id: existing.id }, data })
+      : await tx.coachSlot.create({ data: { coachId: coach.id, startsAt, durationMin: SLOT_MIN, ...data } });
+    return slot.id;
+  });
+  if (r === "busy") redirect(back(formData, { hata: "gecmis" }));
+  if (r === "nopkg") redirect(back(formData, { hata: "paket" }));
+  revalidatePath("/panel/ozel-ders");
+  revalidatePath("/veli/dersler");
+  redirect(back(formData, { ok: "gecmis", hafta: ymd, slot: r, hoca: coach.id }));
+}
