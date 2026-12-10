@@ -30,15 +30,15 @@ export async function POST(req: Request) {
   if (list.length === 0) return NextResponse.redirect(new URL(`${back}&kaydedildi=1`, req.url), 303);
 
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());
-  const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BAL${year}` } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
+  const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BLS${year}` } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
   let seq = last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0;
   // Tekrar kesilenlerin eski numaraları da kullanılmış sayılır (aynı numara Luca'ya iki kez gitmesin).
-  const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BAL${year}` } }, select: { lucaPrevNo: true } });
-  for (const p of prev) for (const no of (p.lucaPrevNo ?? "").split(/,\s*/)) if (no.startsWith(`BAL${year}`)) seq = Math.max(seq, Number(no.slice(7)));
+  const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
+  for (const p of prev) for (const no of (p.lucaPrevNo ?? "").split(/,\s*/)) if (no.startsWith(`BLS${year}`)) seq = Math.max(seq, Number(no.slice(7)));
   const now = new Date();
   const rows = [];
   for (const inv of list) {
-    const no = inv.lucaNo ?? `BAL${year}${String(++seq).padStart(9, "0")}`;
+    const no = inv.lucaNo ?? `BLS${year}${String(++seq).padStart(9, "0")}`;
     if (!inv.lucaNo) await db.invoice.update({ where: { id: inv.id }, data: { lucaNo: no } });
     const prod = PRODUCT_CODES[inv.type] ?? { code: inv.type, name: inv.type };
     const b = buyerOf(inv);

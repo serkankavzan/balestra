@@ -208,7 +208,7 @@ model Invoice {
   /// Kısmi ödenen kısım (borç hâlâ açık). Kalan = amount − paidPart
   paidPart     Decimal      @default(0) @db.Decimal(10, 2)
   parts        InvoicePart[]
-  /// Luca e-Arşiv Excel'ine aktarıldığında verilen ilişki numarası (ör. BAL2027000000001)
+  /// Luca e-Arşiv Excel'ine aktarıldığında verilen ilişki numarası (ör. BLS2027000000001)
   lucaNo         String?    @unique
   lucaExportedAt DateTime?
   /// Fatura durumu: null = bekliyor, LATER = sonra kesilecek, SKIP = kesilmeyecek
