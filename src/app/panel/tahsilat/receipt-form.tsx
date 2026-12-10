@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { recordReceipt, type ReceiptState } from "../actions";
 
-type Inv = { id: string; label: string; who: string; amount: number; due: string };
+type Inv = { id: string; label: string; who: string; amount: number; total: number; paid: number; due: string };
 
 const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(k / 100);
 const toKurus = (t: string) => {
@@ -25,6 +25,17 @@ export function ReceiptForm({ memberId, invoices, today, prefill, credit }: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const paid = toKurus(amount);
   const selected = invoices.filter((i) => picked.has(i.id)).reduce((t, i) => t + i.amount, 0);
+  // Sunucuyla aynı dağıtım: seçilenler son ödeme gününe göre sırayla; yetmeyene kısmi ödeme
+  const plan = new Map<string, number>();
+  {
+    let left = paid;
+    for (const i of invoices.filter((x) => picked.has(x.id))) {
+      const use = Math.min(left, i.amount);
+      plan.set(i.id, use);
+      left -= use;
+    }
+  }
+  const remainingDebt = selected - Math.min(paid, selected);
   const diff = paid - selected;
   const toggle = (id: string) => { const n = new Set(picked); if (n.has(id)) n.delete(id); else n.add(id); setPicked(n); };
 
@@ -72,8 +83,20 @@ export function ReceiptForm({ memberId, invoices, today, prefill, credit }: {
             <span className="flex-1 leading-tight">
               <b className="block">{i.label}</b>
               <span className="text-xs text-slate-500">{i.who} · son gün {i.due}</span>
+              {i.paid > 0 && <span className="block text-xs font-semibold text-amber-700">Daha önce {tl(i.paid)} kısmi ödendi (toplam {tl(i.total)})</span>}
+              {picked.has(i.id) && paid > 0 && (() => {
+                const use = plan.get(i.id) ?? 0;
+                return use >= i.amount
+                  ? <span className="mt-1 inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">✓ Tamamı ödenir</span>
+                  : use > 0
+                    ? <span className="mt-1 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">Kısmi: {tl(use)} ödenir, {tl(i.amount - use)} kalır</span>
+                    : <span className="mt-1 inline-block rounded-full bg-rose-500 px-2 py-0.5 text-xs font-semibold text-white">Para yetmiyor, açık kalır</span>;
+              })()}
             </span>
-            <b className="text-lg">{tl(i.amount)}</b>
+            <span className="text-right">
+              <b className="block text-lg">{tl(i.amount)}</b>
+              {i.paid > 0 && <span className="text-xs text-slate-500">kalan</span>}
+            </span>
           </label>
         ))}
       </div>
@@ -89,6 +112,15 @@ export function ReceiptForm({ memberId, invoices, today, prefill, credit }: {
           <span className="block text-xs text-white/70">{diff > 0 ? "fazla: alacak yazılır" : diff < 0 ? "eksik: borç kalır" : "tam"}</span>
         </div>
       </div>
+      {paid > 0 && picked.size > 0 && (
+        <p className={`rounded-xl p-3 text-center font-semibold ${diff > 0 ? "bg-emerald-50 text-emerald-800" : diff < 0 ? "bg-rose-50 text-rose-800" : "bg-slate-100 text-slate-700"}`}>
+          {diff > 0
+            ? `Seçilen borçların hepsi kapanır, veliye +${tl(diff)} alacak (fazla ödeme) yazılır.`
+            : diff < 0
+              ? `Kısmi ödeme: ${tl(paid)} borçlara dağıtılır, −${tl(remainingDebt)} borç açık kalır.`
+              : "Tam ödeme: seçilen borçların hepsi kapanır."}
+        </p>
+      )}
       {state.error && <p className="text-sm text-red-700">{state.error}</p>}
       <button disabled={pending || paid === 0} className="h-14 w-full rounded-xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-50">
         {pending ? "İşleniyor…" : paid === 0 ? "Önce gelen tutarı yazın" : "Tahsilatı İşle"}

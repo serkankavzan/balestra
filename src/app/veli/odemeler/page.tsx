@@ -29,7 +29,7 @@ export default async function ParentHome() {
       id: i.id,
       child: `${c.firstName} ${c.lastName}`,
       label: i.description ?? i.type,
-      amount: toKurus(i.amount),
+      amount: toKurus(i.amount) - toKurus(i.paidPart),
       dueDate: fmtDate(i.dueDate),
       overdue: isOverdue(i, today),
     })),

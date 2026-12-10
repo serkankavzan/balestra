@@ -31,7 +31,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
     memberBalances(user.clubId),
     db.payment.findMany({
       where: { clubId: user.clubId, provider: "manual", memberId: { not: null } },
-      include: { member: true, invoices: { select: { amount: true } } },
+      include: { member: true, invoices: { select: { amount: true, paidPart: true } }, parts: { select: { amount: true } } },
       orderBy: [{ completedAt: "desc" }, { createdAt: "desc" }],
       take: 40,
     }),
@@ -44,7 +44,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
 
   const member = memberId ? members.find((m) => m.id === memberId) : undefined;
   let family: typeof members = [];
-  let openInvoices: { id: string; label: string; who: string; amount: number; due: string }[] = [];
+  let openInvoices: { id: string; label: string; who: string; amount: number; total: number; paid: number; due: string }[] = [];
   if (member) {
     const guardians = await db.guardian.findMany({ where: { memberId: member.id }, select: { userId: true } });
     family = await db.member.findMany({
@@ -60,7 +60,9 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
       id: i.id,
       label: i.description ?? i.type,
       who: `${i.member.firstName} ${i.member.lastName}`,
-      amount: toKurus(i.amount),
+      amount: toKurus(i.amount) - toKurus(i.paidPart),
+      total: toKurus(i.amount),
+      paid: toKurus(i.paidPart),
       due: fmtDate(i.dueDate),
     }));
   }
@@ -142,7 +144,8 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
           <thead><tr><th>Tarih</th><th>Sporcu</th><th>Gönderen</th><th>Şekil</th><th>Tutar</th><th>Kapanan borç</th><th>Fark</th><th></th></tr></thead>
           <tbody>
             {recent.map((p) => {
-              const covered = p.invoices.reduce((t, i) => t + toKurus(i.amount), 0);
+              const partSum = p.parts.reduce((t, x) => t + toKurus(x.amount), 0);
+              const covered = p.invoices.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0) + partSum;
               const diff = toKurus(p.amount) - covered;
               return (
                 <tr key={p.id}>
@@ -151,7 +154,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
                   <td className="max-w-44 truncate">{p.payerName ?? "-"}{p.note && <span className="block text-xs text-slate-500">{p.note}</span>}</td>
                   <td>{METHOD[p.method]}</td>
                   <td className="font-medium">{money(p.amount)}</td>
-                  <td>{p.invoices.length ? `${p.invoices.length} borç · ${tl(covered)}` : "-"}</td>
+                  <td>{p.invoices.length || p.parts.length ? `${p.invoices.length ? `${p.invoices.length} borç kapandı` : ""}${p.parts.length ? `${p.invoices.length ? " + " : ""}kısmi ${tl(partSum)}` : ""} · ${tl(covered)}` : "-"}</td>
                   <td className={diff < 0 ? "text-rose-700" : diff > 0 ? "text-emerald-700" : "text-slate-400"}>{diff === 0 ? "—" : `${diff < 0 ? "−" : "+"}${tl(diff)}`}</td>
                   <td><form action={deleteReceipt.bind(null, p.id)}><button className="text-xs text-slate-400 hover:text-accent-500">Geri al</button></form></td>
                 </tr>

@@ -24,13 +24,28 @@ export default async function BalancePage() {
   const overdue = all.filter((i) => isOverdue(i, today));
   const dueNow = all.filter((i) => !isOverdue(i, today) && i.dueDate <= monthEnd);
   const later = all.filter((i) => i.dueDate > monthEnd);
-  const sum = (l: typeof all) => l.reduce((t, i) => t + toKurus(i.amount), 0);
+  const sum = (l: typeof all) => l.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0);
   const credit = children.reduce((t, c) => t + Math.max(0, balances.get(c.id)?.diff ?? 0), 0);
   const multi = children.length > 1;
 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Bakiye Durumu</h1>
+
+      {/* Genel bakiye: tüm açık borçlar ile fazla ödemenin farkı (+ alacak / − borç) */}
+      {(() => {
+        const net = credit - sum(all);
+        return (
+          <section className={`rounded-2xl p-4 text-white shadow ${net < 0 ? "bg-linear-to-br from-rose-500 to-rose-700" : "bg-linear-to-br from-emerald-500 to-emerald-700"}`}>
+            <p className="text-sm font-semibold text-white/85">Genel bakiyeniz</p>
+            <p className="text-4xl font-black tabular-nums">{net < 0 ? "−" : net > 0 ? "+" : ""}{tl(Math.abs(net))}</p>
+            <p className="mt-1 text-xs text-white/85">
+              Toplam açık borç {tl(sum(all))}{credit > 0 ? ` · Fazla ödeme +${tl(credit)}` : ""}
+              {net < 0 ? " · eksik ödeme" : net > 0 ? " · alacaklısınız" : " · borcunuz yok"}
+            </p>
+          </section>
+        );
+      })()}
 
       {overdue.length > 0 ? (
         <section className="space-y-2 rounded-2xl border-2 border-red-500 bg-red-50 p-4 text-red-900">
@@ -74,7 +89,7 @@ export default async function BalancePage() {
   );
 }
 
-type Row = { id: string; child: string; description: string | null; type: string; amount: Parameters<typeof toKurus>[0]; dueDate: Date };
+type Row = { id: string; child: string; description: string | null; type: string; amount: Parameters<typeof toKurus>[0]; paidPart: Parameters<typeof toKurus>[0]; dueDate: Date };
 
 function InvoiceList({ items, multi }: { items: Row[]; multi: boolean }) {
   return (
@@ -82,7 +97,10 @@ function InvoiceList({ items, multi }: { items: Row[]; multi: boolean }) {
       {items.map((i) => (
         <li key={i.id} className="flex justify-between gap-3 py-2">
           <span>{multi && <b>{i.child} · </b>}{i.description ?? i.type}<span className="block text-xs opacity-70">Son ödeme {fmtDate(i.dueDate)}</span></span>
-          <b className="whitespace-nowrap">{tl(toKurus(i.amount))}</b>
+          <span className="text-right">
+            <b className="block whitespace-nowrap">{tl(toKurus(i.amount) - toKurus(i.paidPart))}</b>
+            {toKurus(i.paidPart) > 0 && <span className="block whitespace-nowrap text-xs text-orange-700">Kısmi ödendi: {tl(toKurus(i.paidPart))} / {tl(toKurus(i.amount))}</span>}
+          </span>
         </li>
       ))}
     </ul>

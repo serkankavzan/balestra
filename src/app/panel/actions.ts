@@ -137,7 +137,11 @@ export async function markInvoicesPaid(formData: FormData) {
 export async function cancelInvoice(invoiceId: string) {
   const user = await requireUser(STAFF_ROLES);
   const inv = await db.invoice.findFirstOrThrow({ where: { id: invoiceId, clubId: user.clubId } });
-  await db.invoice.updateMany({ where: { id: inv.id, status: "OPEN" }, data: { status: "CANCELLED" } });
+  // Kısmi ödenmiş borç iptal edilirse ödenen kısım tahsilata geri döner (alacak olur)
+  await db.$transaction([
+    db.invoicePart.deleteMany({ where: { invoiceId: inv.id } }),
+    db.invoice.updateMany({ where: { id: inv.id, status: "OPEN" }, data: { status: "CANCELLED", paidPart: 0 } }),
+  ]);
   revalidatePath(`/panel/uyeler/${inv.memberId}`);
   revalidatePath("/panel/aidatlar");
 }
@@ -737,6 +741,20 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
     : [];
   if (invoices.length !== ids.length) return { error: "Seçilen borçlardan biri artık açık değil; sayfayı yenileyin." };
   const paidAt = new Date(`${d.date}T12:00:00Z`);
+  // Para seçilen borçlara son ödeme gününe göre sırayla dağıtılır: yeten borç kapanır,
+  // yetmeyen borca kısmi ödeme yazılır (borç açık kalır), artan para alacak olur.
+  const ordered = [...invoices].sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
+  const closeIds: string[] = [];
+  const parts: { invoiceId: string; kurus: number }[] = [];
+  if (fromBalance) closeIds.push(...ordered.map((i) => i.id));
+  else {
+    let left = kurus;
+    for (const inv of ordered) {
+      const rem = toKurus(inv.amount) - toKurus(inv.paidPart);
+      if (left >= rem) { closeIds.push(inv.id); left -= rem; }
+      else if (left > 0) { parts.push({ invoiceId: inv.id, kurus: left }); left = 0; }
+    }
+  }
   await db.$transaction(async (tx) => {
     const payment = await tx.payment.create({
       data: {
@@ -752,24 +770,30 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
         completedAt: paidAt,
       },
     });
-    if (invoices.length) {
+    if (closeIds.length) {
       await tx.invoice.updateMany({
-        where: { id: { in: invoices.map((i) => i.id) }, status: "OPEN" },
+        where: { id: { in: closeIds }, status: "OPEN" },
         data: { status: "PAID", paidAt, paymentId: payment.id },
       });
       await applyStock(tx, { paymentId: payment.id });
     }
+    for (const pt of parts) {
+      await tx.invoicePart.create({ data: { invoiceId: pt.invoiceId, paymentId: payment.id, amount: fromKurus(pt.kurus) } });
+      await tx.invoice.update({ where: { id: pt.invoiceId }, data: { paidPart: { increment: fromKurus(pt.kurus) } } });
+    }
   });
-  const covered = invoices.reduce((t, i) => t + toKurus(i.amount), 0);
+  const covered = invoices.filter((i) => closeIds.includes(i.id)).reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0)
+    + parts.reduce((t, p) => t + p.kurus, 0);
   const diff = kurus - covered;
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");
   revalidatePath(`/panel/uyeler/${member.id}`);
   const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
+  const partInfo = parts.length ? ` ${parts.length} borca kısmi ödeme yazıldı (${tl(parts[0].kurus)}), kalanı açık.` : "";
   return {
     ok: fromBalance ? `${member.firstName} ${member.lastName}: ${invoices.length} borç alacaktan düşüldü (${tl(covered)}).` : `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
-      (invoices.length ? `, ${invoices.length} borç kapandı` : "") +
-      (diff > 0 ? `. ${tl(diff)} fazla ödeme, bakiyeye alacak yazıldı.` : diff < 0 ? `. ${tl(diff)} eksik ödeme, bakiyeye borç yazıldı.` : "."),
+      (closeIds.length ? `, ${closeIds.length} borç tamamen kapandı` : "") + "." + partInfo +
+      (diff > 0 ? ` ${tl(diff)} fazla ödeme, bakiyeye alacak (+) yazıldı.` : ""),
   };
 }
 
@@ -780,6 +804,10 @@ export async function deleteReceipt(paymentId: string) {
   if (!p) return;
   await db.$transaction(async (tx) => {
     await restoreStock(tx, { paymentId: p.id });
+    for (const pt of await tx.invoicePart.findMany({ where: { paymentId: p.id } })) {
+      await tx.invoice.update({ where: { id: pt.invoiceId }, data: { paidPart: { decrement: pt.amount } } });
+    }
+    await tx.invoicePart.deleteMany({ where: { paymentId: p.id } });
     await tx.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } });
     await tx.payment.delete({ where: { id: p.id } });
   });

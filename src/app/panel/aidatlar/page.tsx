@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fromKurus, overdueCutoff, periodLabel, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { fromKurus, overdueCutoff, periodLabel, periodOf, startOfDayUTC, toKurus } from "@/lib/billing";
 import { cityColor } from "@/lib/branch-color";
 import { BulkChargeForm } from "./bulk-form";
-import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
+import { fmtDate, InvoiceAmount, InvoiceStatusBadge, money } from "@/components/format";
 import { markInvoicesPaid } from "../actions";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -38,7 +38,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
     orderBy: tab === "odendi" ? { paidAt: "desc" } : { dueDate: "asc" },
     take: 300,
   });
-  const total = fromKurus(sumKurus(invoices.map((i) => i.amount)));
+  const total = fromKurus(invoices.reduce((t, i) => t + toKurus(i.amount) - (i.status === "OPEN" ? toKurus(i.paidPart) : 0), 0));
 
   const thisPeriod = periodOf(today);
   // Kayan liste: geçen ay + bu ay + önümüzdeki 12 ay (Ocak 2027 öncesi gösterilmez); varsayılan bu ay
@@ -118,7 +118,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
                 <td>{i.member.branch.name}</td>
                 <td>{i.type}</td>
                 <td className="max-w-56 truncate">{i.description ?? "-"}</td>
-                <td className="font-medium">{money(i.amount)}</td>
+                <td className="font-medium"><InvoiceAmount invoice={i} /></td>
                 <td>{fmtDate(i.dueDate)}</td>
                 <td><InvoiceStatusBadge invoice={i} /></td>
                 <td className="text-xs text-slate-500">

@@ -2,7 +2,7 @@ import { notify, tl } from "@/lib/notify";
 import { applyStock } from "@/lib/stock";
 import "server-only";
 import { db } from "@/lib/db";
-import { fromKurus, sumKurus, toKurus } from "@/lib/billing";
+import { fromKurus, toKurus } from "@/lib/billing";
 import { appUrl, getPaymentProvider } from "./index";
 
 export class PaymentError extends Error {}
@@ -30,7 +30,7 @@ export async function startParentCheckout(opts: {
   if (invoices.length !== new Set(opts.invoiceIds).size) {
     throw new PaymentError("Seçilen borçlardan bazıları ödenemez (ödenmiş veya size ait değil)");
   }
-  const total = fromKurus(sumKurus(invoices.map((i) => i.amount)));
+  const total = fromKurus(invoices.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0));
   const provider = getPaymentProvider();
   const payment = await db.payment.create({
     data: {
@@ -61,7 +61,7 @@ export async function startParentCheckout(opts: {
       items: invoices.map((i) => ({
         id: i.id,
         name: `${i.member.firstName} ${i.member.lastName} · ${i.description ?? i.type}`,
-        price: fromKurus(toKurus(i.amount)),
+        price: fromKurus(toKurus(i.amount) - toKurus(i.paidPart)),
       })),
     });
     await db.payment.update({ where: { id: payment.id }, data: { providerToken: session.token } });
@@ -148,7 +148,7 @@ export async function recordManualPayment(opts: {
     const payment = await tx.payment.create({
       data: {
         clubId: opts.clubId,
-        amount: fromKurus(sumKurus(invoices.map((i) => i.amount))),
+        amount: fromKurus(invoices.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0)),
         method: opts.method,
         status: "SUCCEEDED",
         provider: "manual",

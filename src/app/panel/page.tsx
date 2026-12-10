@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { TrainerHome } from "./trainer-home";
-import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
+import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus, toKurus } from "@/lib/billing";
 import { fmtDate, money } from "@/components/format";
 import { ActionTile, Icons } from "@/components/action-tile";
 
@@ -16,7 +16,7 @@ export default async function Dashboard() {
 
   const [activeMembers, open, overdue, collected, recent, lessonRequests, notes] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
-    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
+    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true, paidPart: true } }),
     db.invoice.findMany({
       where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: overdueCutoff(today) } },
       include: { member: true },
@@ -36,8 +36,9 @@ export default async function Dashboard() {
     db.notification.findMany({ where: { clubId: user.clubId, readAt: null }, orderBy: { createdAt: "desc" } }),
   ]);
 
-  const openTotal = money(fromKurus(sumKurus(open.map((o) => o.amount))));
-  const overdueTotal = money(fromKurus(sumKurus(overdue.map((o) => o.amount))));
+  const rest = (l: { amount: Parameters<typeof toKurus>[0]; paidPart: Parameters<typeof toKurus>[0] }[]) => l.reduce((t, o) => t + toKurus(o.amount) - toKurus(o.paidPart), 0);
+  const openTotal = money(fromKurus(rest(open)));
+  const overdueTotal = money(fromKurus(rest(overdue)));
   const collectedTotal = money(fromKurus(sumKurus(collected.map((c) => c.amount))));
 
   return (

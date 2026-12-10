@@ -19,14 +19,14 @@ export default async function ParentHome() {
     include: {
       branch: true,
       group: true,
-      invoices: { where: { status: "OPEN", dueDate: { lte: monthEnd } }, select: { id: true, status: true, dueDate: true, amount: true } },
+      invoices: { where: { status: "OPEN", dueDate: { lte: monthEnd } }, select: { id: true, status: true, dueDate: true, amount: true, paidPart: true } },
       lessonPackages: { include: { uses: { select: { id: true } } } },
     },
     orderBy: { firstName: "asc" },
   });
   const invoices = children.flatMap((c) => c.invoices);
   const overdue = invoices.filter((i) => isOverdue(i, now));
-  const overdueSum = overdue.reduce((t, i) => t + toKurus(i.amount), 0);
+  const overdueSum = overdue.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0);
   const unreadNotes = await db.coachSlot.count({ where: { memberId: { in: children.map((c) => c.id) }, lessonNote: { not: null }, noteReadAt: null } });
   const lessonsLeft = children.reduce((n, c) => n + c.lessonPackages.reduce((m, p) => m + remaining(p), 0), 0);
   return (

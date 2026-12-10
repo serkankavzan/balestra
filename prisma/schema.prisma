@@ -205,6 +205,9 @@ model Invoice {
   stockApplied Boolean      @default(false)
   /// Stoktan hangi depodan düşüldü (yalnız yönetici görür), ör. "İstanbul: 1"
   stockNote    String?
+  /// Kısmi ödenen kısım (borç hâlâ açık). Kalan = amount − paidPart
+  paidPart     Decimal      @default(0) @db.Decimal(10, 2)
+  parts        InvoicePart[]
   createdAt   DateTime      @default(now())
 
   @@unique([memberId, type, period])
@@ -235,6 +238,7 @@ model Payment {
   payerName     String?
   note          String?
   invoices      Invoice[]
+  parts         InvoicePart[]
   createdAt     DateTime      @default(now())
   completedAt   DateTime?
 
@@ -458,4 +462,18 @@ model Notification {
   readById  String?
 
   @@index([clubId, readAt, createdAt])
+}
+
+/// Elle tahsilatın bir borca kısmi uygulanması (borç açık kalır). Tahsilat geri alınınca silinir.
+model InvoicePart {
+  id        String   @id @default(cuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  paymentId String
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+  @@index([paymentId])
 }

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { memberBalances } from "@/lib/balance";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
-import { fmtDate, InvoiceStatusBadge, money } from "@/components/format";
+import { fmtDate, InvoiceAmount, InvoiceStatusBadge, money } from "@/components/format";
 import { openLessonPackage } from "../../ozel-ders/actions";
 import { MemberAvatar } from "@/components/member-avatar";
 import { MemberPhotoUpload } from "./photo-upload";
@@ -319,7 +319,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
                     <td>{i.status === "OPEN" && <input type="checkbox" name="invoiceId" value={i.id} aria-label="Seç" />}</td>
                     <td>{i.type}</td>
                     <td>{i.description ?? "-"}</td>
-                    <td className="font-medium">{money(i.amount)}</td>
+                    <td className="font-medium"><InvoiceAmount invoice={i} /></td>
                     <td>{fmtDate(i.dueDate)}</td>
                     <td><InvoiceStatusBadge invoice={i} />{i.paidAt && <span className="ml-2 text-xs text-slate-500">{fmtDate(i.paidAt)}</span>}</td>
                     <td>{i.status === "OPEN" && <button formAction={cancelInvoice.bind(null, i.id)} className="text-xs text-slate-500 hover:text-accent-500">İptal</button>}</td>
