@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
@@ -30,43 +31,52 @@ export async function startPayment(_prev: PayState, formData: FormData): Promise
 
 export type BuyState = { error?: string };
 
-/** Market: veli seçtiği ürünü sporcusu adına sipariş eder ve doğrudan ödemeye geçer. */
-export async function buyItem(_prev: BuyState, formData: FormData): Promise<BuyState> {
+const cartSchema = z.array(z.object({
+  itemId: z.string().min(1),
+  memberId: z.string().min(1),
+  quantity: z.coerce.number().int().min(1).max(20),
+  note: z.string().max(100).optional().default(""),
+})).min(1, "Sepetiniz boş.").max(30);
+
+/** Sepeti onaylar: her satır için borç yazar (fiyat sunucudan), hepsini tek ödemede öder. */
+export async function checkoutCart(_prev: BuyState, formData: FormData): Promise<BuyState> {
   const user = await requireUser(["PARENT"]);
-  const itemId = String(formData.get("itemId") ?? "");
-  const memberId = String(formData.get("memberId") ?? "");
-  const quantity = Math.min(20, Math.max(1, Number(formData.get("quantity") ?? 1) | 0));
-  const note = String(formData.get("note") ?? "").trim().slice(0, 100);
-
-  const item = await db.chargeItem.findFirst({ where: { id: itemId, clubId: user.clubId, active: true } });
-  if (!item || !item.price || !MARKET_CATEGORIES.includes(item.category as CategoryKey)) {
-    return { error: "Bu ürün şu an satın alınamıyor." };
+  let lines: z.infer<typeof cartSchema>;
+  try {
+    lines = cartSchema.parse(JSON.parse(String(formData.get("cart") ?? "[]")));
+  } catch {
+    return { error: "Sepet okunamadı, lütfen tekrar deneyin." };
   }
-  const member = await db.member.findFirst({
-    where: { id: memberId, clubId: user.clubId, status: "ACTIVE", guardians: { some: { userId: user.id } } },
+  const items = await db.chargeItem.findMany({ where: { id: { in: lines.map((l) => l.itemId) }, clubId: user.clubId, active: true } });
+  const members = await db.member.findMany({
+    where: { id: { in: lines.map((l) => l.memberId) }, clubId: user.clubId, status: "ACTIVE", guardians: { some: { userId: user.id } } },
   });
-  if (!member) return { error: "Lütfen sporcuyu seçin." };
-
-  const cat = categoryOf(item.category)!;
-  const desc = chargeDescription({ category: cat.key, item: item.name, quantity }) + (note ? ` (${note})` : "") + " · Market";
-  const invoice = await db.invoice.create({
-    data: {
+  const rows = [];
+  for (const l of lines) {
+    const item = items.find((i) => i.id === l.itemId);
+    const member = members.find((m) => m.id === l.memberId);
+    if (!item || !item.price || !MARKET_CATEGORIES.includes(item.category as CategoryKey)) return { error: "Sepetteki bir ürün artık satılmıyor. Lütfen sepeti kontrol edin." };
+    if (!member) return { error: "Sepetteki bir sporcu bulunamadı." };
+    const cat = categoryOf(item.category)!;
+    const qty = cat.key === "OZEL_DERS" ? 1 : l.quantity;
+    const note = l.note.trim();
+    rows.push({
       clubId: user.clubId,
       memberId: member.id,
       type: cat.type,
-      description: desc,
-      amount: fromKurus(toKurus(item.price.toString()) * quantity),
+      description: chargeDescription({ category: cat.key, item: item.name, quantity: qty }) + (note ? ` (${note})` : "") + " · Market",
+      amount: fromKurus(toKurus(item.price.toString()) * qty),
       dueDate: startOfDayUTC(new Date()),
-    },
-  });
-
+    });
+  }
   // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
+  const invoices = await db.$transaction(rows.map((data) => db.invoice.create({ data })));
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "127.0.0.1";
   let url: string;
   try {
-    url = await startParentCheckout({ parentId: user.id, invoiceIds: [invoice.id], ip });
+    url = await startParentCheckout({ parentId: user.id, invoiceIds: invoices.map((i) => i.id), ip });
   } catch (err) {
     if (err instanceof PaymentError) return { error: err.message };
     throw err;

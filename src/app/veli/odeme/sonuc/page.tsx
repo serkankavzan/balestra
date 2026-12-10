@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { money } from "@/components/format";
+import { ClearCartOnMount } from "../../header-nav";
 
 export default async function PaymentResult({ searchParams }: PageProps<"/veli/odeme/sonuc">) {
   const user = await requireUser(["PARENT"]);
@@ -18,7 +19,12 @@ export default async function PaymentResult({ searchParams }: PageProps<"/veli/o
       </h1>
       {payment && <p className="text-lg">{money(payment.amount)}</p>}
       {!ok && !pending && payment?.failureReason && <p className="text-sm text-slate-500">{payment.failureReason}</p>}
-      <Link href="/veli/odemeler" className="btn-primary">Ödemelerime dön</Link>
+      {payment && <ClearCartOnMount />}
+      <div className="flex flex-col gap-2">
+        <Link href="/veli/market" className="btn-primary h-12 rounded-2xl">Market&apos;e Dön</Link>
+        <Link href="/veli" className="btn-secondary h-12 rounded-2xl">Ana Sayfa</Link>
+        {!ok && <Link href="/veli/odemeler" className="btn-secondary h-12 rounded-2xl">Ödeme Yap</Link>}
+      </div>
     </div>
   );
 }

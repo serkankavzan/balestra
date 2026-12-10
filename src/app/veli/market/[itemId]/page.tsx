@@ -35,6 +35,8 @@ export default async function ItemPage({ params }: PageProps<"/veli/market/[item
       </div>
       <BuyForm
         itemId={item.id}
+        name={item.name}
+        category={cat.label}
         unitKurus={Math.round(Number(item.price) * 100)}
         athletes={children.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }))}
         withQuantity={cat.key !== "OZEL_DERS"}
