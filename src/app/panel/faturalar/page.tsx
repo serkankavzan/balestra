@@ -52,14 +52,14 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">🧾 Fatura Kes (Luca e-Arşiv)</h1>
-        <p className="text-slate-500">Ödenmiş borçlar burada listelenir. Her satırda seçin: <b>Fatura kes</b> olanlar Luca Excel&apos;ine girer; diğerleri &quot;sonra kesilecek&quot; ya da &quot;kesilmeyecek&quot; diye işaretlenir. Excel&apos;i Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yükleyin.</p>
+        <p className="text-slate-500">Borç yazılan herkes burada listelenir (ödenmiş olsun olmasın). Her satırda seçin: <b>Fatura kes</b> olanlar Luca Excel&apos;ine girer; diğerleri &quot;sonra kesilecek&quot; ya da &quot;kesilmeyecek&quot; diye işaretlenir. Excel&apos;i Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yükleyin.</p>
       </div>
 
       <div className="card flex flex-wrap items-end gap-3">
         <form className="flex items-end gap-2">
           <input type="hidden" name="g" value={view} />
           <div>
-            <label className="label">Ödeme ayı</label>
+            <label className="label">Borcun yazıldığı ay</label>
             <select name="ay" defaultValue={ym} className="input h-11">{ms.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
           </div>
           <button className="btn-secondary h-11">Göster</button>
@@ -84,7 +84,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">
             {list.length} kalem
-            {view === "bekleyen" && <span className="ml-2 text-sm font-normal text-slate-500">(bu ay ödenenler + önceki aylardan &quot;sonra kesilecek&quot; bırakılanlar)</span>}
+            {view === "bekleyen" && <span className="ml-2 text-sm font-normal text-slate-500">(bu ay yazılan borçlar + önceki aylardan &quot;sonra kesilecek&quot; bırakılanlar)</span>}
           </h2>
           {editable && list.length > 0 && (
             <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder</button>
@@ -92,7 +92,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
         </div>
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Ödeme</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar</th><th>KDV</th><th>{editable ? "İşlem" : "Luca"}</th></tr></thead>
+            <thead><tr><th>Borç</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar</th><th>KDV</th><th>{editable ? "İşlem" : "Luca"}</th></tr></thead>
             <tbody>
               {list.map((i) => {
                 const v = splitVat(i.amount.toString(), kdvOf(i.type));
@@ -100,7 +100,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                 const def = defaultChoice(i);
                 return (
                   <tr key={i.id}>
-                    <td>{fmtDate(i.paidAt)}</td>
+                    <td>{fmtDate(i.createdAt)}<span className={`mt-0.5 block w-fit rounded-full px-2 text-[11px] font-semibold ${i.status === "PAID" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{i.status === "PAID" ? "Ödendi" : "Ödenmedi"}</span></td>
                     <td>{b.name}</td>
                     <td className={b.hasTc ? "text-slate-600" : "font-semibold text-amber-700"}>{b.hasTc ? "✓" : <Link href={`/panel/uyeler/${i.memberId}#bilgiler`}>TC yok ›</Link>}</td>
                     <td><span className="text-xs text-slate-500">{PRODUCT_CODES[i.type]?.code ?? i.type}</span><br />{i.description ?? i.type}</td>
@@ -126,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
             </tbody>
           </table>
         </div>
-        {editable && list.length > 0 && <p className="text-xs text-slate-500">Aidatlar &quot;Fatura kes&quot; seçili gelir, diğerleri &quot;Sonra kesilecek&quot;. Sonra kesilecekler sonraki aylarda da bu listede kalır. Fatura sporcu adına ve TC&apos;siyle kesilir; TC&apos;si girilmemişse 11111111111 yazılır.</p>}
+        {editable && list.length > 0 && <p className="text-xs text-slate-500">Aidatlar &quot;Fatura kes&quot; seçili gelir, diğerleri &quot;Sonra kesilecek&quot;. Sonra kesilecekler sonraki aylarda da bu listede kalır. Fatura tarihi, dosyayı indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC&apos;si girilmemişse 11111111111 yazılır.</p>}
       </RefreshForm>
 
       <section className="card space-y-2 text-sm text-slate-600">

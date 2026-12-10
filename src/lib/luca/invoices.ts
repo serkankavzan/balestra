@@ -9,22 +9,23 @@ const monthRange = (ym: string) => {
 };
 
 /**
- * Faturalanacak ödenmiş borçlar.
- * bekleyen: seçilen ayda ödenip henüz işlem görmemişler + önceki aylardan "sonra kesilecek" bırakılanlar.
+ * Faturalanacak borçlar (ödenmiş ya da açık).
+ * bekleyen: seçilen ayda yazılıp henüz işlem görmemişler + önceki aylardan "sonra kesilecek" bırakılanlar.
  */
 export async function lucaList(clubId: string, ym: string, view: LucaView, onlyType?: string) {
   const range = monthRange(ym);
-  const base = { clubId, status: "PAID" as const, type: { in: onlyType ? [onlyType] : [...LUCA_TYPES] } };
+  // Borç yazılan herkes listede (Serkan 2026-12-10): ödenmiş olması beklenmez; ay = borcun yazıldığı ay
+  const base = { clubId, status: { in: ["OPEN" as const, "PAID" as const] }, type: { in: onlyType ? [onlyType] : [...LUCA_TYPES] } };
   const where =
     view === "bekleyen"
-      ? { ...base, lucaExportedAt: null, OR: [{ lucaStatus: null, paidAt: range }, { lucaStatus: "LATER", paidAt: { lt: range.lt } }] }
+      ? { ...base, lucaExportedAt: null, OR: [{ lucaStatus: null, createdAt: range }, { lucaStatus: "LATER", createdAt: { lt: range.lt } }] }
       : view === "kesilmeyecek"
-        ? { ...base, lucaExportedAt: null, lucaStatus: "SKIP", paidAt: range }
-        : { ...base, lucaExportedAt: { not: null }, paidAt: range };
+        ? { ...base, lucaExportedAt: null, lucaStatus: "SKIP", createdAt: range }
+        : { ...base, lucaExportedAt: { not: null }, createdAt: range };
   return db.invoice.findMany({
     where,
     include: { member: { include: { branch: true } } },
-    orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ createdAt: "asc" }],
   });
 }
 

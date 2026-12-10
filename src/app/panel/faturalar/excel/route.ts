@@ -18,9 +18,9 @@ export async function POST(req: Request) {
   for (const [k, v] of f.entries()) if (k.startsWith("s_")) choice.set(k.slice(2), String(v));
   const ids = [...choice.keys()];
   const own = await db.invoice.findMany({
-    where: { id: { in: ids }, clubId: user.clubId, status: "PAID", lucaExportedAt: null },
+    where: { id: { in: ids }, clubId: user.clubId, status: { in: ["OPEN", "PAID"] }, lucaExportedAt: null },
     include: { member: { include: { branch: true } } },
-    orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ createdAt: "asc" }],
   });
   const byStatus = (c: string, st: string | null) => db.invoice.updateMany({ where: { id: { in: own.filter((i) => choice.get(i.id) === c).map((i) => i.id) } }, data: { lucaStatus: st } });
   await byStatus("later", "LATER");
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const prod = PRODUCT_CODES[inv.type] ?? { code: inv.type, name: inv.type };
     const b = buyerOf(inv);
     rows.push({
-      no, date: inv.paidAt ?? now, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),
+      no, date: now, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),
       productCode: prod.code, note: inv.description ?? prod.name, amount: inv.amount.toString(), kdvRate: kdvOf(inv.type),
     });
   }
