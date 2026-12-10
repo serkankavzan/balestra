@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { money, fmtDate } from "@/components/format";
 import { kdvOf, PRODUCT_CODES, splitVat } from "@/lib/luca/earsiv";
-import { buyerOf, LUCA_TYPES, lucaList, type LucaView } from "@/lib/luca/invoices";
+import { buyerOf, LUCA_TYPES, lucaCounts, lucaList, type LucaView } from "@/lib/luca/invoices";
+import { markAllLuca, markLuca } from "./actions";
 import { RefreshForm } from "./refresh-form";
 
 export const metadata: Metadata = { title: "Fatura Kes" };
@@ -18,16 +19,18 @@ function months() {
   return out;
 }
 
-const CHOICES = [
-  { v: "x", label: "✓ Fatura kes", on: "has-checked:bg-emerald-600 has-checked:text-white has-checked:ring-emerald-600" },
-  { v: "later", label: "Sonra kesilecek", on: "has-checked:bg-amber-400 has-checked:text-slate-900 has-checked:ring-amber-400" },
-  { v: "skip", label: "Kesilmeyecek", on: "has-checked:bg-slate-600 has-checked:text-white has-checked:ring-slate-600" },
-] as const;
+/** Bölümler (Serkan 2026-12-10): kesilecek yeşil, bekleyen sarı, kesilmeyecek kırmızı. */
+const TABS: { key: LucaView; label: string; dot: string; on: string }[] = [
+  { key: "bekleyen", label: "Bekleyen", dot: "bg-amber-400", on: "bg-amber-100 text-amber-900 ring-amber-400" },
+  { key: "kesilecek", label: "Kesilecek", dot: "bg-emerald-500", on: "bg-emerald-100 text-emerald-900 ring-emerald-500" },
+  { key: "kesilmeyecek", label: "Kesilmeyecek", dot: "bg-rose-500", on: "bg-rose-100 text-rose-900 ring-rose-500" },
+  { key: "aktarilan", label: "Excel'e aktarılanlar", dot: "bg-slate-400", on: "bg-slate-200 text-slate-900 ring-slate-400" },
+];
 
-const TABS: { key: LucaView; label: string }[] = [
-  { key: "bekleyen", label: "Kesilecekler" },
-  { key: "kesilmeyecek", label: "Kesilmeyecek" },
-  { key: "aktarilan", label: "Excel'e aktarılanlar" },
+const MOVES: { to: Exclude<LucaView, "aktarilan">; icon: string; title: string; cls: string }[] = [
+  { to: "kesilecek", icon: "✓", title: "Kesilecek", cls: "bg-emerald-500 hover:bg-emerald-600" },
+  { to: "bekleyen", icon: "⏳", title: "Bekleyen (sonra karar)", cls: "bg-amber-400 hover:bg-amber-500" },
+  { to: "kesilmeyecek", icon: "✕", title: "Kesilmeyecek", cls: "bg-rose-500 hover:bg-rose-600" },
 ];
 
 export default async function InvoicesPage({ searchParams }: PageProps<"/panel/faturalar">) {
@@ -35,99 +38,140 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   const sp = await searchParams;
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const ms = months();
-  const ym = /^\d{4}-\d{2}$/.test(s("ay")) ? s("ay") : ms[0].value;
-  const view: LucaView = (TABS.find((t) => t.key === s("g"))?.key) ?? "bekleyen";
+  const ym = /^\d{4}-\d{2}$/.test(s("ay")) ? s("ay") : "";
+  const view: LucaView = TABS.find((t) => t.key === s("g"))?.key ?? "bekleyen";
   const tur = (LUCA_TYPES as readonly string[]).includes(s("tur")) ? s("tur") : "";
-  const all = await lucaList(user.clubId, ym, view);
-  const list = tur ? all.filter((i) => i.type === tur) : all;
-  const counts = new Map<string, number>();
-  for (const i of all) counts.set(i.type, (counts.get(i.type) ?? 0) + 1);
+  const q = s("q").trim();
+  const f = { type: tur || undefined, q, ym: ym || undefined };
+  const [list, counts, typeCounts] = await Promise.all([
+    lucaList(user.clubId, view, f),
+    lucaCounts(user.clubId, f),
+    Promise.all(LUCA_TYPES.map(async (t) => (await lucaCounts(user.clubId, { ...f, type: t }))[view])),
+  ]);
+  const allOfView = typeCounts.reduce((a, b) => a + b, 0);
   const tl = (k: number) => money((k / 100).toFixed(2));
-  const q = (extra: Record<string, string>) => `/panel/faturalar?${new URLSearchParams({ ay: ym, g: view, ...(tur ? { tur } : {}), ...extra })}`;
-  const editable = view !== "aktarilan";
-  const defaultChoice = (i: (typeof list)[number]) =>
-    i.lucaStatus === "SKIP" ? "skip" : i.lucaStatus === "LATER" ? "later" : i.type === "AİDAT" ? "x" : "later";
+  const href = (extra: Record<string, string>) => {
+    const p = { g: view, ...(tur ? { tur } : {}), ...(q ? { q } : {}), ...(ym ? { ay: ym } : {}), ...extra };
+    return `/panel/faturalar?${new URLSearchParams(Object.entries(p).filter(([, v]) => v))}`;
+  };
+  const tab = TABS.find((t) => t.key === view)!;
+  const total = list.reduce((a, i) => a + splitVat(i.amount.toString(), kdvOf(i.type)).total, 0);
+  const hidden = (
+    <>
+      <input type="hidden" name="from" value={view} />
+      <input type="hidden" name="tur" value={tur} />
+      <input type="hidden" name="q" value={q} />
+      <input type="hidden" name="ay" value={ym} />
+    </>
+  );
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">🧾 Fatura Kes (Luca e-Arşiv)</h1>
-        <p className="text-slate-500">Borç yazılan herkes burada listelenir (ödenmiş olsun olmasın). Her satırda seçin: <b>Fatura kes</b> olanlar Luca Excel&apos;ine girer; diğerleri &quot;sonra kesilecek&quot; ya da &quot;kesilmeyecek&quot; diye işaretlenir. Excel&apos;i Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yükleyin.</p>
+        <p className="text-slate-500">Borç yazılan herkes önce <b>🟡 Bekleyen</b> bölümüne düşer. Siz her satırı <b>🟢 Kesilecek</b> ya da <b>🔴 Kesilmeyecek</b> diye işaretlersiniz. Kesilecekler bölümünden <b>Kaydet ve Gönder</b> ile Luca Excel&apos;i iner; Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yüklenir.</p>
       </div>
 
-      <div className="card flex flex-wrap items-end gap-3">
-        <form className="flex items-end gap-2">
-          <input type="hidden" name="g" value={view} />
-          <div>
-            <label className="label">Borcun yazıldığı ay</label>
-            <select name="ay" defaultValue={ym} className="input h-11">{ms.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
-          </div>
-          <button className="btn-secondary h-11">Göster</button>
-        </form>
-        <div className="ml-auto flex rounded-full bg-slate-100 p-1">
-          {TABS.map((t) => (
-            <Link key={t.key} href={q({ g: t.key })} className={`rounded-full px-4 py-2 text-sm font-semibold ${view === t.key ? "bg-white text-brand-700 shadow-sm" : "text-slate-600"}`}>{t.label}</Link>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {[["", `Tümü (${all.length})`], ...LUCA_TYPES.map((t) => [t, `${t} (${counts.get(t) ?? 0})`])].map(([k, l]) => (
-          <Link key={k} href={q({ tur: k })} className={`rounded-full px-4 py-2 text-sm font-semibold ring-1 ${tur === k ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-300"}`}>{l}</Link>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {TABS.map((t) => (
+          <Link key={t.key} href={href({ g: t.key })} className={`flex items-center gap-2 rounded-2xl px-4 py-3 font-semibold ring-2 ${view === t.key ? t.on : "bg-white text-slate-700 ring-transparent"}`}>
+            <span className={`h-4 w-4 shrink-0 rounded-full ${t.dot}`} />
+            <span className="leading-tight">{t.label}</span>
+            <span className="ml-auto text-xl">{counts[t.key]}</span>
+          </Link>
         ))}
       </div>
 
-      {s("kaydedildi") === "1" && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">✓ İşaretler kaydedildi. Excel&apos;e aktarılacak (Fatura kes) satır seçilmemişti.</p>}
+      <form className="card flex flex-wrap items-end gap-3">
+        <input type="hidden" name="g" value={view} />
+        {tur && <input type="hidden" name="tur" value={tur} />}
+        <div className="min-w-56 flex-1">
+          <label className="label">Sporcu adıyla ara</label>
+          <input name="q" defaultValue={q} placeholder="Ad veya soyad" className="input h-11" />
+        </div>
+        <div>
+          <label className="label">Borcun yazıldığı ay</label>
+          <select name="ay" defaultValue={ym} className="input h-11">
+            <option value="">Tüm aylar</option>
+            {ms.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+        </div>
+        <button className="btn-primary h-11">🔍 Süz</button>
+        {(q || ym || tur) && <Link href={`/panel/faturalar?g=${view}`} className="btn-secondary h-11">Temizle</Link>}
+      </form>
 
-      <RefreshForm className="card space-y-3">
-        <input type="hidden" name="ay" value={ym} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">
-            {list.length} kalem
-            {view === "bekleyen" && <span className="ml-2 text-sm font-normal text-slate-500">(bu ay yazılan borçlar + önceki aylardan &quot;sonra kesilecek&quot; bırakılanlar)</span>}
+      <div className="flex flex-wrap gap-2">
+        {[["", `Tümü (${allOfView})`], ...LUCA_TYPES.map((t, i) => [t, `${t} (${typeCounts[i]})`])].map(([k, l]) => (
+          <Link key={k} href={href({ tur: k })} className={`rounded-full px-4 py-2 text-sm font-semibold ring-1 ${tur === k ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-300"}`}>{l}</Link>
+        ))}
+      </div>
+
+      {s("kaydedildi") === "1" && <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">Kesilecek bölümünde gönderilecek kalem yoktu.</p>}
+
+      <section className="card space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <span className={`h-4 w-4 rounded-full ${tab.dot}`} />{tab.label}: {list.length} kalem · {tl(total)}
           </h2>
-          {editable && list.length > 0 && (
-            <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder</button>
+          {view === "kesilecek" && list.length > 0 && (
+            <RefreshForm className="ml-auto">
+              {list.map((i) => <input key={i.id} type="hidden" name={`s_${i.id}`} value="x" />)}
+              <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder ({list.length})</button>
+            </RefreshForm>
           )}
         </div>
+
+        {view !== "aktarilan" && list.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 text-sm">
+            <span className="text-slate-600">Listedeki {list.length} kalemin hepsini:</span>
+            {MOVES.filter((m) => m.to !== view).map((m) => (
+              <form key={m.to} action={markAllLuca}>
+                {hidden}
+                <input type="hidden" name="to" value={m.to} />
+                <button className={`rounded-lg px-3 py-1.5 font-semibold text-white ${m.cls}`}>{m.icon} {m.title}</button>
+              </form>
+            ))}
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Borç</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar</th><th>KDV</th><th>{editable ? "İşlem" : "Luca"}</th></tr></thead>
+            <thead><tr><th>Durum</th><th>Borç</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar</th><th>KDV</th></tr></thead>
             <tbody>
               {list.map((i) => {
                 const v = splitVat(i.amount.toString(), kdvOf(i.type));
                 const b = buyerOf(i);
-                const def = defaultChoice(i);
                 return (
                   <tr key={i.id}>
+                    <td>
+                      {view === "aktarilan" ? (
+                        <span className="text-xs">✓ {i.lucaNo}<br />{fmtDate(i.lucaExportedAt)}</span>
+                      ) : (
+                        <div className="flex gap-1.5">
+                          {MOVES.map((m) => (
+                            <form key={m.to} action={markLuca.bind(null, i.id, m.to)}>
+                              <button title={m.title} aria-label={m.title} disabled={m.to === view}
+                                className={`grid h-9 w-9 place-items-center rounded-full text-sm font-bold text-white ${m.to === view ? `${m.cls} ring-2 ring-offset-2 ring-slate-700` : `${m.cls} opacity-30 hover:opacity-100`}`}>{m.icon}</button>
+                            </form>
+                          ))}
+                        </div>
+                      )}
+                    </td>
                     <td>{fmtDate(i.createdAt)}<span className={`mt-0.5 block w-fit rounded-full px-2 text-[11px] font-semibold ${i.status === "PAID" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{i.status === "PAID" ? "Ödendi" : "Ödenmedi"}</span></td>
                     <td>{b.name}</td>
                     <td className={b.hasTc ? "text-slate-600" : "font-semibold text-amber-700"}>{b.hasTc ? "✓" : <Link href={`/panel/uyeler/${i.memberId}#bilgiler`}>TC yok ›</Link>}</td>
                     <td><span className="text-xs text-slate-500">{PRODUCT_CODES[i.type]?.code ?? i.type}</span><br />{i.description ?? i.type}</td>
                     <td className="font-medium">{tl(v.total)}</td>
                     <td>{tl(v.vat)} <span className="text-xs text-slate-500">%{kdvOf(i.type)}</span></td>
-                    <td>
-                      {editable ? (
-                        <div className="flex gap-1">
-                          {CHOICES.map((c) => (
-                            <label key={c.v} className={`cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-300 ${c.on}`}>
-                              <input type="radio" name={`s_${i.id}`} value={c.v} defaultChecked={def === c.v} className="sr-only" />{c.label}
-                            </label>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs">✓ {i.lucaNo} · {fmtDate(i.lucaExportedAt)}</span>
-                      )}
-                    </td>
                   </tr>
                 );
               })}
-              {list.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Bu listede kalem yok.</td></tr>}
+              {list.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Bu bölümde kalem yok.</td></tr>}
             </tbody>
           </table>
         </div>
-        {editable && list.length > 0 && <p className="text-xs text-slate-500">Aidatlar &quot;Fatura kes&quot; seçili gelir, diğerleri &quot;Sonra kesilecek&quot;. Sonra kesilecekler sonraki aylarda da bu listede kalır. Fatura tarihi, dosyayı indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC&apos;si girilmemişse 11111111111 yazılır.</p>}
-      </RefreshForm>
+        <p className="text-xs text-slate-500">Satırdaki yuvarlak düğmeler: 🟢 ✓ kesilecek · 🟡 ⏳ bekleyen · 🔴 ✕ kesilmeyecek. Fatura tarihi, Excel&apos;i indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC girilmemişse 11111111111 yazılır.</p>
+      </section>
 
       <section className="card space-y-2 text-sm text-slate-600">
         <h2 className="font-semibold text-slate-800">Luca&apos;da bir kez yapılacak ayar</h2>

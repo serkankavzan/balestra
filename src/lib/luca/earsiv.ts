@@ -24,8 +24,8 @@ export const PRODUCT_CODES: Record<string, { code: string; name: string; kdv: nu
   "AİDAT": { code: "AIDAT", name: "Eskrim Eğitim Hizmeti (Aylık Aidat)", kdv: 20 },
   "ÖZEL DERS": { code: "OZELDERS", name: "Eskrim Özel Ders Hizmeti", kdv: 20 },
   "KIYAFET": { code: "KIYAFET", name: "Spor Kıyafeti", kdv: 10 },
-  "EKİPMAN": { code: "EKIPMAN", name: "Eskrim Ekipmanı", kdv: 20 },
-  "HARCIRAH": { code: "HARCIRAH", name: "Turnuva Harcırahı", kdv: 10 },
+  "EKİPMAN": { code: "EKIPMAN", name: "Eskrim Ekipmanı", kdv: 10 },
+  "HARCIRAH": { code: "HARCIRAH", name: "Turnuva Harcırahı", kdv: 20 },
 };
 export const kdvOf = (type: string) => PRODUCT_CODES[type]?.kdv ?? 20;
 

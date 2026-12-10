@@ -12,8 +12,8 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") return new NextResponse("Yetkisiz", { status: 403 });
   const f = await req.formData();
-  const ym = String(f.get("ay") ?? "");
-  const back = `/panel/faturalar?ay=${encodeURIComponent(ym)}`;
+  const ym = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+  const back = `/panel/faturalar?g=kesilecek`;
   const choice = new Map<string, string>();
   for (const [k, v] of f.entries()) if (k.startsWith("s_")) choice.set(k.slice(2), String(v));
   const ids = [...choice.keys()];
