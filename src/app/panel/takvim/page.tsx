@@ -4,13 +4,15 @@ import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { dayKey, fmtDay, fmtTime, kindOf, hoursAgo, seriesOf } from "@/lib/events";
 import { deleteEvent, removeRegistration } from "../actions";
 import { EventForm } from "./event-form";
+import { MonthCalendar } from "./month";
 
 export const metadata: Metadata = { title: "Takvim" };
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: PageProps<"/panel/takvim">) {
   const user = await requireUser(PANEL_ROLES);
   const scope = await trainerScope(user);
   const canEdit = !scope;
+  const sp = await searchParams;
   const from = hoursAgo(24);
   const branchFilter = scope?.branchId ? { OR: [{ branchId: null }, { branchId: scope.branchId }] } : {};
   const [branches, events] = await Promise.all([
@@ -24,10 +26,13 @@ export default async function CalendarPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Takvim</h1>
-        <p className="text-sm text-slate-500">Buraya eklenenler veli portalının Takvim bölümünde görünür (şube seçildiyse yalnızca o şubenin velilerine).</p>
+        <p className="text-sm text-slate-500">Renkli düğmelere dokunarak FIE, TEF, Sabre Circuit, EFC, ders programı ve özel dersleri ayrı ayrı açıp kapatın. ★ işaretli müsabakalara sporcularımız katılıyor.</p>
       </div>
+      <MonthCalendar clubId={user.clubId} sp={sp} isStaff={canEdit} branchId={scope ? scope.branchId : null} coachId={scope ? scope.coachId : null} />
+      {canEdit && <h2 className="pt-4 text-xl font-bold">Etkinlik ekle</h2>}
       {canEdit && <EventForm branches={branches.map((b) => ({ id: b.id, name: b.name }))} />}
-      <section className="space-y-4">
+      {canEdit && <h2 className="pt-2 text-xl font-bold">Yaklaşan etkinlikler (liste)</h2>}
+      {canEdit && <section className="space-y-4">
         {events.length === 0 && <p className="card text-center text-slate-500">Yaklaşan etkinlik yok.</p>}
         {[...days.entries()].map(([k, list]) => (
           <div key={k}>
@@ -67,7 +72,7 @@ export default async function CalendarPage() {
             </div>
           </div>
         ))}
-      </section>
+      </section>}
     </div>
   );
 }

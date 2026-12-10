@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
+import { TrainerHome } from "./trainer-home";
 import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus } from "@/lib/billing";
 import { fmtDate, money } from "@/components/format";
 import { ActionTile, Icons } from "@/components/action-tile";
 
 export default async function Dashboard() {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
+  const scope = await trainerScope(user);
+  if (scope) return <TrainerHome user={user} scope={scope} />;
   const today = startOfDayUTC(new Date());
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));

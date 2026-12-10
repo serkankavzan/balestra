@@ -80,8 +80,7 @@ export async function parentHasActiveChild(userId: string): Promise<boolean> {
 
 export function homeFor(role: Role) {
   if (role === "PARENT") return "/veli";
-  if (role === "TRAINER") return "/panel/ozel-ders";
-  return "/panel";
+    return "/panel";
 }
 
 /**

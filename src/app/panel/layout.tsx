@@ -20,6 +20,7 @@ const nav = [
 ] as const;
 
 const trainerNav = [
+  { href: "/panel", label: "Ana Sayfa" },
   { href: "/panel/ozel-ders", label: "Özel Dersler" },
   { href: "/panel/yoklama", label: "Yoklama" },
   { href: "/panel/gruplar", label: "Ders Programı" },
