@@ -30,27 +30,48 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/pan
     orderBy: { startsAt: past ? "desc" : "asc" },
     take: 100,
   });
-  const open = typeof sp.m === "string" ? sp.m : "";
+  // Müsabakaya göre süzme (Serkan 2026-12-10): Tümü = her müsabaka altında sporcuları alt alta
+  const pick = typeof sp.m === "string" ? sp.m : "";
+  const shown = pick ? events.filter((e) => e.id === pick) : events;
+  const base = past ? "/panel/musabakalar?gecmis=1" : "/panel/musabakalar";
+  const withM = (id: string) => `/panel/musabakalar?${past ? "gecmis=1&" : ""}m=${id}`;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Gidilecek Müsabakalar</h1>
-          <p className="text-slate-500">Velilerin takvimde “Katılıyorum” dediği müsabakalar{scope ? " (şubeniz)" : ""}. Müsabakaya dokunun, gidecek sporcular açılır.</p>
+          <p className="text-slate-500">Velilerin takvimde “Katılıyorum” dediği müsabakalar{scope ? " (şubeniz)" : ""}. Üstten müsabaka seçerek süzebilirsiniz; her müsabakanın altında gidecek sporcular alt alta listelenir.</p>
         </div>
         <Link href={past ? "/panel/musabakalar" : "/panel/musabakalar?gecmis=1"} className="btn-secondary h-11 rounded-xl text-sm">{past ? "Yaklaşanlar" : "Geçmiş müsabakalar"}</Link>
       </div>
+      {events.length > 1 && (
+        <div className="-mx-4 overflow-x-auto px-4 pb-1">
+          <div className="flex gap-2">
+            <Link href={base} scroll={false}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${!pick ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
+              Tümü ({events.reduce((t, e) => t + e.registrations.length, 0)} sporcu)
+            </Link>
+            {events.map((e) => (
+              <Link key={e.id} href={pick === e.id ? base : withM(e.id)} scroll={false}
+                className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${pick === e.id ? "bg-amber-500 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
+                <span className="max-w-56 truncate">{e.title}</span>
+                <span className={`rounded-full px-1.5 text-xs ${pick === e.id ? "bg-white/30" : "bg-amber-100 text-amber-800"}`}>{e.registrations.length}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {events.length === 0 && <p className="card text-slate-500">{past ? "Geçmiş kayıt yok." : "Henüz katılım işaretlenmiş müsabaka yok."}</p>}
       <div className="space-y-3">
-        {events.map((e) => {
-          const isOpen = open === e.id || events.length === 1;
+        {shown.map((e) => {
+          const isOpen = true;
           const s = seriesOf(e.series);
           const byBranch = new Map<string, number>();
           for (const r of e.registrations) byBranch.set(r.member.branch.name, (byBranch.get(r.member.branch.name) ?? 0) + 1);
           return (
             <section key={e.id} className="card space-y-3">
-              <Link href={isOpen ? "/panel/musabakalar" + (past ? "?gecmis=1" : "") : `/panel/musabakalar?${past ? "gecmis=1&" : ""}m=${e.id}`} scroll={false} className="flex flex-wrap items-center gap-3">
+              <Link href={pick ? base : withM(e.id)} scroll={false} className="flex flex-wrap items-center gap-3">
                 <span className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-500 font-black text-white">
                   <span className="text-xl leading-none">{e.registrations.length}</span><span className="text-[10px] font-semibold">sporcu</span>
                 </span>
@@ -64,7 +85,7 @@ export default async function CompetitionsPage({ searchParams }: PageProps<"/pan
                     {[...byBranch.entries()].map(([b, n]) => <span key={b} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${cityColor(b).soft}`}>{b}: {n}</span>)}
                   </div>
                 </div>
-                <span className="text-2xl text-slate-400">{isOpen ? "▾" : "›"}</span>
+                <span className="text-xs font-semibold text-slate-400">{pick ? "Tümünü göster" : "Sadece bunu göster ›"}</span>
               </Link>
               {isOpen && (
                 <ul className="divide-y divide-slate-100 border-t border-slate-100">
