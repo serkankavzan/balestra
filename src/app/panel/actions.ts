@@ -44,6 +44,7 @@ const newParentSchema = z.object({
   parentEmail: z.union([z.literal(""), z.string().trim().toLowerCase().email("Veli e-postası geçerli değil")]).optional(),
   parentPhone: z.string().trim().optional(),
   monthlyFee: z.string().trim().optional(),
+  nationalId: z.string().trim().optional(),
 });
 
 /** Yeni üye + (e-posta yazıldıysa) veli hesabı geçici şifreyle açılır; şifre ekranda gösterilir (Serkan 2026-12-10). */
@@ -56,6 +57,8 @@ export async function createMember(_prev: NewMemberState, formData: FormData): P
   if (!extra.success) return { error: extra.error.issues[0]?.message };
   const data = parsed.data;
   const { parentEmail, parentPhone, monthlyFee } = extra.data;
+  const tc = (extra.data.nationalId ?? "").replace(/\D/g, "");
+  if (tc && tc.length !== 11) return { error: "TC kimlik no 11 haneli olmalı" };
   const parentName = extra.data.parentName || "";
   let feeKurus: number | null = null;
   if (monthlyFee && user.role === "ADMIN") {
@@ -83,6 +86,7 @@ export async function createMember(_prev: NewMemberState, formData: FormData): P
         lastName: data.lastName.toLocaleUpperCase("tr-TR"),
         birthDate: data.birthDate,
         phone: data.phone || null,
+        nationalId: tc || null,
         startDate: new Date(`${data.startDate}T00:00:00Z`),
         monthlyFee: feeKurus != null ? fromKurus(feeKurus) : null,
       },
@@ -506,6 +510,7 @@ export async function updateMemberProfile(formData: FormData) {
       groupId: group?.id ?? null,
       trainingDays: days,
       licenseNo: opt(formData.get("licenseNo")),
+      nationalId: (() => { const t = String(formData.get("nationalId") ?? "").replace(/\D/g, ""); return t.length === 11 ? t : null; })(),
       licenseValidUntil: parseDateInput(formData.get("licenseValidUntil")),
       birthDate: parseDateInput(formData.get("birthDate")),
       memberGroup: opt(formData.get("memberGroup")),

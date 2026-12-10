@@ -90,6 +90,10 @@ export default async function Dashboard() {
         <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
           title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
         {user.role === "ADMIN" && (
+          <ActionTile href="/panel/faturalar" color="orange" icon={Icons.tag}
+            title="Aylık Fatura" hint="Ödenenleri Luca e-Arşiv'e aktar" />
+        )}
+        {user.role === "ADMIN" && (
           <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
             title="Kullanıcılar" hint="Yönetici ekle, şifre ver" />
         )}

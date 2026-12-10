@@ -2,7 +2,7 @@ import { DAYS } from "@/lib/profile";
 import { updateMemberProfile } from "../../actions";
 
 type M = {
-  id: string; startDate: Date; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
+  id: string; startDate: Date; nationalId: string | null; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
   birthDate: Date | null; memberGroup: string | null; school: string | null; phone: string | null; email: string | null;
   address: string | null; motherName: string | null; motherPhone: string | null; fatherName: string | null; fatherPhone: string | null;
   emergencyName: string | null; emergencyPhone: string | null; emergencyRelation: string | null;
@@ -36,6 +36,7 @@ export function ProfileSection({ member, groups, saved }: { member: M; groups: {
           </select>
         </div>
         <F label="Kategori (U10, U12…)" name="memberGroup" value={member.memberGroup} />
+        <F label="Sporcunun TC kimlik no (fatura için)" name="nationalId" value={member.nationalId} />
       </div>
       <div>
         <label className="label">Antrenmana gelebildiği günler</label>

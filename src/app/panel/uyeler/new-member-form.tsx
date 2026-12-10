@@ -27,6 +27,7 @@ export function NewMemberForm({ branches, groups, isAdmin }: {
           <div><label className="label">Ad *</label><input className="input" name="firstName" required /></div>
           <div><label className="label">Soyad *</label><input className="input" name="lastName" required /></div>
           <div><label className="label">Doğum tarihi</label><input className="input" name="birthDate" type="date" /></div>
+          <div><label className="label">Sporcu TC kimlik no</label><input className="input" name="nationalId" inputMode="numeric" maxLength={11} placeholder="Fatura için" /></div>
           <div><label className="label">Sporcu telefonu</label><input className="input" name="phone" type="tel" /></div>
           <BranchGroupSelect branches={branches} groups={groups} />
           <div><label className="label">Kulübe başlama tarihi *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>

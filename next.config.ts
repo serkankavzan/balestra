@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Luca e-Arşiv şablonu sunucuda okunur
+  outputFileTracingIncludes: { "/panel/faturalar/excel": ["./src/lib/luca/earsiv-sablon.xlsx"] },
   experimental: {
-    // ClubON dışa aktarım dosyası (~2 MB) panelden yüklenebilsin
+    // Belge / fotoğraf yüklemeleri için
     serverActions: { bodySizeLimit: "4mb" },
   },
   turbopack: {
