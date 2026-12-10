@@ -387,6 +387,9 @@ model CoachSlot {
   requestedAt DateTime?
   lessonUseId String?    @unique
   lessonUse   LessonUse? @relation(fields: [lessonUseId], references: [id], onDelete: SetNull)
+  /// "Ders Hakkında": hocanın o derste ne çalışıldığına dair notu, veliye görünür
+  lessonNote   String?
+  lessonNoteAt DateTime?
   createdAt   DateTime   @default(now())
 
   @@unique([coachId, startsAt])

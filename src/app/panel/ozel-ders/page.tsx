@@ -8,7 +8,7 @@ import { statusOf } from "@/lib/private-lessons";
 import { coachColor } from "@/lib/coach-color";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { WeekCalendar, trMinutes } from "./calendar";
-import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot } from "./actions";
+import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
 
@@ -26,6 +26,8 @@ const MSG: Record<string, [string, string]> = {
   h_saat: ["bg-red-50 text-red-700", "Gün seçin; bitiş saati başlangıçtan sonra olmalı."],
   h_yok: ["bg-red-50 text-red-700", "Bu saat değişmiş, sayfa yenilendi."],
   h_paketac: ["bg-red-50 text-red-700", "Sporcu ve paket seçin."],
+  not: ["bg-emerald-50 text-emerald-800", "✓ Ders notu kaydedildi, veli hesabında görünüyor."],
+  h_not: ["bg-red-50 text-red-700", "Not yalnızca onaylı derslere yazılabilir."],
 };
 
 export default async function PrivateLessonsPage({ searchParams }: PageProps<"/panel/ozel-ders">) {
@@ -211,6 +213,18 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                   <form action={approveRequest.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-emerald-600 px-6 font-semibold text-white">Onayla</button></form>
                   <form action={rejectRequest.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300">Reddet</button></form>
                 </div>
+              )}
+              {sel.status === "CONFIRMED" && sel.memberId && (
+                <form action={saveLessonNote.bind(null, sel.id)} className="space-y-2 rounded-2xl bg-violet-50 p-3">
+                  {back}
+                  <label className="flex items-center justify-between text-sm font-semibold text-violet-900">
+                    <span>📝 Ders Hakkında <span className="font-normal text-violet-700">(veliye gider)</span></span>
+                    {s("ok") === "not" && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs text-white">✓ Veliye gönderildi</span>}
+                  </label>
+                  <textarea name="lessonNote" defaultValue={sel.lessonNote ?? ""} rows={3} maxLength={2000}
+                    placeholder="Bugün neler çalıştık, nelere dikkat etmeli, bir sonraki derse kadar ne yapmalı…" className="input min-h-24 w-full py-2" />
+                  <button className="h-11 w-full rounded-xl bg-violet-600 font-semibold text-white">Notu Kaydet ve Veliye Gönder</button>
+                </form>
               )}
               {!past && sel.status === "CONFIRMED" && (
                 <form action={cancelLesson.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-5 font-semibold text-red-700 ring-1 ring-red-300">Dersi iptal et (ders pakete geri döner)</button></form>

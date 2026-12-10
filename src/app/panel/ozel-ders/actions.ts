@@ -239,3 +239,13 @@ export async function removeCoachPhoto(coachId: string) {
   ]);
   revalidatePath(`/panel/hocalar/${coach.id}`);
 }
+
+/** "Ders Hakkında": hoca (ya da yönetici) dersin notunu yazar; veli hesabında o dersin altında görünür. */
+export async function saveLessonNote(slotId: string, formData: FormData) {
+  const { slot } = await slotFor(slotId);
+  if (!slot || !slot.memberId || slot.status !== "CONFIRMED") redirect(back(formData, { hata: "not" }));
+  const note = String(formData.get("lessonNote") ?? "").trim().slice(0, 2000);
+  await db.coachSlot.update({ where: { id: slot.id }, data: { lessonNote: note || null, lessonNoteAt: note ? new Date() : null } });
+  revalidatePath("/veli/dersler");
+  redirect(back(formData, { ok: "not", slot: slot.id }));
+}

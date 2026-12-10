@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/components/format";
 import { remaining } from "@/lib/lessons";
+import { fmtDay, fmtTime } from "@/lib/events";
 import { Booking } from "./booking";
 
 export const metadata: Metadata = { title: "Özel Ders Takip" };
@@ -22,6 +23,12 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
     },
     orderBy: { firstName: "asc" },
   });
+  const notes = await db.coachSlot.findMany({
+    where: { memberId: { in: children.map((c) => c.id) }, status: "CONFIRMED", startsAt: { lt: now } },
+    include: { coach: true },
+    orderBy: { startsAt: "desc" },
+    take: 30,
+  });
   const invoiceIds = children.flatMap((c) => c.lessonPackages.map((p) => p.invoiceId).filter((x): x is string => !!x));
   const paid = new Set(
     (await db.invoice.findMany({ where: { id: { in: invoiceIds }, status: "PAID" }, select: { id: true } })).map((i) => i.id),
@@ -32,6 +39,24 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
       <h1 className="text-xl font-bold">Özel Ders Takip</h1>
       <Booking clubId={user.clubId} sp={sp} now={now}
         kids={children.map((c) => ({ id: c.id, firstName: c.firstName, branchId: c.branchId, left: c.lessonPackages.reduce((n, p) => n + remaining(p), 0) }))} />
+      {notes.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="pt-2 text-lg font-semibold">Yapılan Dersler ve Hoca Notları</h2>
+          {notes.map((n) => {
+            const kid = children.find((c) => c.id === n.memberId);
+            return (
+              <div key={n.id} className="card space-y-1">
+                <p className="text-sm font-semibold">{fmtDay(n.startsAt)} · {fmtTime(n.startsAt)} <span className="font-normal text-slate-500">· {n.coach.name}{children.length > 1 && kid ? ` · ${kid.firstName}` : ""}</span></p>
+                {n.lessonNote ? (
+                  <p className="whitespace-pre-line rounded-lg bg-violet-50 p-3 text-sm text-slate-800">📝 <b>Ders Hakkında:</b> {n.lessonNote}</p>
+                ) : (
+                  <p className="text-xs text-slate-500">Hoca henüz not yazmadı.</p>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
       <h2 className="pt-2 text-lg font-semibold">Paketlerim</h2>
       {children.map((c) => (
         <section key={c.id} className="space-y-3">

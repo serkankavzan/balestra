@@ -67,6 +67,7 @@ export async function Booking({ clubId, kids, sp, now }: {
                 <p className="text-sm text-slate-600">{u.coach.name} · {u.durationMin} dk</p>
                 <p className="text-sm font-semibold">{(STATUS[u.status] ?? STATUS.CONFIRMED)[1]}</p>
                 {u.status === "CONFIRMED" && u.startsAt <= lateLimit && <p className="text-xs text-slate-500">24 saatten az kaldı, iptal edilemez.</p>}
+                {u.lessonNote && <p className="mt-2 whitespace-pre-line rounded-lg bg-white p-2 text-sm text-slate-700 ring-1 ring-violet-200">📝 <b>Ders Hakkında:</b> {u.lessonNote}</p>}
               </div>
               {(u.status === "REQUESTED" || u.startsAt > lateLimit) && (
                 <form action={cancelBooking.bind(null, u.id)}>
