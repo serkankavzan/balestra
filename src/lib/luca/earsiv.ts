@@ -19,13 +19,13 @@ export type EArsivRow = {
 };
 
 /** Ürün kodları: Luca → Araçlar → Ürün Bilgileri'nde aynı kodla tanımlı olmalı. */
-/** KDV oranları (Serkan 2026-12-10): aidat %20, özel ders %20, kıyafet %10. Harcırah %10. Ekipman %20 varsayıldı. */
+/** KDV (Serkan 2026-12-10): aidat %20, özel ders %20, kıyafet %10, ekipman %10, harcırah %20. Fatura kalem adı/notu sadece ana başlık (AİDAT, ÖZEL DERS, KIYAFET, EKİPMAN, HARCIRAH). */
 export const PRODUCT_CODES: Record<string, { code: string; name: string; kdv: number }> = {
-  "AİDAT": { code: "AIDAT", name: "Eskrim Eğitim Hizmeti (Aylık Aidat)", kdv: 20 },
-  "ÖZEL DERS": { code: "OZELDERS", name: "Eskrim Özel Ders Hizmeti", kdv: 20 },
-  "KIYAFET": { code: "KIYAFET", name: "Spor Kıyafeti", kdv: 10 },
-  "EKİPMAN": { code: "EKIPMAN", name: "Eskrim Ekipmanı", kdv: 10 },
-  "HARCIRAH": { code: "HARCIRAH", name: "Turnuva Harcırahı", kdv: 20 },
+  "AİDAT": { code: "AIDAT", name: "AİDAT", kdv: 20 },
+  "ÖZEL DERS": { code: "OZELDERS", name: "ÖZEL DERS", kdv: 20 },
+  "KIYAFET": { code: "KIYAFET", name: "KIYAFET", kdv: 10 },
+  "EKİPMAN": { code: "EKIPMAN", name: "EKİPMAN", kdv: 10 },
+  "HARCIRAH": { code: "HARCIRAH", name: "HARCIRAH", kdv: 20 },
 };
 export const kdvOf = (type: string) => PRODUCT_CODES[type]?.kdv ?? 20;
 

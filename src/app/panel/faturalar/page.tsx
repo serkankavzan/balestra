@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { money, fmtDate } from "@/components/format";
 import { kdvOf, PRODUCT_CODES, splitVat } from "@/lib/luca/earsiv";
 import { buyerOf, LUCA_TYPES, lucaCounts, lucaList, type LucaView } from "@/lib/luca/invoices";
-import { markAllLuca, markLuca, reCutLuca } from "./actions";
+import { markAllLuca, markLuca, reCutLuca, undoLuca } from "./actions";
 import { RefreshForm } from "./refresh-form";
 
 export const metadata: Metadata = { title: "Fatura Kes" };
@@ -58,6 +58,19 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   const total = list.reduce((a, i) => a + splitVat(i.amount.toString(), kdvOf(i.type)).total, 0);
   const reCut = view === "aktarilan" && s("tekrar") ? list.find((i) => i.id === s("tekrar")) : undefined;
   const prevCut = list.filter((i) => i.lucaPrevNo);
+  const batchMap = new Map<string, { at: string; count: number; total: number; first: string; last: string }>();
+  if (view === "aktarilan") {
+    for (const i of list) {
+      if (!i.lucaExportedAt || !i.lucaNo) continue;
+      const at = i.lucaExportedAt.toISOString();
+      const b = batchMap.get(at) ?? { at, count: 0, total: 0, first: i.lucaNo, last: i.lucaNo };
+      b.count++; b.total += splitVat(i.amount.toString(), kdvOf(i.type)).total;
+      if (i.lucaNo < b.first) b.first = i.lucaNo;
+      if (i.lucaNo > b.last) b.last = i.lucaNo;
+      batchMap.set(at, b);
+    }
+  }
+  const batches = [...batchMap.values()].sort((a, b) => b.at.localeCompare(a.at));
   const hidden = (
     <>
       <input type="hidden" name="from" value={view} />
@@ -112,12 +125,15 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
 
       {reCut && (
         <div className="space-y-3 rounded-2xl bg-rose-50 p-4 ring-2 ring-rose-400">
-          <p className="text-lg font-bold text-rose-800">⚠️ Bu kalemin faturası zaten kesildi</p>
-          <p className="text-rose-900"><b>{buyerOf(reCut).name}</b> · {reCut.description ?? reCut.type} · {tl(splitVat(reCut.amount.toString(), kdvOf(reCut.type)).total)}<br />
-            Fatura no <b>{reCut.lucaNo}</b>, {fmtDate(reCut.lucaExportedAt)} tarihinde Luca Excel&apos;ine aktarıldı. Tekrar keserseniz <b>aynı borç için ikinci bir fatura</b> oluşur. Önce Luca&apos;daki eski faturayı iptal etmeniz gerekir.</p>
+          <p className="text-lg font-bold text-rose-800">↩ Faturası kesilmiş kalemi geri al</p>
+          <p className="text-rose-900"><b>{buyerOf(reCut).name}</b> · {PRODUCT_CODES[reCut.type]?.name ?? reCut.type} · {tl(splitVat(reCut.amount.toString(), kdvOf(reCut.type)).total)}<br />
+            Fatura no <b>{reCut.lucaNo}</b>, {fmtDate(reCut.lucaExportedAt)} tarihinde Excel&apos;e aktarıldı. Fatura Luca&apos;da gerçekten kesildiyse, tekrar kesmeden önce Luca&apos;daki faturayı iptal edin; yoksa <b>aynı borç için ikinci fatura</b> oluşur.</p>
           <div className="flex flex-wrap gap-2">
+            <form action={async () => { "use server"; await undoLuca(reCut.id); }}>
+              <button className="h-11 rounded-xl bg-amber-500 px-4 font-semibold text-white">⏳ Bekleyen&apos;e geri al (kesilmedi)</button>
+            </form>
             <form action={async () => { "use server"; await reCutLuca(reCut.id); }}>
-              <button className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">Evet, yine de tekrar kesilecek</button>
+              <button className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">✓ Yeniden Kesilecek&apos;e al</button>
             </form>
             <Link href={href({ tekrar: "" })} className="btn-secondary h-11">Vazgeç</Link>
           </div>
@@ -136,6 +152,19 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
             </RefreshForm>
           )}
         </div>
+
+        {view === "aktarilan" && batches.length > 0 && (
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-700">Gönderilen Excel dosyaları</p>
+            {batches.map((b) => (
+              <div key={b.at} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-2 text-sm ring-1 ring-slate-200">
+                <span className="font-semibold">{fmtDate(new Date(b.at))} {new Date(b.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" })}</span>
+                <span className="text-slate-600">{b.count} fatura · {b.first}{b.count > 1 ? ` – ${b.last}` : ""} · {tl(b.total)}</span>
+                <a href={`/panel/faturalar/excel?parti=${encodeURIComponent(b.at)}`} className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white">📥 Excel&apos;i tekrar indir</a>
+              </div>
+            ))}
+          </div>
+        )}
 
         {view !== "aktarilan" && list.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 text-sm">
@@ -164,7 +193,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                         <div className="space-y-1">
                           <span className="block w-fit rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">✓ Faturası kesildi</span>
                           <span className="block text-xs text-slate-500">{i.lucaNo} · {fmtDate(i.lucaExportedAt)}</span>
-                          <Link href={href({ tekrar: i.id })} className="block text-xs font-semibold text-rose-700">↻ Tekrar kes…</Link>
+                          <Link href={href({ tekrar: i.id })} className="block text-xs font-semibold text-rose-700">↩ Geri al / tekrar kes…</Link>
                         </div>
                       ) : (
                         <div className="flex gap-1.5">

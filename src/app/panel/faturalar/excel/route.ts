@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { buildEArsivExcel, kdvOf, PRODUCT_CODES, placeOf } from "@/lib/luca/earsiv";
@@ -8,6 +9,43 @@ import { buyerOf } from "@/lib/luca/invoices";
  * Her satır için seçim: "x" = Excel'e (şimdi kes), "later" = sonra kesilecek, "skip" = kesilmeyecek, "wait" = bekliyor.
  * Durumlar kaydedilir; "x" seçilenler Luca e-Arşiv Excel'i olarak iner ve "aktarıldı" işaretlenir.
  */
+type Inv = Awaited<ReturnType<typeof loadInvoices>>[number];
+const loadInvoices = (where: Prisma.InvoiceWhereInput) =>
+  db.invoice.findMany({ where, include: { member: { include: { branch: true } } }, orderBy: [{ lucaNo: "asc" }, { createdAt: "asc" }] });
+
+/** Excel satırları: kalem adı ve not sadece ana başlık (AİDAT, ÖZEL DERS, KIYAFET, EKİPMAN, HARCIRAH). */
+function toRows(list: Inv[], date: Date) {
+  return list.map((inv) => {
+    const prod = PRODUCT_CODES[inv.type] ?? { code: inv.type, name: inv.type };
+    const b = buyerOf(inv);
+    return {
+      no: inv.lucaNo!, date, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),
+      productCode: prod.code, note: prod.name, amount: inv.amount.toString(), kdvRate: kdvOf(inv.type),
+    };
+  });
+}
+
+const xlsx = (buf: Buffer, name: string) =>
+  new NextResponse(new Uint8Array(buf), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${name}"`,
+    },
+  });
+
+/** Daha önce aktarılmış bir partinin Excel'ini aynı numaralar ve aynı fatura tarihiyle yeniden üretir (?parti=<lucaExportedAt ISO>). */
+export async function GET(req: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return new NextResponse("Yetkisiz", { status: 403 });
+  const parti = new URL(req.url).searchParams.get("parti") ?? "";
+  const at = new Date(parti);
+  if (Number.isNaN(at.getTime())) return new NextResponse("Parti bulunamadı", { status: 404 });
+  const list = await loadInvoices({ clubId: user.clubId, lucaExportedAt: at, lucaNo: { not: null } });
+  if (list.length === 0) return new NextResponse("Parti bulunamadı", { status: 404 });
+  const day = new Date(at.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+  return xlsx(await buildEArsivExcel(toRows(list, at)), `Balestra_eArsiv_${day}_${list.length}.xlsx`);
+}
+
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") return new NextResponse("Yetkisiz", { status: 403 });
@@ -17,11 +55,7 @@ export async function POST(req: Request) {
   const choice = new Map<string, string>();
   for (const [k, v] of f.entries()) if (k.startsWith("s_")) choice.set(k.slice(2), String(v));
   const ids = [...choice.keys()];
-  const own = await db.invoice.findMany({
-    where: { id: { in: ids }, clubId: user.clubId, status: { in: ["OPEN", "PAID"] }, lucaExportedAt: null },
-    include: { member: { include: { branch: true } } },
-    orderBy: [{ createdAt: "asc" }],
-  });
+  const own = await loadInvoices({ id: { in: ids }, clubId: user.clubId, status: { in: ["OPEN", "PAID"] }, lucaExportedAt: null });
   const byStatus = (c: string, st: string | null) => db.invoice.updateMany({ where: { id: { in: own.filter((i) => choice.get(i.id) === c).map((i) => i.id) } }, data: { lucaStatus: st } });
   await byStatus("later", "LATER");
   await byStatus("skip", "SKIP");
@@ -38,23 +72,12 @@ export async function POST(req: Request) {
   const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
   for (const p of prev) for (const no of (p.lucaPrevNo ?? "").split(/,\s*/)) if (no.startsWith(`BLS${year}`)) seq = Math.max(seq, Number(no.slice(7)));
   const now = new Date();
-  const rows = [];
   for (const inv of list) {
-    const no = inv.lucaNo ?? `BLS${year}${String(++seq).padStart(9, "0")}`;
-    if (!inv.lucaNo) await db.invoice.update({ where: { id: inv.id }, data: { lucaNo: no } });
-    const prod = PRODUCT_CODES[inv.type] ?? { code: inv.type, name: inv.type };
-    const b = buyerOf(inv);
-    rows.push({
-      no, date: now, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),
-      productCode: prod.code, note: inv.description ?? prod.name, amount: inv.amount.toString(), kdvRate: kdvOf(inv.type),
-    });
+    if (inv.lucaNo) continue;
+    inv.lucaNo = `BLS${year}${String(++seq).padStart(9, "0")}`;
+    await db.invoice.update({ where: { id: inv.id }, data: { lucaNo: inv.lucaNo } });
   }
-  const buf = await buildEArsivExcel(rows);
+  const buf = await buildEArsivExcel(toRows(list, now));
   await db.invoice.updateMany({ where: { id: { in: list.map((i) => i.id) } }, data: { lucaExportedAt: now, lucaStatus: null } });
-  return new NextResponse(new Uint8Array(buf), {
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="Balestra_eArsiv_${ym}_${list.length}.xlsx"`,
-    },
-  });
+  return xlsx(buf, `Balestra_eArsiv_${ym}_${list.length}.xlsx`);
 }
