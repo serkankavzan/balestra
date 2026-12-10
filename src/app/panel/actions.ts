@@ -56,7 +56,7 @@ export async function createMember(_prev: NewMemberState, formData: FormData): P
   const { parentEmail, parentPhone, monthlyFee } = extra.data;
   const parentName = extra.data.parentName || "";
   let feeKurus: number | null = null;
-  if (monthlyFee) {
+  if (monthlyFee && user.role === "ADMIN") {
     feeKurus = parseAmount(monthlyFee);
     if (feeKurus == null) return { error: "Aidat tutarı geçerli değil (ör. 3.500)" };
   }
@@ -97,7 +97,7 @@ export async function createMember(_prev: NewMemberState, formData: FormData): P
     return { member, parent };
   });
   revalidatePath("/panel/uyeler");
-  const feeShown = feeKurus != null ? fromKurus(feeKurus) : group ? group.monthlyFee.toString() : null;
+  const feeShown = user.role !== "ADMIN" ? null : feeKurus != null ? fromKurus(feeKurus) : group ? group.monthlyFee.toString() : null;
   return { done: { memberId: result.member.id, memberName: `${result.member.firstName} ${result.member.lastName}`, fee: feeShown, parent: result.parent } };
 }
 
@@ -219,7 +219,7 @@ export async function resetParentPassword(_prev: ResetState, formData: FormData)
 }
 
 export async function setMemberFee(formData: FormData) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(["ADMIN"]); // anlaşılan ücreti yalnızca yönetici görür/değiştirir
   const memberId = String(formData.get("memberId") ?? "");
   const raw = String(formData.get("monthlyFee") ?? "").trim();
   await db.member.updateMany({

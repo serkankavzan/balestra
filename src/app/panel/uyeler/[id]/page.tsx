@@ -166,6 +166,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
 
       <section id="sozlesme" className="card scroll-mt-24 space-y-3">
         <h2 className="text-lg font-semibold">Sözleşme ve Belgeler</h2>
+        {user.role === "ADMIN" && (
         <form action={setMemberFee} className="flex flex-wrap items-end gap-3 rounded-2xl bg-brand-50 p-4">
           <input type="hidden" name="memberId" value={member.id} />
           <div>
@@ -174,9 +175,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           </div>
           <button className="btn-primary h-12 rounded-xl px-6">Kaydet</button>
           <p className="w-full text-xs text-slate-500">
-            Aylık aidat tuşuna basınca bu sporcuya bu tutar yazılır (kardeş / aile indirimi buraya). Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.
+            🔒 Bu tutarı yalnızca yönetici görür. Toplu Aidat yansıtılınca (ör. Ocak aidatı) bu sporcuya bu tutar yazılır (kardeş / aile indirimi buraya). Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.
           </p>
         </form>
+        )}
         <div className="flex flex-wrap gap-2">
           {PARENT_DOCS.map((d) => {
             const ok = member.documents.some((x) => x.kind === d.key);

@@ -95,7 +95,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </form>
       </div>
 
-      {isStaff && <NewMemberForm branches={branches} groups={groups.map((g) => ({ id: g.id, name: g.name, branchId: g.branchId }))} />}
+      {isStaff && <NewMemberForm isAdmin={user.role === "ADMIN"} branches={branches} groups={groups.map((g) => ({ id: g.id, name: g.name, branchId: g.branchId }))} />}
 
       {sp.borc === "ekle" && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

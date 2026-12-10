@@ -9,7 +9,8 @@ import { SubmitButton } from "@/components/submit-button";
 const LOGIN_URL = "https://portal.balestra.com.tr/giris";
 const tl = (v: string) => `${Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL`;
 
-export function NewMemberForm({ branches, groups }: {
+export function NewMemberForm({ branches, groups, isAdmin }: {
+  isAdmin: boolean;
   branches: { id: string; name: string }[];
   groups: { id: string; name: string; branchId: string }[];
 }) {
@@ -29,11 +30,11 @@ export function NewMemberForm({ branches, groups }: {
           <div><label className="label">Sporcu telefonu</label><input className="input" name="phone" type="tel" /></div>
           <BranchGroupSelect branches={branches} groups={groups} />
           <div><label className="label">Kulübe başlama tarihi *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
-          <div>
-            <label className="label">Anlaşılan aylık aidat (TL)</label>
+          {isAdmin && <div>
+            <label className="label">🔒 Anlaşılan aylık aidat (TL)</label>
             <input className="input font-semibold" name="monthlyFee" inputMode="decimal" placeholder="ör. 3.500" />
-            <p className="mt-1 text-xs text-slate-500">Boş bırakılırsa grubun aidatı uygulanır.</p>
-          </div>
+            <p className="mt-1 text-xs text-slate-500">Yalnızca yönetici görür. Boşsa grubun aidatı uygulanır.</p>
+          </div>}
         </div>
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
           <p className="mb-2 text-sm font-semibold text-sky-900">👤 Veli bilgileri (e-posta yazılırsa veli hesabı açılır, geçici şifre verilir)</p>
