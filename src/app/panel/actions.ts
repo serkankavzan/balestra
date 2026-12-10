@@ -548,6 +548,11 @@ export async function setAttendance(memberId: string, ymd: string, isPresent: bo
 export async function setCoachActive(coachId: string, active: boolean) {
   const user = await requireUser(STAFF_ROLES);
   await db.coach.updateMany({ where: { id: coachId, clubId: user.clubId }, data: { active } });
+  if (!active) {
+    // Pasif hocanın antrenör hesabının açık oturumları hemen kapanır.
+    const coach = await db.coach.findFirst({ where: { id: coachId, clubId: user.clubId }, select: { userId: true } });
+    if (coach?.userId) await db.session.deleteMany({ where: { userId: coach.userId } });
+  }
   revalidatePath("/panel/hocalar");
 }
 

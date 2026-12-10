@@ -55,7 +55,15 @@ export async function getCurrentUser() {
     include: { user: { include: { club: true } } },
   });
   if (!session || session.expiresAt < new Date()) return null;
+  // Pasife alınan hocanın antrenör hesabı hiçbir şekilde sisteme giremez (Serkan 2026-12-10).
+  if (session.user.role === "TRAINER" && (await trainerBlocked(session.user.id))) return null;
   return session.user;
+}
+
+/** Antrenör hesabı pasif bir hocaya bağlıysa true. */
+export async function trainerBlocked(userId: string) {
+  const coach = await db.coach.findUnique({ where: { userId }, select: { active: true } });
+  return !!coach && !coach.active;
 }
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;

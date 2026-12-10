@@ -37,6 +37,7 @@ export default async function CoachPage({ params }: PageProps<"/panel/hocalar/[i
         </div>
         <form action={setCoachActive.bind(null, coach.id, !coach.active)}>
           <button className="btn-secondary h-12 rounded-xl">{coach.active ? "Pasife al" : "Aktif yap"}</button>
+          {!coach.active && coach.userId && <p className="mt-1 text-xs font-medium text-red-700">Pasif: antrenör sisteme giremez.</p>}
         </form>
       </div>
 

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createSession, destroySession, homeFor, verifyPassword, parentHasActiveChild } from "@/lib/auth";
+import { createSession, destroySession, homeFor, verifyPassword, parentHasActiveChild, trainerBlocked } from "@/lib/auth";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -21,6 +21,9 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   }
   if (user.role === "PARENT" && !(await parentHasActiveChild(user.id))) {
     return { error: "Kulüpte aktif sporcu kaydınız bulunmuyor. Bilgi için kulüple iletişime geçin." };
+  }
+  if (user.role === "TRAINER" && (await trainerBlocked(user.id))) {
+    return { error: "Antrenör hesabınız pasife alındı. Bilgi için kulüp yönetimiyle görüşün." };
   }
   await createSession(user.id);
   redirect(user.mustChangePassword ? "/sifre-belirle" : homeFor(user.role));
