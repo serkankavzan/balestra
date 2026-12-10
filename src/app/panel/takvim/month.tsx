@@ -2,7 +2,6 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { CAL_COLORS, SERIES, dayKey, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
 import { addDays, isoDay, todayTR } from "@/lib/profile";
-import { coachColor } from "@/lib/coach-color";
 import { cityColor } from "@/lib/branch-color";
 
 type Item = { key: string; time: string; title: string; sub: string; color: string; style?: React.CSSProperties; layer: string; going?: number; href?: string };
@@ -80,7 +79,7 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
     const k = ymd(d);
     for (const g of groups) {
       for (const x of parseSchedule(g.schedule).filter((x) => x.day === isoDay(d))) {
-        push(k, { key: `g-${g.id}-${k}-${x.start}`, time: `${x.start}${x.end ? `–${x.end}` : ""}`, title: g.name, sub: g.branch.name, color: cityColor(g.branch.name).solid, layer: "ANTRENMAN" });
+        push(k, { key: `g-${g.id}-${k}-${x.start}`, time: `${x.start}${x.end ? `–${x.end}` : ""}`, title: g.name, sub: g.branch.name, color: CAL_COLORS.ANTRENMAN, layer: "ANTRENMAN" });
       }
     }
     for (const e of competitions) {
@@ -99,7 +98,7 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
   for (const sl of slots) {
     push(dayKey(sl.startsAt), {
       key: `s-${sl.id}`, time: fmtTime(sl.startsAt), title: `${sl.member ? `${sl.member.firstName} ${sl.member.lastName}` : "Özel ders"}${sl.status === "REQUESTED" ? " ⏳" : ""}`,
-      sub: `Özel ders · ${sl.coach.name} · ${sl.durationMin} dk`, color: "", style: { background: coachColor(sl.coach) }, layer: "OZEL_DERS", href: "/panel/ozel-ders",
+      sub: `Özel ders · ${sl.coach.name} · ${sl.durationMin} dk`, color: CAL_COLORS.OZEL_DERS, layer: "OZEL_DERS", href: "/panel/ozel-ders",
     });
   }
   for (const e of clubEvents) {

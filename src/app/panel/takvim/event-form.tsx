@@ -27,7 +27,7 @@ export function EventForm({ branches }: { branches: { id: string; name: string }
             </label>
           ))}
           <div className="col-span-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[{ key: "", label: "Diğer", color: "bg-orange-500" }, ...SERIES].map((s) => (
+            {[{ key: "", label: "Diğer", color: "bg-amber-800" }, ...SERIES].map((s) => (
               <label key={s.key} className={`flex h-12 cursor-pointer items-center justify-center rounded-xl text-sm font-semibold text-white opacity-45 has-checked:opacity-100 has-checked:ring-4 has-checked:ring-offset-1 has-checked:ring-slate-300 ${s.color}`}>
                 <input type="radio" name="series" value={s.key} defaultChecked={s.key === ""} className="sr-only" />{s.label}
               </label>

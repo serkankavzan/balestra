@@ -32,7 +32,7 @@ export const CAL_COLORS = {
   ANTRENMAN: "bg-sky-600",
   OZEL_DERS: "bg-violet-600",
   KULUP: "bg-slate-600",
-  MUSABAKA: "bg-orange-500",
+  MUSABAKA: "bg-amber-800",
 } as const;
 
 /** "2|18:00|19:30" → { day: 2, start: "18:00", end: "19:30" } */
