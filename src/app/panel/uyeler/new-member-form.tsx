@@ -84,10 +84,14 @@ function DoneDialog({ done, onClose }: { done: NonNullable<NewMemberState["done"
                 <p className="text-slate-600">Bu veli zaten kayıtlı; sporcu hesabına eklendi, mevcut şifresiyle girer.</p>
               )}
             </div>
-            {p.password && <p className="text-xs text-slate-500">Bu şifre bir daha gösterilmez. Kopyalayın ya da veliye e-postayla gönderin.</p>}
+            {done.mail?.sent ? (
+              <p className="rounded-lg bg-emerald-50 p-2 text-sm font-semibold text-emerald-800">✉️ Giriş bilgileri veliye e-postayla gönderildi.</p>
+            ) : (
+              <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">E-posta otomatik gönderilemedi ({done.mail?.reason ?? "servis yok"}). Kopyalayıp iletin ya da aşağıdan mail açın.</p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={copy} className="h-12 rounded-xl bg-slate-800 font-semibold text-white">{copied ? "✓ Kopyalandı" : "📋 Kopyala"}</button>
-              <a href={mailto} className="flex h-12 items-center justify-center rounded-xl bg-sky-600 font-semibold text-white">✉️ Veliye mail at</a>
+              <a href={mailto} className="flex h-12 items-center justify-center rounded-xl bg-sky-600 font-semibold text-white">{done.mail?.sent ? "✉️ Tekrar mail aç" : "✉️ Veliye mail at"}</a>
             </div>
           </div>
         ) : (

@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { recordManualPayment } from "@/lib/payments/service";
+import { sendMail, welcomeMail } from "@/lib/mail";
 import { memberBalances } from "@/lib/balance";
 import { applyStock, restoreStock, WAREHOUSES, warehouseLabel } from "@/lib/stock";
 import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
@@ -34,6 +35,7 @@ export type NewMemberState = {
     memberName: string;
     fee: string | null;
     parent?: { name: string; email: string; password?: string };
+    mail?: { sent: boolean; reason?: string };
   };
 };
 
@@ -97,8 +99,15 @@ export async function createMember(_prev: NewMemberState, formData: FormData): P
     return { member, parent };
   });
   revalidatePath("/panel/uyeler");
+  const memberName = `${result.member.firstName} ${result.member.lastName}`;
+  let mail: NonNullable<NewMemberState["done"]>["mail"];
+  if (result.parent) {
+    const m = welcomeMail(result.parent, memberName);
+    const r = await sendMail(result.parent.email, m.subject, m.text);
+    mail = r.sent ? { sent: true } : { sent: false, reason: r.reason };
+  }
   const feeShown = user.role !== "ADMIN" ? null : feeKurus != null ? fromKurus(feeKurus) : group ? group.monthlyFee.toString() : null;
-  return { done: { memberId: result.member.id, memberName: `${result.member.firstName} ${result.member.lastName}`, fee: feeShown, parent: result.parent } };
+  return { done: { memberId: result.member.id, memberName, fee: feeShown, parent: result.parent, mail } };
 }
 
 export async function setMemberStatus(memberId: string, status: "ACTIVE" | "PASSIVE") {
