@@ -1,20 +1,60 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/components/format";
 import { LogoutButton } from "@/components/logout-button";
-import { addDays, DAYS, docKindLabel, todayTR, weekStart } from "@/lib/profile";
+import { addDays, DAYS, docKindLabel, PARENT_DOCS, todayTR, weekStart } from "@/lib/profile";
+import { parseSchedule } from "@/lib/events";
+import { ParentDocRow } from "./doc-row";
 import { MemberAvatar } from "@/components/member-avatar";
-import Link from "next/link";
 
 export const metadata: Metadata = { title: "Profil" };
 
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  if (!v) return null;
+const HEAD: Record<string, string> = {
+  istanbul: "from-sky-500 to-blue-800",
+  ankara: "from-rose-500 to-red-800",
+  izmir: "from-emerald-500 to-teal-800",
+};
+const headFor = (branch: string) => {
+  const n = branch.toLocaleLowerCase("tr");
+  return n.includes("istanbul") ? HEAD.istanbul : n.includes("ankara") ? HEAD.ankara : n.includes("izmir") ? HEAD.izmir : "from-slate-500 to-slate-800";
+};
+
+/** Başlıklı beyaz kutu (iOS ayarlar listesi gibi). */
+function Section({ icon, title, right, children }: { icon: string; title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 py-1.5 text-sm">
-      <span className="text-slate-500">{k}</span>
-      <span className="text-right font-medium">{v}</span>
+    <section className="overflow-hidden rounded-2xl bg-white shadow-sm">
+      <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-base">{icon}</span>
+        <h2 className="flex-1 font-semibold">{title}</h2>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Info({ icon, k, v }: { icon: string; k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+      <span className="text-lg">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{k}</p>
+        <p className="truncate text-sm font-semibold text-slate-800">{v || "—"}</p>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, held, came, tone }: { label: string; held: number; came: number; tone: string }) {
+  const pct = held ? Math.round((came / held) * 100) : 0;
+  return (
+    <div className={`rounded-2xl p-3 text-white ${tone}`}>
+      <p className="text-xs font-semibold text-white/80">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums">{came}<span className="text-base font-semibold text-white/70">/{held}</span></p>
+      <p className="text-[11px] text-white/80">{held ? `antrenmana geldi · %${pct}` : "yoklama yok"}</p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }
@@ -23,14 +63,15 @@ export default async function ParentProfile() {
   const user = await requireUser(["PARENT"]);
   const today = todayTR();
   const monday = weekStart(today);
-  const since = addDays(monday, -21);
+  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const yearStart = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
   const children = await db.member.findMany({
     where: { status: "ACTIVE", guardians: { some: { userId: user.id } } },
     include: {
       branch: true,
       group: true,
-      attendance: { where: { date: { gte: since } } },
-      documents: { select: { id: true, kind: true, title: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      attendance: { where: { date: { gte: yearStart, lte: today } } },
+      documents: { select: { id: true, kind: true, title: true, fileName: true, createdAt: true }, orderBy: { createdAt: "desc" } },
     },
     orderBy: { firstName: "asc" },
   });
@@ -39,118 +80,139 @@ export default async function ParentProfile() {
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Profil</h1>
       {children.map((c) => {
-        const byDay = new Map(c.attendance.map((a) => [a.date.toISOString().slice(0, 10), a.present]));
-        const last4 = c.attendance.filter((a) => a.present).length;
+        // Yoklama alınan her gün "antrenman oldu" sayılır; present = geldi
+        const stat = (from: Date) => {
+          const f = c.startDate > from ? c.startDate : from;
+          const list = c.attendance.filter((a) => a.date >= f);
+          return { held: list.length, came: list.filter((a) => a.present).length };
+        };
+        const week = stat(monday), month = stat(monthStart), year = stat(yearStart);
+        const sched = parseSchedule(c.group?.schedule ?? []);
+        const fixedDays = sched.length ? [...new Set(sched.map((s) => s.day))] : c.trainingDays;
         const lic = c.licenseValidUntil;
         const licState = !lic ? null : lic < today ? "expired" : lic < addDays(today, 30) ? "soon" : "ok";
+        const docsDone = PARENT_DOCS.filter((d) => c.documents.some((x) => x.kind === d.key)).length;
+        const clubDocs = c.documents.filter((x) => !PARENT_DOCS.some((d) => d.key === x.kind));
         return (
-          <div key={c.id} className="space-y-3">
-            <div className="card space-y-1">
-              <div className="flex items-center gap-3">
-                <MemberAvatar member={c} size={72} branch={c.branch.name} />
-                <div>
-                  <p className="text-lg font-bold">{c.firstName} {c.lastName}</p>
-                  <p className="text-sm text-slate-600">{c.branch.name}</p>
+          <div key={c.id} className="space-y-4">
+            {/* Sporcu kartı */}
+            <div className={`rounded-3xl bg-linear-to-br ${headFor(c.branch.name)} p-5 text-white shadow-lg`}>
+              <div className="flex items-center gap-4">
+                <MemberAvatar member={c} size={76} branch={c.branch.name} />
+                <div className="min-w-0">
+                  <p className="truncate text-xl font-bold">{c.firstName} {c.lastName}</p>
+                  <p className="text-sm text-white/85">{c.branch.name}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{c.group?.name ?? "Grup yok"}</span>
+                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">Başlama: {c.startDate.getUTCFullYear()}</span>
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">Grup: {c.group?.name ?? "—"}</span>
-                {c.memberGroup && <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold">{c.memberGroup}</span>}
               </div>
             </div>
 
-            <div className="card space-y-3">
-              <h2 className="font-semibold">Antrenman günleri</h2>
-              <div className="grid grid-cols-7 gap-1.5">
-                {DAYS.map((d) => (
-                  <span key={d.n} className={`rounded-lg py-2 text-center text-sm font-semibold ${c.trainingDays.includes(d.n) ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-400"}`}>{d.short}</span>
-                ))}
-              </div>
-              {c.trainingDays.length === 0 && <p className="text-xs text-slate-500">Kulüp henüz gün belirlemedi.</p>}
-              <h2 className="pt-2 font-semibold">Bu hafta geldiği günler</h2>
-              <div className="grid grid-cols-7 gap-1.5">
-                {DAYS.map((d, i) => {
-                  const day = addDays(monday, i);
-                  const st = byDay.get(day.toISOString().slice(0, 10));
+            {/* Antrenman günleri ve saatleri */}
+            <Section icon="🗓️" title="Antrenman günleri">
+              <div className="grid grid-cols-7 gap-1 px-3 pt-3">
+                {DAYS.map((d) => {
+                  const on = fixedDays.includes(d.n);
                   return (
-                    <span key={d.n} className={`rounded-lg py-2 text-center text-sm font-semibold ${st === true ? "bg-emerald-600 text-white" : st === false ? "bg-red-100 text-red-700" : "bg-slate-50 text-slate-400"}`}>
-                      {d.short}<br />{st === true ? "✓" : st === false ? "✕" : "·"}
-                    </span>
+                    <span key={d.n} className={`rounded-lg py-1.5 text-center text-xs font-bold ${on ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-400"}`}>{d.short}</span>
                   );
                 })}
               </div>
-              <p className="text-sm text-slate-600">Son 4 haftada <b>{last4}</b> antrenmana geldi.</p>
-            </div>
-
-            <div className="card">
-              <h2 className="mb-1 font-semibold">Lisans</h2>
-              {c.licenseNo || lic ? (
-                <>
-                  <Row k="Lisans no" v={c.licenseNo} />
-                  <Row k="Vize bitiş" v={lic && fmtDate(lic)} />
-                  {licState === "expired" && <p className="mt-2 rounded-lg bg-red-50 p-2 text-sm text-red-700">Lisans vizesinin süresi dolmuş.</p>}
-                  {licState === "soon" && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Lisans vizesi 30 gün içinde bitiyor.</p>}
-                </>
+              {sched.length ? (
+                <ul className="grid grid-cols-2 gap-2 p-3">
+                  {sched.map((x, i) => (
+                    <li key={i} className="rounded-xl bg-brand-50 px-3 py-2">
+                      <p className="text-xs font-semibold text-brand-700">{DAYS[x.day - 1].long}</p>
+                      <p className="text-base font-bold tabular-nums text-slate-800">{x.start}{x.end ? `–${x.end}` : ""}</p>
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <p className="text-sm text-slate-500">Lisans bilgisi girilmemiş.</p>
+                <p className="p-3 text-sm text-slate-500">Grubun antrenman saatleri henüz girilmedi.</p>
               )}
-            </div>
+            </Section>
 
-            <div className="card">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <h2 className="font-semibold">Kişisel bilgiler</h2>
-                <Link href={`/veli/profil/sporcu/${c.id}`} className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>
+            {/* Katılım */}
+            <Section icon="📊" title="Antrenmana katılım">
+              <div className="grid grid-cols-3 gap-2 p-3">
+                <Stat label="Bu hafta" {...week} tone="bg-linear-to-br from-violet-500 to-violet-700" />
+                <Stat label="Bu ay" {...month} tone="bg-linear-to-br from-sky-500 to-blue-700" />
+                <Stat label={`${today.getUTCFullYear()} yılı`} {...year} tone="bg-linear-to-br from-emerald-500 to-teal-700" />
               </div>
+              <p className="px-4 pb-3 text-[11px] text-slate-400">Yoklama alınan antrenmanlar sayılır; kulübe başlama tarihinden öncesi sayılmaz.</p>
+            </Section>
+
+            {/* Kişisel bilgiler */}
+            <Section icon="👤" title="Kişisel bilgiler"
+              right={<Link href={`/veli/profil/sporcu/${c.id}`} className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>}>
+              <div className="grid grid-cols-2 gap-2 p-3">
+                <Info icon="🎂" k="Doğum tarihi" v={c.birthDate && fmtDate(c.birthDate)} />
+                <Info icon="🏫" k="Okul" v={c.school} />
+                <Info icon="📱" k="Sporcunun telefonu" v={c.phone} />
+                <Info icon="✉️" k="Sporcunun e-postası" v={c.email} />
+                <Info icon="👩" k="Anne" v={c.motherName} />
+                <Info icon="👨" k="Baba" v={c.fatherName} />
+                <Info icon="🤺" k="Kulübe başlama" v={String(c.startDate.getUTCFullYear())} />
+                <Info icon="🪪" k="Lisans no" v={c.licenseNo} />
+              </div>
+              {licState && licState !== "ok" && (
+                <p className={`mx-3 mb-3 rounded-lg p-2 text-sm ${licState === "expired" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>
+                  {licState === "expired" ? "Lisans vizesinin süresi dolmuş." : `Lisans vizesi ${lic && fmtDate(lic)} tarihinde bitiyor.`}
+                </p>
+              )}
+            </Section>
+
+            {/* Velinin yükleyeceği belgeler */}
+            <Section icon="📎" title="Belgeler"
+              right={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${docsDone === PARENT_DOCS.length ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{docsDone}/{PARENT_DOCS.length} yüklendi</span>}>
+              <p className="px-4 pt-2 text-xs text-slate-500">Telefonla fotoğrafını çekip yükleyin. Kimlik ve lisansın ön yüzü yeterli.</p>
               <div className="divide-y divide-slate-100">
-                <Row k="Doğum tarihi" v={c.birthDate && fmtDate(c.birthDate)} />
-                <Row k="Okul" v={c.school} />
-                <Row k="Telefon" v={c.phone} />
-                <Row k="E-posta" v={c.email} />
-                <Row k="Adres" v={c.address} />
-                <Row k="Anne" v={c.motherName && `${c.motherName}${c.motherPhone ? ` · ${c.motherPhone}` : ""}`} />
-                <Row k="Baba" v={c.fatherName && `${c.fatherName}${c.fatherPhone ? ` · ${c.fatherPhone}` : ""}`} />
-                <Row k="Acil durum" v={c.emergencyName && `${c.emergencyName}${c.emergencyRelation ? ` (${c.emergencyRelation})` : ""}${c.emergencyPhone ? ` · ${c.emergencyPhone}` : ""}`} />
-                <Row k="Kulübe başlama" v={fmtDate(c.startDate)} />
+                {PARENT_DOCS.map((d) => (
+                  <ParentDocRow key={d.key} memberId={c.id} kind={d.key} label={d.label} hint={d.hint}
+                    docId={c.documents.find((x) => x.kind === d.key)?.id ?? null} />
+                ))}
               </div>
-              <p className="mt-2 text-xs text-slate-500">Doğum tarihi veya kulübe başlama tarihi yanlışsa kulübe bildirin.</p>
-            </div>
+            </Section>
 
-            <div className="card">
-              <h2 className="mb-2 font-semibold">Sözleşmeler ve belgeler</h2>
-              {c.documents.length === 0 ? (
-                <p className="text-sm text-slate-500">Henüz belge yüklenmedi.</p>
+            {/* Kulübün yüklediği sözleşmeler: veli indirebilir, silemez */}
+            <Section icon="📄" title="Sözleşme ve belgeler">
+              {clubDocs.length === 0 ? (
+                <p className="p-4 text-sm text-slate-500">Kulüp henüz sözleşme yüklemedi.</p>
               ) : (
-                <ul className="space-y-2">
-                  {c.documents.map((d) => (
-                    <li key={d.id}>
-                      <a href={`/api/belge/${d.id}`} target="_blank" className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-                        <span className="rounded-lg bg-white px-2 py-1 text-xs font-semibold">{docKindLabel(d.kind)}</span>
-                        <span className="flex-1 font-medium text-brand-700">{d.title}</span>
-                        <span className="text-xs text-slate-500">{fmtDate(d.createdAt)}</span>
-                      </a>
+                <ul className="space-y-2 p-3">
+                  {clubDocs.map((d) => (
+                    <li key={d.id} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100 text-xs font-bold text-red-700">PDF</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{d.title}</p>
+                        <p className="text-xs text-slate-500">{docKindLabel(d.kind)} · {fmtDate(d.createdAt)}</p>
+                      </div>
+                      <a href={`/api/belge/${d.id}`} target="_blank" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-slate-200">Aç</a>
+                      <a href={`/api/belge/${d.id}?indir=1`} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white">İndir</a>
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
+            </Section>
           </div>
         );
       })}
 
-      <h2 className="pt-2 text-lg font-bold">Veli hesabım</h2>
-      <div className="card">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h3 className="font-semibold">Bilgilerim</h3>
-          <Link href="/veli/profil/duzenle" className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>
+      {/* Veli hesabı */}
+      <Section icon="🔐" title="Veli hesabım"
+        right={<Link href="/veli/profil/duzenle" className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>}>
+        <div className="grid grid-cols-1 gap-2 p-3">
+          <Info icon="🙋" k="Ad soyad" v={user.name} />
+          <Info icon="📞" k="Telefon" v={user.phone} />
+          <Info icon="✉️" k="Giriş e-postası" v={user.email} />
         </div>
-        <div className="divide-y divide-slate-100">
-          <Row k="Ad soyad" v={user.name} />
-          <Row k="Telefon" v={user.phone || "—"} />
-          <Row k="Giriş e-postası" v={user.email} />
-        </div>
-        <Link href="/veli/profil/sifre" className="mt-2 inline-block text-sm text-slate-500 underline">🔒 Şifre değiştir</Link>
-      </div>
-      <div className="text-center"><LogoutButton /></div>
+        <Link href="/veli/profil/sifre" className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
+          🔒 Şifre değiştir <span className="text-slate-400">›</span>
+        </Link>
+      </Section>
+      <div className="text-center"><LogoutButton className="!text-white/80" /></div>
     </div>
   );
 }

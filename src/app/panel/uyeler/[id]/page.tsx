@@ -17,7 +17,7 @@ import { GuardianForm } from "./guardian-form";
 import { ResetPasswordButton } from "./reset-password";
 import { ProfileSection } from "./profile-section";
 import { DocUpload } from "./doc-upload";
-import { addDays, daysLabel, docKindLabel, todayTR } from "@/lib/profile";
+import { addDays, daysLabel, docKindLabel, PARENT_DOCS, todayTR } from "@/lib/profile";
 import { fmtTime } from "@/lib/events";
 
 export default async function MemberPage({ params, searchParams }: PageProps<"/panel/uyeler/[id]">) {
@@ -174,6 +174,16 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             Aylık aidat tuşuna basınca bu sporcuya bu tutar yazılır (kardeş / aile indirimi buraya). Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.
           </p>
         </form>
+        <div className="flex flex-wrap gap-2">
+          {PARENT_DOCS.map((d) => {
+            const ok = member.documents.some((x) => x.kind === d.key);
+            return (
+              <span key={d.key} className={`rounded-full px-3 py-1 text-xs font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>
+                {ok ? "✓" : "✕"} {d.label}
+              </span>
+            );
+          })}
+        </div>
         {member.documents.length > 0 && (
           <ul className="divide-y divide-slate-100">
             {member.documents.map((d) => (

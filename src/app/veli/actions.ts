@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { DOC_TYPES, MAX_DOC_BYTES, PARENT_DOCS } from "@/lib/profile";
 import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
@@ -181,4 +182,32 @@ export async function updateChildInfo(memberId: string, _prev: ChildInfoState, f
   revalidatePath("/veli/profil");
   revalidatePath(`/panel/uyeler/${child.id}`);
   return { ok: "Bilgiler kaydedildi." };
+}
+
+export type ParentDocState = { error?: string; ok?: string };
+
+/** Veli, Profil'den istenen belgeyi yükler; aynı türdeki eski belge yenisiyle değişir. Sporcu fotoğrafı profil fotoğrafı da olur. */
+export async function uploadParentDoc(memberId: string, kind: string, _prev: ParentDocState, formData: FormData): Promise<ParentDocState> {
+  const user = await requireUser(["PARENT"]);
+  const child = await myActiveChild(user.id, memberId);
+  const def = PARENT_DOCS.find((d) => d.key === kind);
+  if (!child || !def) return { error: "Sporcu bulunamadı." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Fotoğraf seçin." };
+  if (file.size > MAX_DOC_BYTES) return { error: "Dosya en fazla 4 MB olabilir." };
+  if (!DOC_TYPES.includes(file.type)) return { error: "Fotoğraf (JPG, PNG) veya PDF yükleyin." };
+  const data = new Uint8Array(await file.arrayBuffer());
+  await db.$transaction(async (tx) => {
+    await tx.memberDocument.deleteMany({ where: { memberId: child.id, kind } });
+    await tx.memberDocument.create({
+      data: { clubId: child.clubId, memberId: child.id, kind, title: def.label, fileName: file.name.slice(0, 150), mimeType: file.type, size: file.size, data },
+    });
+    if (kind === "FOTO" && file.type.startsWith("image/") && file.size <= 3 * 1024 * 1024) {
+      await tx.memberPhoto.upsert({ where: { memberId: child.id }, update: { data, mimeType: file.type }, create: { memberId: child.id, data, mimeType: file.type } });
+      await tx.member.update({ where: { id: child.id }, data: { photoVersion: { increment: 1 } } });
+    }
+  });
+  revalidatePath("/veli/profil");
+  revalidatePath(`/panel/uyeler/${child.id}`);
+  return { ok: "Yüklendi" };
 }
