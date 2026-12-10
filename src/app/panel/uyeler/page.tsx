@@ -96,6 +96,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
       </div>
 
       {isStaff && <NewMemberForm isAdmin={user.role === "ADMIN"} branches={branches} groups={groups.map((g) => ({ id: g.id, name: g.name, branchId: g.branchId }))} />}
+      {user.role === "ADMIN" && <Link href="/panel/uyeler/tc-yukle" className="btn-secondary inline-flex h-11 items-center">🪪 Sporcu TC&apos;lerini toplu yükle</Link>}
 
       {sp.borc === "ekle" && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

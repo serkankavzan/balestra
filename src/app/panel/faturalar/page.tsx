@@ -191,7 +191,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-slate-500">Faturası kesilen kalem bir daha Bekleyen/Kesilecek listelerine gelmez; tekrar kesmek için Faturası kesilenler bölümünde uyarıyı onaylamak gerekir. Satırdaki yuvarlak düğmeler: 🟢 ✓ kesilecek · 🟡 ⏳ bekleyen · 🔴 ✕ kesilmeyecek. Fatura tarihi, Excel&apos;i indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC girilmemişse 11111111111 yazılır.</p>
+        <p className="text-xs text-slate-500"><Link href="/panel/uyeler/tc-yukle" className="font-semibold text-brand-700">🪪 TC&apos;leri toplu yükle ›</Link> Faturası kesilen kalem bir daha Bekleyen/Kesilecek listelerine gelmez; tekrar kesmek için Faturası kesilenler bölümünde uyarıyı onaylamak gerekir. Satırdaki yuvarlak düğmeler: 🟢 ✓ kesilecek · 🟡 ⏳ bekleyen · 🔴 ✕ kesilmeyecek. Fatura tarihi, Excel&apos;i indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC girilmemişse 11111111111 yazılır.</p>
       </section>
 
       <section className="card space-y-2 text-sm text-slate-600">
