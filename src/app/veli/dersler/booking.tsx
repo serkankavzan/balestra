@@ -54,9 +54,13 @@ export async function Booking({ clubId, kids, sp, now }: {
           ))}
         </div>
       )}
-      <p className="text-sm text-slate-600">
-        {usable > 0 ? <>Talep edebileceğiniz ders: <b>{usable}</b></> : <>Kullanılabilir ders yok. Paket için kulüple görüşün veya <Link href="/veli/market" className="font-medium text-brand-700">Market’e bakın ›</Link></>}
-      </p>
+      {usable > 0 ? (
+        <p className="text-sm text-slate-600">Talep edebileceğiniz ders: <b>{usable}</b></p>
+      ) : (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900 ring-1 ring-amber-300">
+          🔒 Özel ders paketinizde ders kalmadı, bu yüzden boş saatlere talep gönderemezsiniz. Paket için kulüple görüşün veya <Link href="/veli/market" className="font-semibold underline">Market’e bakın</Link>.
+        </p>
+      )}
 
       {upcoming.length > 0 && (
         <div className="space-y-2">

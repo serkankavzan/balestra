@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { DAYS } from "@/lib/profile";
-import { parseSchedule } from "@/lib/events";
+import { groupShade, parseSchedule } from "@/lib/events";
 import { saveGroupSchedule } from "../actions";
 import { cityColor } from "@/lib/branch-color";
 
@@ -29,31 +29,40 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
       </div>
       {branches.map((b) => { const c = cityColor(b.name); return (
         <section key={b.id} className="space-y-3">
-          <h2 className={`inline-block rounded-full px-4 py-1.5 text-lg font-semibold text-white ${c.solid}`}>{b.name}</h2>
+          <div className="flex w-fit items-center gap-3 rounded-full bg-white py-1.5 pl-2 pr-4 shadow-sm">
+            <span className={`h-6 w-6 rounded-full ${c.solid}`} />
+            <h2 className="text-lg font-bold text-slate-800">{b.name}</h2>
+            <span className="text-sm text-slate-500">{b.groups.length} grup · {b.groups.reduce((n, g) => n + g._count.members, 0)} sporcu</span>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             {b.groups.map((g) => {
               const sched = parseSchedule(g.schedule);
               const isOpen = open === g.id;
               return (
-                <div key={g.id} className={`space-y-3 rounded-2xl p-4 shadow-sm ${c.tile}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <b className="text-lg">{g.name}</b>
-                      <p className="text-sm opacity-70">{g._count.members} sporcu</p>
+                <div key={g.id} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+                  <div className={`flex items-center justify-between gap-2 px-4 py-3 text-white ${groupShade(g.name)}`}>
+                    <b className="text-lg tracking-wide">{g.name}</b>
+                    <div className="flex items-center gap-2">
+                      {saved === g.id && <span className="rounded-full bg-emerald-400 px-3 py-0.5 text-sm font-semibold text-emerald-950">Kaydedildi</span>}
+                      <span className="rounded-full bg-white/20 px-3 py-0.5 text-sm font-medium">{g._count.members} sporcu</span>
                     </div>
-                    {saved === g.id && <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">Kaydedildi</span>}
                   </div>
-                  {sched.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {sched.map((s) => (
-                        <span key={s.day} className="rounded-lg bg-white/80 px-2.5 py-1 text-sm font-medium ring-1 ring-black/5">
-                          {DAYS[s.day - 1].short} {s.start}{s.end && `–${s.end}`}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-500">Program girilmemiş.</p>
-                  )}
+                  <div className="space-y-3 p-4">
+                  <div className="grid grid-cols-7 gap-1">
+                    {DAYS.map((d) => {
+                      const slots = sched.filter((x) => x.day === d.n);
+                      const on = slots.length > 0;
+                      return (
+                        <div key={d.n} className={`flex min-h-16 flex-col items-center justify-start rounded-xl px-0.5 py-1.5 text-center ${on ? `${groupShade(g.name)} text-white` : "bg-slate-50 text-slate-300"}`}>
+                          <span className="text-xs font-bold uppercase">{d.short}</span>
+                          {slots.map((x, i) => (
+                            <span key={i} className="mt-1 text-[11px] leading-tight font-medium">{x.start}{x.end && <><br />{x.end}</>}</span>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {sched.length === 0 && <p className="text-sm text-slate-500">Program girilmemiş.</p>}
                   {!canEdit ? null : isOpen ? (
                     <form action={saveGroupSchedule.bind(null, g.id)} className="space-y-2">
                       {DAYS.map((d) => {
@@ -72,8 +81,9 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
                       <button className="btn-primary h-12 w-full rounded-xl text-base">Programı Kaydet</button>
                     </form>
                   ) : (
-                    <a href={`/panel/gruplar?grup=${g.id}`} className="block h-11 rounded-xl bg-white text-center font-semibold leading-[2.75rem] ring-1 ring-black/10">Programı Düzenle</a>
+                    <a href={`/panel/gruplar?grup=${g.id}`} className="block h-11 rounded-xl bg-slate-100 text-center font-semibold leading-[2.75rem] text-slate-700 hover:bg-slate-200">✏️ Programı Düzenle</a>
                   )}
+                  </div>
                 </div>
               );
             })}

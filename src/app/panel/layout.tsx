@@ -48,7 +48,8 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6">
+          <BackForward light />
           <Link href={homeFor(user.role)} className="flex items-center gap-2 font-bold text-brand-600">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-7 w-7" />

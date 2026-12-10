@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 import { onCartChange, readCart } from "@/lib/cart";
 
 /** Veli üst çubuğu: geri / ileri tuşları ve sepet. */
-export function BackForward() {
+export function BackForward({ light = false }: { light?: boolean }) {
   const router = useRouter();
-  const btn = "flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-xl leading-none hover:bg-white/25";
+  const btn = light
+    ? "flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl leading-none text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200"
+    : "flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-xl leading-none hover:bg-white/25";
   return (
     <div className="flex items-center gap-1.5">
       <button type="button" onClick={() => router.back()} className={btn} aria-label="Geri">‹</button>
