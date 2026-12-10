@@ -70,7 +70,7 @@ export function WeekCalendar({ days, slots, todayYmd, nowMin, href, selected, sh
   return (
     <div className="bg-white">
       <div>
-        <div className="sticky top-14 z-[9] flex border-b border-slate-200 bg-white">
+        <div className="sticky top-[60px] z-[9] flex border-b border-slate-200 bg-white">
           <div className="w-11 shrink-0 sm:w-14" />
           {days.map((d) => {
             const isToday = d.ymd === todayYmd;

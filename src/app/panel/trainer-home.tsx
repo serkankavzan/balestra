@@ -62,7 +62,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4">
         <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
           title="Özel Dersler" hint={toComplete ? `${toComplete} ders "Tamamlandı" ve not bekliyor` : requests ? "Onay bekleyen ders talepleri var" : "Takvimim, talepler, boş saat aç"}
           badge={requests ? `${requests} talep` : toComplete ? `${toComplete} not` : undefined} />

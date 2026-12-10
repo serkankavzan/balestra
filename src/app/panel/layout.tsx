@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { homeFor, PANEL_ROLES, requireUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/logout-button";
+import { BackForward } from "@/app/veli/header-nav";
+import { TrainerBottomNav } from "./trainer-nav";
 
 const nav = [
   { href: "/panel", label: "Ana Sayfa" },
@@ -20,21 +22,27 @@ const nav = [
   { href: "/panel/aktar", label: "Veri aktarımı" },
 ] as const;
 
-const trainerNav = [
-  { href: "/panel", label: "Ana Sayfa" },
-  { href: "/panel/ozel-ders", label: "Özel Dersler" },
-  { href: "/panel/yoklama", label: "Yoklama" },
-  { href: "/panel/gruplar", label: "Ders Programı" },
-  { href: "/panel/takvim", label: "Takvim" },
-  { href: "/panel/uyeler", label: "Üyeler" },
-  { href: "/panel/musabakalar", label: "Gidilecek Müsabakalar" },
-  { href: "/panel/fiyatlar", label: "Fiyat ve Stok" },
-  { href: "/panel/hesabim", label: "Hesabım" },
-] as const;
-
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   const user = await requireUser(PANEL_ROLES);
-  const links = user.role === "TRAINER" ? trainerNav : user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar" && n.href !== "/panel/aktar");
+  if (user.role === "TRAINER") {
+    // Antrenör: bilgisayarda da veli uygulaması gibi telefon görünümü (Serkan 2026-12-10)
+    return (
+      <div className="mx-auto min-h-screen max-w-lg pb-20">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-brand-600 px-3 py-3 text-white">
+          <BackForward />
+          <Link href="/panel" className="flex min-w-0 flex-1 items-center gap-2 truncate font-bold">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" className="h-8 w-8" />
+            {user.club.name}
+          </Link>
+          <LogoutButton className="!text-white/80 hover:!text-white" />
+        </header>
+        <main className="p-4">{children}</main>
+        <TrainerBottomNav />
+      </div>
+    );
+  }
+  const links = user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar" && n.href !== "/panel/aktar");
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
@@ -44,7 +52,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
             <img src="/logo.png" alt="" className="h-7 w-7" />
             {user.club.name}
           </Link>
-          <nav className={`${user.role === "TRAINER" ? "flex" : "hidden sm:flex"} flex-1 gap-2 overflow-x-auto text-sm`}>
+          <nav className={`hidden flex-1 sm:flex gap-2 overflow-x-auto text-sm`}>
             {links.map((n) => (
               <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-4 py-2 font-medium text-slate-700 hover:border-brand-600 hover:bg-brand-50 hover:text-brand-600">
                 {n.label}

@@ -193,7 +193,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         )}
         {!sel && coaches.length > 0 && (
           <a href="#bos-saat" aria-label="Boş saat aç"
-            className="fixed bottom-6 right-5 z-30 flex h-16 items-center gap-2 rounded-2xl bg-white px-5 text-lg font-semibold text-violet-700 shadow-[0_6px_20px_rgba(0,0,0,0.3)]">
+            className={`fixed z-30 ${scope ? "" : "right-5"} flex h-16 ${scope ? "bottom-24 right-[max(1.25rem,calc(50%-14.75rem))]" : "bottom-6"} items-center gap-2 rounded-2xl bg-white px-5 text-lg font-semibold text-violet-700 shadow-[0_6px_20px_rgba(0,0,0,0.3)]`}>
             <span className="text-3xl leading-none">+</span> Boş saat
           </a>
         )}
@@ -204,7 +204,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           const m0 = trMinutes(sel.startsAt);
           const t = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
           return (
-            <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[85dvh] max-w-3xl space-y-3 overflow-y-auto rounded-t-3xl border-t-8 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.35)]" style={{ borderColor: coachColor(sel.coach) }}>
+            <div className={`fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[85dvh] ${scope ? "max-w-lg" : "max-w-3xl"} space-y-3 overflow-y-auto rounded-t-3xl border-t-8 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.35)]`} style={{ borderColor: coachColor(sel.coach) }}>
               <div className="flex items-start gap-3">
                 <CoachAvatar coach={sel.coach} size={52} />
                 <div className="flex-1">
@@ -277,7 +277,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
               className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-slate-600 hover:bg-slate-100">‹</Link>
             <Link href={q({ hafta: ymd(new Date(weekStart.getTime() + span * DAY_MS)), slot: "" })} aria-label="Sonraki"
               className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-slate-600 hover:bg-slate-100">›</Link>
-            <b className="flex-1 text-lg text-slate-800">{monthTitle}</b>
+            <b className="flex-1 whitespace-nowrap text-base text-slate-800 sm:text-lg">{monthTitle}</b>
             <div className="flex rounded-full bg-slate-100 p-1">
               {([["gun", "Gün"], ["3gun", "3 Gün"], ["hafta", "Hafta"]] as const).map(([k, l]) => (
                 <Link key={k} href={q({ gorunum: k, slot: "" })}
