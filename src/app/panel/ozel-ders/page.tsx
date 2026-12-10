@@ -7,6 +7,7 @@ import { DAYS, parseDateInput, todayTR } from "@/lib/profile";
 import { statusOf } from "@/lib/private-lessons";
 import { coachColor } from "@/lib/coach-color";
 import { SubmitButton } from "@/components/submit-button";
+import { Toast } from "@/components/toast";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { WeekCalendar, trMinutes } from "./calendar";
 import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
@@ -116,9 +117,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         </div>
       </div>
       {msgKey === "not" && (
-        <div role="status" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-md rounded-2xl bg-emerald-600 p-4 text-center text-lg font-bold text-white shadow-2xl">
-          ✓ Gönderildi · ders notu veliye iletildi
-        </div>
+        <Toast>✓ Gönderildi · ders notu veliye iletildi</Toast>
       )}
       {s("eklendi") && <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">✓ {s("eklendi")} boş saat açıldı.</p>}
       {msgKey === "atandi" && s("n") ? (
