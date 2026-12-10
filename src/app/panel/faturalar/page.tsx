@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { money, fmtDate } from "@/components/format";
 import { kdvOf, PRODUCT_CODES, splitVat } from "@/lib/luca/earsiv";
 import { buyerOf, LUCA_TYPES, lucaCounts, lucaList, type LucaView } from "@/lib/luca/invoices";
-import { markAllLuca, markLuca } from "./actions";
+import { markAllLuca, markLuca, reCutLuca } from "./actions";
 import { RefreshForm } from "./refresh-form";
 
 export const metadata: Metadata = { title: "Fatura Kes" };
@@ -24,7 +24,7 @@ const TABS: { key: LucaView; label: string; dot: string; on: string }[] = [
   { key: "bekleyen", label: "Bekleyen", dot: "bg-amber-400", on: "bg-amber-100 text-amber-900 ring-amber-400" },
   { key: "kesilecek", label: "Kesilecek", dot: "bg-emerald-500", on: "bg-emerald-100 text-emerald-900 ring-emerald-500" },
   { key: "kesilmeyecek", label: "Kesilmeyecek", dot: "bg-rose-500", on: "bg-rose-100 text-rose-900 ring-rose-500" },
-  { key: "aktarilan", label: "Excel'e aktarılanlar", dot: "bg-slate-400", on: "bg-slate-200 text-slate-900 ring-slate-400" },
+  { key: "aktarilan", label: "Faturası kesilenler", dot: "bg-slate-400", on: "bg-slate-200 text-slate-900 ring-slate-400" },
 ];
 
 const MOVES: { to: Exclude<LucaView, "aktarilan">; icon: string; title: string; cls: string }[] = [
@@ -56,6 +56,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   };
   const tab = TABS.find((t) => t.key === view)!;
   const total = list.reduce((a, i) => a + splitVat(i.amount.toString(), kdvOf(i.type)).total, 0);
+  const reCut = view === "aktarilan" && s("tekrar") ? list.find((i) => i.id === s("tekrar")) : undefined;
+  const prevCut = list.filter((i) => i.lucaPrevNo);
   const hidden = (
     <>
       <input type="hidden" name="from" value={view} />
@@ -108,13 +110,27 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
 
       {s("kaydedildi") === "1" && <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">Kesilecek bölümünde gönderilecek kalem yoktu.</p>}
 
+      {reCut && (
+        <div className="space-y-3 rounded-2xl bg-rose-50 p-4 ring-2 ring-rose-400">
+          <p className="text-lg font-bold text-rose-800">⚠️ Bu kalemin faturası zaten kesildi</p>
+          <p className="text-rose-900"><b>{buyerOf(reCut).name}</b> · {reCut.description ?? reCut.type} · {tl(splitVat(reCut.amount.toString(), kdvOf(reCut.type)).total)}<br />
+            Fatura no <b>{reCut.lucaNo}</b>, {fmtDate(reCut.lucaExportedAt)} tarihinde Luca Excel&apos;ine aktarıldı. Tekrar keserseniz <b>aynı borç için ikinci bir fatura</b> oluşur. Önce Luca&apos;daki eski faturayı iptal etmeniz gerekir.</p>
+          <div className="flex flex-wrap gap-2">
+            <form action={async () => { "use server"; await reCutLuca(reCut.id); }}>
+              <button className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">Evet, yine de tekrar kesilecek</button>
+            </form>
+            <Link href={href({ tekrar: "" })} className="btn-secondary h-11">Vazgeç</Link>
+          </div>
+        </div>
+      )}
+
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             <span className={`h-4 w-4 rounded-full ${tab.dot}`} />{tab.label}: {list.length} kalem · {tl(total)}
           </h2>
           {view === "kesilecek" && list.length > 0 && (
-            <RefreshForm className="ml-auto">
+            <RefreshForm className="ml-auto" warn={prevCut.length ? `Dikkat: ${prevCut.length} kalemin faturası daha önce kesilmişti (${prevCut.map((i) => buyerOf(i).name).join(", ")}). Yine de tekrar kesilsin mi?` : undefined}>
               {list.map((i) => <input key={i.id} type="hidden" name={`s_${i.id}`} value="x" />)}
               <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder ({list.length})</button>
             </RefreshForm>
@@ -136,7 +152,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
 
         <div className="overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Durum</th><th>Borç</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar</th><th>KDV</th></tr></thead>
+            <thead><tr><th>Durum</th><th>Borç</th><th>Sporcu (alıcı)</th><th>TC</th><th>Kalem</th><th>Tutar (KDV dahil)</th><th>KDV tutarı</th><th>KDV oranı</th></tr></thead>
             <tbody>
               {list.map((i) => {
                 const v = splitVat(i.amount.toString(), kdvOf(i.type));
@@ -145,7 +161,11 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                   <tr key={i.id}>
                     <td>
                       {view === "aktarilan" ? (
-                        <span className="text-xs">✓ {i.lucaNo}<br />{fmtDate(i.lucaExportedAt)}</span>
+                        <div className="space-y-1">
+                          <span className="block w-fit rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">✓ Faturası kesildi</span>
+                          <span className="block text-xs text-slate-500">{i.lucaNo} · {fmtDate(i.lucaExportedAt)}</span>
+                          <Link href={href({ tekrar: i.id })} className="block text-xs font-semibold text-rose-700">↻ Tekrar kes…</Link>
+                        </div>
                       ) : (
                         <div className="flex gap-1.5">
                           {MOVES.map((m) => (
@@ -158,19 +178,20 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                       )}
                     </td>
                     <td>{fmtDate(i.createdAt)}<span className={`mt-0.5 block w-fit rounded-full px-2 text-[11px] font-semibold ${i.status === "PAID" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{i.status === "PAID" ? "Ödendi" : "Ödenmedi"}</span></td>
-                    <td>{b.name}</td>
+                    <td>{b.name}{i.lucaPrevNo && view !== "aktarilan" && <span className="mt-0.5 block w-fit rounded-full bg-rose-100 px-2 text-[11px] font-semibold text-rose-700">⚠ Daha önce kesildi: {i.lucaPrevNo}</span>}</td>
                     <td className={b.hasTc ? "text-slate-600" : "font-semibold text-amber-700"}>{b.hasTc ? "✓" : <Link href={`/panel/uyeler/${i.memberId}#bilgiler`}>TC yok ›</Link>}</td>
                     <td><span className="text-xs text-slate-500">{PRODUCT_CODES[i.type]?.code ?? i.type}</span><br />{i.description ?? i.type}</td>
                     <td className="font-medium">{tl(v.total)}</td>
-                    <td>{tl(v.vat)} <span className="text-xs text-slate-500">%{kdvOf(i.type)}</span></td>
+                    <td>{tl(v.vat)}</td>
+                    <td><span className="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold">%{kdvOf(i.type)}</span></td>
                   </tr>
                 );
               })}
-              {list.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Bu bölümde kalem yok.</td></tr>}
+              {list.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Bu bölümde kalem yok.</td></tr>}
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-slate-500">Satırdaki yuvarlak düğmeler: 🟢 ✓ kesilecek · 🟡 ⏳ bekleyen · 🔴 ✕ kesilmeyecek. Fatura tarihi, Excel&apos;i indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC girilmemişse 11111111111 yazılır.</p>
+        <p className="text-xs text-slate-500">Faturası kesilen kalem bir daha Bekleyen/Kesilecek listelerine gelmez; tekrar kesmek için Faturası kesilenler bölümünde uyarıyı onaylamak gerekir. Satırdaki yuvarlak düğmeler: 🟢 ✓ kesilecek · 🟡 ⏳ bekleyen · 🔴 ✕ kesilmeyecek. Fatura tarihi, Excel&apos;i indirdiğiniz gündür. Fatura sporcu adına ve TC&apos;siyle kesilir; TC girilmemişse 11111111111 yazılır.</p>
       </section>
 
       <section className="card space-y-2 text-sm text-slate-600">

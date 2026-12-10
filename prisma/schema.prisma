@@ -213,6 +213,8 @@ model Invoice {
   lucaExportedAt DateTime?
   /// Fatura durumu: null = bekliyor, LATER = sonra kesilecek, SKIP = kesilmeyecek
   lucaStatus     String?
+  /// Daha önce kesilip tekrar kesilmeye alındıysa eski Luca fatura no(ları)
+  lucaPrevNo     String?
   createdAt   DateTime      @default(now())
 
   @@unique([memberId, type, period])

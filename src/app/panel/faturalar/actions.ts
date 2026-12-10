@@ -26,3 +26,13 @@ export async function markAllLuca(formData: FormData) {
   await db.invoice.updateMany({ where: { ...lucaWhere(user.clubId, f), ...viewWhere(from) }, data: { lucaStatus: STATUS[to] } });
   revalidatePath("/panel/faturalar");
 }
+
+/** Faturası kesilmiş kalemi, uyarı onaylandıktan sonra yeniden Kesilecek'e alır; eski numara saklanır. */
+export async function reCutLuca(invoiceId: string) {
+  const user = await requireUser(["ADMIN"]);
+  const inv = await db.invoice.findFirst({ where: { id: invoiceId, clubId: user.clubId, lucaExportedAt: { not: null } } });
+  if (!inv) return;
+  const prev = [inv.lucaPrevNo, inv.lucaNo].filter(Boolean).join(", ");
+  await db.invoice.update({ where: { id: inv.id }, data: { lucaPrevNo: prev || null, lucaNo: null, lucaExportedAt: null, lucaStatus: "CUT" } });
+  revalidatePath("/panel/faturalar");
+}
