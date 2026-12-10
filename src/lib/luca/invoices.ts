@@ -15,17 +15,24 @@ export function lucaWhere(clubId: string, f: { type?: string; q?: string; ym?: s
   return {
     clubId,
     status: { in: ["OPEN" as const, "PAID" as const] },
+    amount: { gt: 0 },
     type: { in: f.type ? [f.type] : [...LUCA_TYPES] },
     ...(f.ym ? { createdAt: monthRange(f.ym) } : {}),
     ...(words.length ? { AND: words.map((w) => ({ member: { OR: [{ firstName: { contains: w, mode: "insensitive" as const } }, { lastName: { contains: w, mode: "insensitive" as const } }] } })) } : {}),
   };
 }
 
+/**
+ * Ayın 5'i geçen (son ödeme günü geçmiş) aidatlar kendiliğinden "kesilecek" sayılır (Serkan 2026-12-10).
+ * Elle "bekleyen"e alınan kalem LATER işaretlenir ve bu kurala girmez.
+ */
+const autoCut = () => ({ lucaStatus: null, type: "AİDAT", dueDate: { lt: new Date(new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)) } });
+
 export const viewWhere = (v: LucaView) =>
   v === "aktarilan" ? { lucaExportedAt: { not: null } }
-    : v === "kesilecek" ? { lucaExportedAt: null, lucaStatus: "CUT" }
+    : v === "kesilecek" ? { lucaExportedAt: null, OR: [{ lucaStatus: "CUT" }, autoCut()] }
       : v === "kesilmeyecek" ? { lucaExportedAt: null, lucaStatus: "SKIP" }
-        : { lucaExportedAt: null, OR: [{ lucaStatus: null }, { lucaStatus: "LATER" }] };
+        : { lucaExportedAt: null, OR: [{ lucaStatus: "LATER" }, { lucaStatus: null, NOT: autoCut() }] };
 
 export async function lucaList(clubId: string, view: LucaView, f: { type?: string; q?: string; ym?: string }) {
   return db.invoice.findMany({

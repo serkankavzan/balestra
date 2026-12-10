@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { LUCA_TYPES, lucaWhere, viewWhere, type LucaView } from "@/lib/luca/invoices";
 
-const STATUS: Record<string, string | null> = { kesilecek: "CUT", bekleyen: null, kesilmeyecek: "SKIP" };
+const STATUS: Record<string, string | null> = { kesilecek: "CUT", bekleyen: "LATER", kesilmeyecek: "SKIP" };
 
 /** Tek kalemi bölüme taşır. */
 export async function markLuca(invoiceId: string, to: string) {
@@ -43,6 +43,6 @@ export async function undoLuca(invoiceId: string) {
   const inv = await db.invoice.findFirst({ where: { id: invoiceId, clubId: user.clubId, lucaExportedAt: { not: null } } });
   if (!inv) return;
   const prev = [inv.lucaPrevNo, inv.lucaNo].filter(Boolean).join(", ");
-  await db.invoice.update({ where: { id: inv.id }, data: { lucaPrevNo: prev || null, lucaNo: null, lucaExportedAt: null, lucaStatus: null } });
+  await db.invoice.update({ where: { id: inv.id }, data: { lucaPrevNo: prev || null, lucaNo: null, lucaExportedAt: null, lucaStatus: "LATER" } });
   revalidatePath("/panel/faturalar");
 }
