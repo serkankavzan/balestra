@@ -27,23 +27,78 @@ const memberSchema = z.object({
   startDate: z.string().min(1, "Başlangıç tarihi gerekli"),
 });
 
-export async function createMember(formData: FormData) {
+export type NewMemberState = {
+  error?: string;
+  done?: {
+    memberId: string;
+    memberName: string;
+    fee: string | null;
+    parent?: { name: string; email: string; password?: string };
+  };
+};
+
+const newParentSchema = z.object({
+  parentName: z.string().trim().optional(),
+  parentEmail: z.union([z.literal(""), z.string().trim().toLowerCase().email("Veli e-postası geçerli değil")]).optional(),
+  parentPhone: z.string().trim().optional(),
+  monthlyFee: z.string().trim().optional(),
+});
+
+/** Yeni üye + (e-posta yazıldıysa) veli hesabı geçici şifreyle açılır; şifre ekranda gösterilir (Serkan 2026-12-10). */
+export async function createMember(_prev: NewMemberState, formData: FormData): Promise<NewMemberState> {
   const user = await requireUser(STAFF_ROLES);
-  const data = memberSchema.parse(Object.fromEntries(formData));
-  const branch = await db.branch.findFirstOrThrow({ where: { id: data.branchId, clubId: user.clubId } });
-  const member = await db.member.create({
-    data: {
-      clubId: user.clubId,
-      branchId: branch.id,
-      groupId: data.groupId || null,
-      firstName: data.firstName.toLocaleUpperCase("tr-TR"),
-      lastName: data.lastName.toLocaleUpperCase("tr-TR"),
-      birthDate: data.birthDate,
-      phone: data.phone || null,
-      startDate: new Date(`${data.startDate}T00:00:00Z`),
-    },
+  const raw = Object.fromEntries(formData);
+  const parsed = memberSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const extra = newParentSchema.safeParse(raw);
+  if (!extra.success) return { error: extra.error.issues[0]?.message };
+  const data = parsed.data;
+  const { parentEmail, parentPhone, monthlyFee } = extra.data;
+  const parentName = extra.data.parentName || "";
+  let feeKurus: number | null = null;
+  if (monthlyFee) {
+    feeKurus = parseAmount(monthlyFee);
+    if (feeKurus == null) return { error: "Aidat tutarı geçerli değil (ör. 3.500)" };
+  }
+  if (parentEmail && parentName.length < 2) return { error: "Veli adı soyadı gerekli" };
+  const branch = await db.branch.findFirst({ where: { id: data.branchId, clubId: user.clubId } });
+  if (!branch) return { error: "Şube seçin" };
+  const group = data.groupId ? await db.trainingGroup.findFirst({ where: { id: data.groupId, branchId: branch.id } }) : null;
+  if (parentEmail) {
+    const existing = await db.user.findUnique({ where: { email: parentEmail } });
+    if (existing && (existing.clubId !== user.clubId || existing.role !== "PARENT")) return { error: "Bu e-posta başka bir hesapta (yönetici/antrenör) kullanılıyor" };
+  }
+
+  const password = generateTempPassword();
+  const passwordHash = await hashPassword(password);
+  const result = await db.$transaction(async (tx) => {
+    const member = await tx.member.create({
+      data: {
+        clubId: user.clubId,
+        branchId: branch.id,
+        groupId: group?.id ?? null,
+        firstName: data.firstName.toLocaleUpperCase("tr-TR"),
+        lastName: data.lastName.toLocaleUpperCase("tr-TR"),
+        birthDate: data.birthDate,
+        phone: data.phone || null,
+        startDate: new Date(`${data.startDate}T00:00:00Z`),
+        monthlyFee: feeKurus != null ? fromKurus(feeKurus) : null,
+      },
+    });
+    let parent: NonNullable<NewMemberState["done"]>["parent"];
+    if (parentEmail) {
+      const existing = await tx.user.findUnique({ where: { email: parentEmail } });
+      const p = existing ?? await tx.user.create({
+        data: { clubId: user.clubId, email: parentEmail, name: parentName, phone: parentPhone || null, role: "PARENT", passwordHash, mustChangePassword: true },
+      });
+      await tx.guardian.create({ data: { userId: p.id, memberId: member.id, relation: "Veli" } });
+      parent = { name: p.name, email: p.email, ...(existing ? {} : { password }) };
+    }
+    return { member, parent };
   });
-  redirect(`/panel/uyeler/${member.id}`);
+  revalidatePath("/panel/uyeler");
+  const feeShown = feeKurus != null ? fromKurus(feeKurus) : group ? group.monthlyFee.toString() : null;
+  return { done: { memberId: result.member.id, memberName: `${result.member.firstName} ${result.member.lastName}`, fee: feeShown, parent: result.parent } };
 }
 
 export async function setMemberStatus(memberId: string, status: "ACTIVE" | "PASSIVE") {
