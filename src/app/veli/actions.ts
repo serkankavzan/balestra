@@ -10,7 +10,7 @@ import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
-import { lessonsRequestable } from "@/lib/private-lessons";
+import { canCancelLesson, lessonsRequestable } from "@/lib/private-lessons";
 
 export type PayState = { error?: string };
 
@@ -132,7 +132,7 @@ export async function bookSlot(slotId: string, memberId: string) {
 
 /**
  * Onay bekleyen talep her zaman geri çekilebilir.
- * Onaylı ders en az 24 saat önce iptal edilirse pakete geri döner; daha geç iptal edilemez, yapılmış sayılır.
+ * Onaylı ders en az 12 saat önce iptal edilirse pakete geri döner; daha geç iptal edilemez, yapılmış sayılır.
  */
 export async function cancelBooking(slotId: string) {
   const user = await requireUser(["PARENT"]);
@@ -141,7 +141,7 @@ export async function cancelBooking(slotId: string) {
   });
   const base = `/veli/dersler?sporcu=${slot?.memberId ?? ""}&`;
   if (!slot) redirect(base + "hata=gec");
-  if (slot.status === "CONFIRMED" && slot.startsAt.getTime() - Date.now() < 24 * 3600_000) redirect(base + "hata=gec");
+  if (slot.status === "CONFIRMED" && !canCancelLesson("PARENT", slot.startsAt)) redirect(base + "hata=gec");
   await db.$transaction(async (tx) => {
     await tx.coachSlot.update({ where: { id: slot.id }, data: { status: "OPEN", memberId: null, bookedAt: null, requestedAt: null, lessonUseId: null } });
     if (slot.lessonUseId) await tx.lessonUse.deleteMany({ where: { id: slot.lessonUseId } });

@@ -41,3 +41,16 @@ export const SLOT_STATUS = {
 } as const;
 
 export const statusOf = (s: string) => SLOT_STATUS[s as keyof typeof SLOT_STATUS] ?? SLOT_STATUS.OPEN;
+
+/**
+ * Onaylı özel ders iptal süreleri (Serkan 2026-12-10):
+ * veli ders başlangıcına 12 saat kalana kadar, antrenör 6 saat kalana kadar iptal edebilir; yönetici her zaman.
+ * Süresi geçen ders iptal edilemez, yapılmış sayılır.
+ */
+export const PARENT_CANCEL_HOURS = 12;
+export const TRAINER_CANCEL_HOURS = 6;
+export function canCancelLesson(role: string, startsAt: Date, now = new Date()) {
+  if (role === "ADMIN" || role === "STAFF") return true;
+  const hours = role === "TRAINER" ? TRAINER_CANCEL_HOURS : PARENT_CANCEL_HOURS;
+  return startsAt.getTime() - now.getTime() >= hours * 3600_000;
+}

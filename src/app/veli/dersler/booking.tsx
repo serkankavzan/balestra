@@ -4,6 +4,7 @@ import { dayKey, fmtDay, fmtTime } from "@/lib/events";
 import { bookSlot, cancelBooking } from "../actions";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { coachColor } from "@/lib/coach-color";
+import { PARENT_CANCEL_HOURS } from "@/lib/private-lessons";
 
 type Child = { id: string; firstName: string; branchId: string; left: number };
 
@@ -17,7 +18,7 @@ const MSG: Record<string, [string, string]> = {
   iptal: ["bg-emerald-50 text-emerald-800", "Ders iptal edildi."],
   paket: ["bg-amber-50 text-amber-900", "Pakette kullanılabilir ders kalmadı. Market’ten yeni paket alabilirsiniz."],
   dolu: ["bg-red-50 text-red-700", "Bu saat az önce doldu, başka bir saat seçin."],
-  gec: ["bg-red-50 text-red-700", "Derse 24 saatten az kaldığı için iptal edilemez; ders yapılmış sayılır ve paketten düşer."],
+  gec: ["bg-red-50 text-red-700", "Derse 12 saatten az kaldığı için iptal edilemez; ders yapılmış sayılır ve paketten düşer."],
 };
 
 export async function Booking({ clubId, kids, sp, now }: {
@@ -40,7 +41,7 @@ export async function Booking({ clubId, kids, sp, now }: {
   const days = new Map<string, typeof free>();
   for (const f of free) days.set(dayKey(f.startsAt), [...(days.get(dayKey(f.startsAt)) ?? []), f]);
   const q = (extra: Record<string, string>) => "/veli/dersler?" + new URLSearchParams({ sporcu: child.id, ...extra }).toString();
-  const lateLimit = new Date(now.getTime() + 24 * 3600_000);
+  const lateLimit = new Date(now.getTime() + PARENT_CANCEL_HOURS * 3600_000);
 
   return (
     <section className="space-y-3">
@@ -66,12 +67,12 @@ export async function Booking({ clubId, kids, sp, now }: {
                 <p className="font-semibold">{fmtDay(u.startsAt)} · {fmtTime(u.startsAt) || "00:00"}</p>
                 <p className="text-sm text-slate-600">{u.coach.name} · {u.durationMin} dk</p>
                 <p className="text-sm font-semibold">{(STATUS[u.status] ?? STATUS.CONFIRMED)[1]}</p>
-                {u.status === "CONFIRMED" && u.startsAt <= lateLimit && <p className="text-xs text-slate-500">24 saatten az kaldı, iptal edilemez.</p>}
+                {u.status === "CONFIRMED" && u.startsAt <= lateLimit && <p className="text-xs text-slate-500">{PARENT_CANCEL_HOURS} saatten az kaldı, iptal edilemez; ders yapılmış sayılır.</p>}
                 {u.lessonNote && <p className="mt-2 whitespace-pre-line rounded-lg bg-white p-2 text-sm text-slate-700 ring-1 ring-violet-200">📝 <b>Ders Hakkında:</b> {u.lessonNote}</p>}
               </div>
               {(u.status === "REQUESTED" || u.startsAt > lateLimit) && (
                 <form action={cancelBooking.bind(null, u.id)}>
-                  <button className="h-10 rounded-lg bg-white px-3 text-sm text-slate-600 ring-1 ring-slate-200">{u.status === "REQUESTED" ? "Vazgeç" : "İptal"}</button>
+                  <button className="flex h-10 items-center gap-1 rounded-lg bg-white px-3 text-sm font-semibold text-red-700 ring-1 ring-red-200">✕ {u.status === "REQUESTED" ? "Vazgeç" : "İptal"}</button>
                 </form>
               )}
             </div>
@@ -112,7 +113,7 @@ export async function Booking({ clubId, kids, sp, now }: {
               </div>
             </div>
           ))}
-          {free.length > 0 && <p className="text-xs text-slate-500">Saate dokununca talep gönderilir, hoca onaylayınca paketten 1 ders düşer. Onaylı dersi en geç 24 saat önce iptal edebilirsiniz; daha geç iptal edilmeyen ders yapılmış sayılır.</p>}
+          {free.length > 0 && <p className="text-xs text-slate-500">Saate dokununca talep gönderilir, hoca onaylayınca paketten 1 ders düşer. Onaylı dersi en geç 12 saat önce iptal edebilirsiniz; daha geç iptal edilmeyen ders yapılmış sayılır.</p>}
         </div>
       )}
     </section>

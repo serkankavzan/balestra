@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { fmtDay, fmtTime } from "@/lib/events";
 import { DAYS, parseDateInput, todayTR } from "@/lib/profile";
-import { statusOf } from "@/lib/private-lessons";
+import { canCancelLesson, statusOf, TRAINER_CANCEL_HOURS } from "@/lib/private-lessons";
 import { coachColor } from "@/lib/coach-color";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
@@ -32,6 +32,7 @@ const MSG: Record<string, [string, string]> = {
   h_tamam: ["bg-red-50 text-red-700", "Ders saati başlamadan tamamlandı denemez."],
   not: ["bg-emerald-50 text-emerald-800", "✓ Gönderildi. Ders notu velinin hesabında görünüyor."],
   h_not: ["bg-red-50 text-red-700", "Not yalnızca onaylı derslere yazılabilir."],
+  h_gec: ["bg-red-50 text-red-700", "Derse 6 saatten az kaldı, antrenör iptal edemez. Yönetici iptal edebilir."],
 };
 
 export default async function PrivateLessonsPage({ searchParams }: PageProps<"/panel/ozel-ders">) {
@@ -260,9 +261,11 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                   <SubmitButton pendingText="Kaydediliyor…" className="h-12 w-full rounded-xl bg-violet-600 font-semibold text-white">Notu Kaydet ve Veliye Gönder</SubmitButton>
                 </form>
               )}
-              {!past && sel.status === "CONFIRMED" && (
+              {sel.status === "CONFIRMED" && !sel.completedAt && (canCancelLesson(user.role, sel.startsAt, now) ? (
                 <form action={cancelLesson.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-5 font-semibold text-red-700 ring-1 ring-red-300">Dersi iptal et (ders pakete geri döner)</button></form>
-              )}
+              ) : !past && (
+                <p className="text-sm text-slate-500">Derse {TRAINER_CANCEL_HOURS} saatten az kaldığı için antrenör iptal edemez. İptal gerekiyorsa yöneticiye haber verin.</p>
+              ))}
             </div>
           );
         })()}

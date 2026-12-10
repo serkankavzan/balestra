@@ -1,5 +1,6 @@
 "use server";
 
+import { canCancelLesson } from "@/lib/private-lessons";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -120,7 +121,10 @@ export async function assignSlot(slotId: string, formData: FormData) {
 
 /** Onaylı dersi iptal eder (kulüp tarafı): ders pakete geri döner, saat boşalır. */
 export async function cancelLesson(slotId: string, formData: FormData) {
-  const { slot } = await slotFor(slotId);
+  const { user, slot } = await slotFor(slotId);
+  if (slot && slot.status === "CONFIRMED" && !canCancelLesson(user.role, slot.startsAt)) {
+    redirect(back(formData, { hata: "gec" }));
+  }
   if (slot && slot.status === "CONFIRMED") {
     await db.$transaction(async (tx) => {
       await tx.coachSlot.update({ where: { id: slot.id }, data: { status: "OPEN", memberId: null, bookedAt: null, requestedAt: null, lessonUseId: null } });
