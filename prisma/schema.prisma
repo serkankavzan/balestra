@@ -392,6 +392,8 @@ model CoachSlot {
   completedAt  DateTime?
   lessonNote   String?
   lessonNoteAt DateTime?
+  /// Veli notu okuyup "Okudum" dediği an; boşsa not veli ekranında sabit durur
+  noteReadAt   DateTime?
   createdAt   DateTime   @default(now())
 
   @@unique([coachId, startsAt])

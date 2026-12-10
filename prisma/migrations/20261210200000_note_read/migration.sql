@@ -1,0 +1,1 @@
+ALTER TABLE "CoachSlot" ADD COLUMN "noteReadAt" TIMESTAMP(3);

@@ -135,3 +135,15 @@ export async function cancelBooking(slotId: string) {
   });
   redirect(base + "iptal=1");
 }
+
+/** Veli hocanın ders notunu okudu: not "Ders Notları" arşivine geçer. */
+export async function markNoteRead(slotId: string) {
+  const user = await requireUser(["PARENT"]);
+  await db.coachSlot.updateMany({
+    where: { id: slotId, lessonNote: { not: null }, noteReadAt: null, member: { guardians: { some: { userId: user.id } } } },
+    data: { noteReadAt: new Date() },
+  });
+  revalidatePath("/veli");
+  revalidatePath("/veli/dersler");
+  redirect("/veli/dersler#notlar");
+}

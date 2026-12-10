@@ -27,6 +27,7 @@ export default async function ParentHome() {
   const invoices = children.flatMap((c) => c.invoices);
   const overdue = invoices.filter((i) => isOverdue(i, now));
   const overdueSum = overdue.reduce((t, i) => t + toKurus(i.amount), 0);
+  const unreadNotes = await db.coachSlot.count({ where: { memberId: { in: children.map((c) => c.id) }, lessonNote: { not: null }, noteReadAt: null } });
   const lessonsLeft = children.reduce((n, c) => n + c.lessonPackages.reduce((m, p) => m + remaining(p), 0), 0);
   return (
     <div className="space-y-4">
@@ -48,12 +49,18 @@ export default async function ParentHome() {
           <span className="flex-1"><b className="block">Geciken ödeme: {tl(overdueSum)}</b><span className="text-sm">Bakiye durumunu görmek için dokunun</span></span>
         </a>
       )}
+      {unreadNotes > 0 && (
+        <a href="/veli/dersler" className="flex items-center gap-3 rounded-2xl border-2 border-violet-500 bg-violet-50 p-4 text-violet-900">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-600 text-xl text-white">📝</span>
+          <span className="flex-1"><b className="block">Hocadan {unreadNotes > 1 ? `${unreadNotes} yeni ders notu` : "yeni ders notu"} var</b><span className="text-sm">Okumak için dokunun</span></span>
+        </a>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <ActionTile href="/veli/profil" title="Profil" hint="Sporcu ve hesap bilgileri" color="slate" icon={Icons.user} />
         <ActionTile href="/veli/bakiye" title="Bakiye Durumu" hint={overdue.length ? "Geciken ödeme var!" : invoices.length ? "Bu ay ödenecekler" : "Borcunuz yok"}
           badge={overdue.length ? `! ${tl(overdueSum)}` : undefined} color={overdue.length ? "red" : "blue"} icon={overdue.length ? Icons.alert : Icons.cash} />
         <ActionTile href="/veli/program" title="Ders Programı" hint="Haftalık antrenmanlar" color="teal" icon={Icons.calendar} />
-        <ActionTile href="/veli/dersler" title="Özel Dersler" hint="Ders talep et, kalan dersler" badge={lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
+        <ActionTile href="/veli/dersler" title="Özel Dersler" hint={unreadNotes ? "Yeni ders notu var!" : "Ders talep et, kalan dersler"} badge={unreadNotes ? `📝 ${unreadNotes}` : lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
         <ActionTile href="/veli/takvim" title="Takvim" hint="Müsabakalar, katılıyorum" color="amber" icon={Icons.calendar} />
         <ActionTile href="/veli/market" title="Fiyat Listesi" hint="Kıyafet, ekipman, sipariş" color="teal" icon={Icons.cart} />
         <ActionTile href="/veli/odemeler" title="Ödeme Yap" hint="Kartla öde" badge={invoices.length ? String(invoices.length) : undefined} color="green" icon={Icons.cash} />

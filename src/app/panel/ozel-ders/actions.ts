@@ -247,7 +247,13 @@ export async function saveLessonNote(slotId: string, formData: FormData) {
   const note = String(formData.get("lessonNote") ?? "").trim().slice(0, 2000);
   await db.coachSlot.update({
     where: { id: slot.id },
-    data: { lessonNote: note || null, lessonNoteAt: note ? new Date() : null, completedAt: slot.completedAt ?? new Date() },
+    data: {
+      lessonNote: note || null,
+      lessonNoteAt: note ? new Date() : null,
+      completedAt: slot.completedAt ?? new Date(),
+      // Not değiştiyse veliye yeniden "yeni not" olarak gösterilir
+      ...(note !== (slot.lessonNote ?? "") ? { noteReadAt: null } : {}),
+    },
   });
   revalidatePath("/veli/dersler");
   redirect(back(formData, { ok: "not" }));
