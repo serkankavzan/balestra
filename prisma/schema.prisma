@@ -211,6 +211,8 @@ model Invoice {
   /// Luca e-Arşiv Excel'ine aktarıldığında verilen ilişki numarası (ör. BAL2027000000001)
   lucaNo         String?    @unique
   lucaExportedAt DateTime?
+  /// Fatura durumu: null = bekliyor, LATER = sonra kesilecek, SKIP = kesilmeyecek
+  lucaStatus     String?
   createdAt   DateTime      @default(now())
 
   @@unique([memberId, type, period])

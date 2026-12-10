@@ -91,7 +91,7 @@ export default async function Dashboard() {
           title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/faturalar" color="orange" icon={Icons.tag}
-            title="Aylık Fatura" hint="Ödenenleri Luca e-Arşiv'e aktar" />
+            title="Fatura Kes" hint="Ödenenleri seç, Luca e-Arşiv Excel'i" />
         )}
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
