@@ -6,6 +6,7 @@ import { fmtDay, fmtTime } from "@/lib/events";
 import { DAYS, parseDateInput, todayTR } from "@/lib/profile";
 import { statusOf } from "@/lib/private-lessons";
 import { coachColor } from "@/lib/coach-color";
+import { SubmitButton } from "@/components/submit-button";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { WeekCalendar, trMinutes } from "./calendar";
 import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
@@ -28,7 +29,7 @@ const MSG: Record<string, [string, string]> = {
   h_paketac: ["bg-red-50 text-red-700", "Sporcu ve paket seçin."],
   tamam: ["bg-emerald-50 text-emerald-800", "✓ Ders tamamlandı. Şimdi \"Ders Hakkında\" notunu yazabilirsiniz."],
   h_tamam: ["bg-red-50 text-red-700", "Ders saati başlamadan tamamlandı denemez."],
-  not: ["bg-emerald-50 text-emerald-800", "✓ Ders notu kaydedildi, veli hesabında görünüyor."],
+  not: ["bg-emerald-50 text-emerald-800", "✓ Gönderildi. Ders notu velinin hesabında görünüyor."],
   h_not: ["bg-red-50 text-red-700", "Not yalnızca onaylı derslere yazılabilir."],
 };
 
@@ -114,6 +115,11 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         </p>
         </div>
       </div>
+      {msgKey === "not" && (
+        <div role="status" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-md rounded-2xl bg-emerald-600 p-4 text-center text-lg font-bold text-white shadow-2xl">
+          ✓ Gönderildi · ders notu veliye iletildi
+        </div>
+      )}
       {s("eklendi") && <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">✓ {s("eklendi")} boş saat açıldı.</p>}
       {msgKey === "atandi" && s("n") ? (
         <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800">
@@ -202,7 +208,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           const m0 = trMinutes(sel.startsAt);
           const t = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
           return (
-            <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl space-y-3 rounded-t-3xl border-t-8 bg-white p-5 shadow-[0_-10px_40px_rgba(0,0,0,0.35)]" style={{ borderColor: coachColor(sel.coach) }}>
+            <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[85dvh] max-w-3xl space-y-3 overflow-y-auto rounded-t-3xl border-t-8 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,0.35)]" style={{ borderColor: coachColor(sel.coach) }}>
               <div className="flex items-start gap-3">
                 <CoachAvatar coach={sel.coach} size={52} />
                 <div className="flex-1">
@@ -242,7 +248,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
               {past && sel.status === "CONFIRMED" && sel.memberId && !sel.completedAt && (
                 <form action={completeLesson.bind(null, sel.id)}>
                   {back}
-                  <button className="h-14 w-full rounded-2xl bg-emerald-600 text-lg font-bold text-white">✓ Ders Tamamlandı</button>
+                  <SubmitButton pendingText="Kaydediliyor…" className="h-14 w-full rounded-2xl bg-emerald-600 text-lg font-bold text-white">✓ Ders Tamamlandı</SubmitButton>
                 </form>
               )}
               {sel.status === "CONFIRMED" && sel.memberId && sel.completedAt && (
@@ -255,7 +261,8 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                   </label>
                   <textarea name="lessonNote" defaultValue={sel.lessonNote ?? ""} rows={3} maxLength={2000} autoFocus={s("ok") === "tamam"}
                     placeholder="Bugün neler çalıştık, nelere dikkat etmeli, bir sonraki derse kadar ne yapmalı…" className="input min-h-24 w-full py-2" />
-                  <button className="h-11 w-full rounded-xl bg-violet-600 font-semibold text-white">Notu Kaydet ve Veliye Gönder</button>
+                  {s("hata") === "not" && <p className="text-sm font-medium text-red-700">Not kaydedilemedi. Sayfayı yenileyip tekrar deneyin.</p>}
+                  <SubmitButton pendingText="Kaydediliyor…" className="h-12 w-full rounded-xl bg-violet-600 font-semibold text-white">Notu Kaydet ve Veliye Gönder</SubmitButton>
                 </form>
               )}
               {!past && sel.status === "CONFIRMED" && (
