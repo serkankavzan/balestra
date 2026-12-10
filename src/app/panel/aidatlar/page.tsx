@@ -53,6 +53,13 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
     db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, include: { branch: true, group: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
   ]);
   const noFee = active.filter((m) => m.monthlyFee == null);
+  // Seçilen ayın aidatı zaten yazılmış sporcular (Toplu Borç'ta soluk gösterilir): "fatura" = faturası da kesildi
+  const chargedRows = await db.invoice.findMany({
+    where: { clubId: user.clubId, type: "AİDAT", period: { in: months.map((m) => m.value) }, status: { not: "CANCELLED" } },
+    select: { memberId: true, period: true, lucaExportedAt: true },
+  });
+  const charged: Record<string, Record<string, "borc" | "fatura">> = {};
+  for (const r of chargedRows) (charged[r.period!] ??= {})[r.memberId] = r.lucaExportedAt ? "fatura" : "borc";
   const dueDefault = new Date(today.getTime() + 14 * 86_400_000).toISOString().slice(0, 10);
 
   return (
@@ -77,6 +84,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
           months={months}
           defaultMonth={defaultMonth}
           defaultDue={dueDefault}
+          charged={charged}
         />
         {noFee.length > 0 && (
           <details className="rounded-xl bg-amber-50 p-3">
