@@ -1,3 +1,4 @@
+import { lessonCount } from "@/lib/lessons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -56,6 +57,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         orderBy: { firstName: "asc" },
       })
     : [];
+  const packagedInvoices = new Set(member.lessonPackages.map((p) => p.invoiceId).filter(Boolean));
+  const lessonInvoices = member.invoices.filter((i) => i.type === "ÖZEL DERS" && i.status !== "CANCELLED" && !packagedInvoices.has(i.id));
   const balance = (await memberBalances(user.clubId, [member.id])).get(member.id)?.balance ?? 0;
   return (
     <div className="space-y-6">
@@ -214,6 +217,23 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <h2 className="text-lg font-semibold">Özel Ders Paketleri</h2>
             <a href="/panel/ozel-ders" className="rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white">Özel Ders Takvimi ›</a>
           </div>
+          {lessonInvoices.map((inv) => {
+            const n = lessonCount(inv.description ?? "") ?? 10;
+            return inv.status === "PAID" ? (
+              <form key={inv.id} action={openLessonPackage} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3">
+                <input type="hidden" name="memberId" value={member.id} />
+                <input type="hidden" name="invoiceId" value={inv.id} />
+                <input type="hidden" name="size" value={n} />
+                <input type="hidden" name="back" value={`/panel/uyeler/${member.id}#ozel-ders`} />
+                <span className="text-sm text-emerald-900"><b>Ödemesi alındı:</b> {inv.description ?? "Özel ders"} ({money(Number(inv.amount))}). Paket henüz açılmadı, veli ve antrenör görmüyor.</span>
+                <button className="btn-primary h-11 rounded-xl px-5">{n} Derslik Paketi Aç</button>
+              </form>
+            ) : (
+              <p key={inv.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <b>Ödeme bekleniyor:</b> {inv.description ?? "Özel ders"} ({money(Number(inv.amount))}). Ödeme alınınca burada &quot;Paketi Aç&quot; çıkar.
+              </p>
+            );
+          })}
           <form action={openLessonPackage} className="flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-3">
             <input type="hidden" name="memberId" value={member.id} />
             <input type="hidden" name="back" value={`/panel/uyeler/${member.id}#ozel-ders`} />

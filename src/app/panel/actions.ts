@@ -7,7 +7,6 @@ import { db } from "@/lib/db";
 import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROLES, trainerScope } from "@/lib/auth";
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
-import { createLessonPackage } from "@/lib/lessons";
 import { recordManualPayment } from "@/lib/payments/service";
 import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
 
@@ -257,7 +256,7 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
     if (exists) return { error: `${periodLabel(d.period!)} aidatı bu sporcu için zaten var.` };
   }
 
-  const invoice = await db.invoice.create({
+  await db.invoice.create({
     data: {
       clubId: user.clubId,
       memberId: member.id,
@@ -271,9 +270,7 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
       dueDate: new Date(`${d.dueDate}T00:00:00Z`),
     },
   });
-  if (d.category === "OZEL_DERS" && d.item) {
-    await createLessonPackage({ clubId: user.clubId, memberId: member.id, itemName: d.item, quantity: d.quantity, invoiceId: invoice.id });
-  }
+  // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
   revalidatePath(`/panel/uyeler/${member.id}`);
   revalidatePath("/panel/borc-ekle");
   revalidatePath("/panel");

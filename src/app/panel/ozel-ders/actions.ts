@@ -141,10 +141,16 @@ export async function openLessonPackage(formData: FormData) {
   const user = await requireUser(STAFF_ROLES);
   const memberId = String(formData.get("memberId") ?? "");
   const size = Math.round(Number(formData.get("size") ?? 0));
+  const invoiceId = String(formData.get("invoiceId") ?? "") || null;
   const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
   if (!member || !(size > 0 && size <= 100)) redirect(back(formData, { hata: "paketac" }));
+  // Ödemesi alınmış özel ders borcuna bağlı açılıyorsa: borç bu sporcunun olmalı ve daha önce paket açılmamış olmalı
+  const invoice = invoiceId
+    ? await db.invoice.findFirst({ where: { id: invoiceId, memberId: member.id, type: "ÖZEL DERS", status: "PAID" } })
+    : null;
+  if (invoiceId && (!invoice || (await db.lessonPackage.count({ where: { invoiceId } })) > 0)) redirect(back(formData, { hata: "paketac" }));
   await db.lessonPackage.create({
-    data: { clubId: user.clubId, memberId: member.id, name: `${size} Derslik Özel Ders Paketi`, total: size },
+    data: { clubId: user.clubId, memberId: member.id, name: `${size} Derslik Özel Ders Paketi`, total: size, invoiceId: invoice?.id ?? null },
   });
   revalidatePath(`/panel/uyeler/${member.id}`);
   redirect(back(formData, { ok: "paket" }));

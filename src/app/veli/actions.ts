@@ -8,7 +8,6 @@ import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
-import { createLessonPackage } from "@/lib/lessons";
 import { lessonsRequestable } from "@/lib/private-lessons";
 
 export type PayState = { error?: string };
@@ -61,9 +60,7 @@ export async function buyItem(_prev: BuyState, formData: FormData): Promise<BuyS
     },
   });
 
-  if (cat.key === "OZEL_DERS") {
-    await createLessonPackage({ clubId: user.clubId, memberId: member.id, itemName: item.name, quantity, invoiceId: invoice.id });
-  }
+  // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "127.0.0.1";
