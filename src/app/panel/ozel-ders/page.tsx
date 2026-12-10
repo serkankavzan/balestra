@@ -9,7 +9,7 @@ import { coachColor } from "@/lib/coach-color";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
 import { CoachAvatar } from "@/components/coach-avatar";
-import { WeekCalendar, trMinutes } from "./calendar";
+import { MonthCalendar, WeekCalendar, trMinutes } from "./calendar";
 import { addPastLesson, approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
@@ -47,11 +47,16 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
   const today = todayTR();
   // Google Takvim gibi: Gün / 3 Gün / Hafta. Antrenör telefonda 3 günle açar, yönetici haftayla.
   const g = s("gorunum");
-  const view: "gun" | "3gun" | "hafta" = g === "gun" || g === "3gun" || g === "hafta" ? g : scope ? "3gun" : "hafta";
+  const view: "gun" | "3gun" | "hafta" | "ay" = g === "gun" || g === "3gun" || g === "hafta" || g === "ay" ? g : scope ? "3gun" : "hafta";
   const dayView = view === "gun";
+  const monthView = view === "ay";
   const anchor = parseDateInput(s("hafta")) ?? today;
-  const weekStart = view === "hafta" ? new Date(anchor.getTime() - ((anchor.getUTCDay() + 6) % 7) * DAY_MS) : anchor;
-  const span = view === "gun" ? 1 : view === "3gun" ? 3 : 7;
+  const monthStart = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1));
+  const nextMonth = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 1));
+  const prevMonth = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() - 1, 1));
+  const mondayOf = (d: Date) => new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY_MS);
+  const weekStart = view === "hafta" ? mondayOf(anchor) : monthView ? mondayOf(monthStart) : anchor;
+  const span = view === "gun" ? 1 : view === "3gun" ? 3 : view === "hafta" ? 7 : Math.ceil((nextMonth.getTime() - weekStart.getTime()) / DAY_MS / 7) * 7;
   const ymd = (d: Date) => d.toISOString().slice(0, 10);
   const from = new Date(`${ymd(weekStart)}T00:00:00+03:00`);
   const to = new Date(from.getTime() + span * DAY_MS);
@@ -99,7 +104,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
     : [];
 
   const q = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(coachFilter && isStaff ? { hoca: coachFilter } : {}), hafta: ymd(weekStart), gorunum: view, ...extra });
+    const p = new URLSearchParams({ ...(coachFilter && isStaff ? { hoca: coachFilter } : {}), hafta: ymd(monthView ? monthStart : weekStart), gorunum: view, ...extra });
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
     return "/panel/ozel-ders?" + p.toString();
   };
@@ -112,6 +117,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
     const a = days[0], b = days[days.length - 1];
     const f = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("tr-TR", { timeZone: "UTC", ...o });
     if (dayView) return f(a, { day: "numeric", month: "long", weekday: "long" });
+    if (monthView) return f(monthStart, { month: "long", year: "numeric" });
     return a.getUTCMonth() === b.getUTCMonth() ? f(a, { month: "long", year: "numeric" }) : `${f(a, { month: "short" })} – ${f(b, { month: "short", year: "numeric" })}`;
   })();
   const back = <input type="hidden" name="back" value={backUrl} />;
@@ -276,18 +282,30 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
           <div className="flex flex-wrap items-center gap-2 rounded-t-2xl border-b border-slate-200 px-3 py-2">
             <Link href={q({ hafta: ymd(today), slot: "" })} className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-slate-300 hover:bg-slate-50">Bugün</Link>
-            <Link href={q({ hafta: ymd(new Date(weekStart.getTime() - span * DAY_MS)), slot: "" })} aria-label="Önceki"
+            <Link href={q({ hafta: ymd(monthView ? prevMonth : new Date(weekStart.getTime() - span * DAY_MS)), slot: "" })} aria-label="Önceki"
               className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-slate-600 hover:bg-slate-100">‹</Link>
-            <Link href={q({ hafta: ymd(new Date(weekStart.getTime() + span * DAY_MS)), slot: "" })} aria-label="Sonraki"
+            <Link href={q({ hafta: ymd(monthView ? nextMonth : new Date(weekStart.getTime() + span * DAY_MS)), slot: "" })} aria-label="Sonraki"
               className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-slate-600 hover:bg-slate-100">›</Link>
             <b className="flex-1 whitespace-nowrap text-base text-slate-800 sm:text-lg">{monthTitle}</b>
             <div className="flex rounded-full bg-slate-100 p-1">
-              {([["gun", "Gün"], ["3gun", "3 Gün"], ["hafta", "Hafta"]] as const).map(([k, l]) => (
+              {([["gun", "Gün"], ["3gun", "3 Gün"], ["hafta", "Hafta"], ["ay", "Ay"]] as const).map(([k, l]) => (
                 <Link key={k} href={q({ gorunum: k, slot: "" })}
                   className={`rounded-full px-3 py-1.5 text-sm font-semibold ${view === k ? "bg-white text-violet-700 shadow-sm" : "text-slate-600"}`}>{l}</Link>
               ))}
             </div>
           </div>
+          {monthView ? (
+            <MonthCalendar
+              days={days.map((d) => ({ ymd: ymd(d), num: d.getUTCDate() }))}
+              month={monthStart.getUTCMonth()}
+              slots={slots}
+              todayYmd={ymd(today)}
+              href={(id) => q({ slot: id })}
+              dayHref={(d) => q({ gorunum: "gun", hafta: d, slot: "" })}
+              selected={sel?.id}
+              showCoach={showCoach}
+            />
+          ) : (
           <WeekCalendar
             days={days.map((d) => ({ ymd: ymd(d), wd: DAYS[(d.getUTCDay() + 6) % 7].short, num: d.getUTCDate() }))}
             slots={slots}
@@ -298,6 +316,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
             showCoach={showCoach}
             rowPx={view === "hafta" ? 34 : 44}
           />
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-b-2xl border-t border-slate-200 px-3 py-2 text-xs text-slate-600">
             <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm outline-1 outline-dashed outline-slate-400" />Boş saat</span>
             <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-sm" style={{ background: "repeating-linear-gradient(45deg,#fef3c7,#fef3c7 3px,#fbbf24 3px,#fbbf24 6px)" }} />Onay bekliyor</span>

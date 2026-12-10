@@ -133,3 +133,62 @@ export function WeekCalendar({ days, slots, todayYmd, nowMin, href, selected, sh
     </div>
   );
 }
+
+/** Aylık görünüm (Google Takvim "Ay"): her günde dersler küçük satırlar halinde; güne dokununca Gün görünümü açılır. */
+export function MonthCalendar({ days, month, slots, todayYmd, href, dayHref, selected, showCoach }: {
+  days: { ymd: string; num: number }[];
+  /** Gösterilen ayın 0–11 numarası; diğer aylara taşan günler soluk */
+  month: number;
+  slots: CalSlot[];
+  todayYmd: string;
+  href: (slotId: string) => string;
+  dayHref: (ymd: string) => string;
+  selected?: string;
+  showCoach: boolean;
+}) {
+  const byDay = new Map<string, CalSlot[]>();
+  for (const s of slots) byDay.set(trDay(s.startsAt), [...(byDay.get(trDay(s.startsAt)) ?? []), s]);
+  const WD = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+  return (
+    <div>
+      <div className="grid grid-cols-7 border-b border-slate-200 text-center text-xs font-semibold uppercase text-slate-500">
+        {WD.map((w) => <div key={w} className="py-2">{w}</div>)}
+      </div>
+      <div className="grid grid-cols-7">
+        {days.map((d) => {
+          const list = (byDay.get(d.ymd) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+          const lessons = list.filter((s) => s.status !== "OPEN");
+          const free = list.length - lessons.length;
+          const inMonth = Number(d.ymd.slice(5, 7)) - 1 === month;
+          const isToday = d.ymd === todayYmd;
+          const MAX = 4;
+          return (
+            <div key={d.ymd} className={`min-h-24 border-b border-r border-slate-100 p-1 sm:min-h-28 ${inMonth ? "" : "bg-slate-50/70"}`}>
+              <Link href={dayHref(d.ymd)} className={`mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${isToday ? "bg-violet-600 text-white" : inMonth ? "text-slate-800 hover:bg-slate-100" : "text-slate-400"}`}>
+                {d.num}
+              </Link>
+              <div className="space-y-0.5">
+                {lessons.slice(0, MAX).map((s) => {
+                  const col = coachColor(s.coach);
+                  const done = !!s.completedAt;
+                  const req = s.status === "REQUESTED";
+                  const who = s.member ? `${s.member.firstName} ${s.member.lastName[0] ?? ""}.` : "";
+                  return (
+                    <Link key={s.id} href={href(s.id)} title={`${hhmm(trMinutes(s.startsAt))} ${who} · ${s.coach.name}`}
+                      className={`flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] leading-tight ${selected === s.id ? "ring-2 ring-slate-900" : ""}`}
+                      style={req ? { background: "#fef3c7", color: "#78350f", boxShadow: "inset 0 0 0 1px #fbbf24" } : { background: done ? "#047857" : col, color: "white" }}>
+                      <b className="shrink-0">{hhmm(trMinutes(s.startsAt))}</b>
+                      <span className="hidden truncate sm:inline">{who}{showCoach && !who ? s.coach.name : ""}</span>
+                    </Link>
+                  );
+                })}
+                {lessons.length > MAX && <Link href={dayHref(d.ymd)} className="block px-1 text-[11px] font-semibold text-slate-500">+{lessons.length - MAX} ders daha</Link>}
+                {free > 0 && <Link href={dayHref(d.ymd)} className="block truncate rounded px-1 text-[11px] text-slate-500 outline-1 outline-dashed outline-slate-300">{free} boş<span className="hidden sm:inline"> saat</span></Link>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
