@@ -38,7 +38,6 @@ export default async function Dashboard() {
 
   const rest = (l: { amount: Parameters<typeof toKurus>[0]; paidPart: Parameters<typeof toKurus>[0] }[]) => l.reduce((t, o) => t + toKurus(o.amount) - toKurus(o.paidPart), 0);
   const openTotal = money(fromKurus(rest(open)));
-  const overdueTotal = money(fromKurus(rest(overdue)));
   const collectedTotal = money(fromKurus(sumKurus(collected.map((c) => c.amount))));
 
   return (
@@ -78,8 +77,6 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ActionTile href="/panel/tahsilat" color="green" icon={Icons.cash}
           title="Tahsilat Gir" hint="Bankadan / elden gelen ödemeyi işle" badge={`${open.length} açık`} />
-        <ActionTile href="/panel/aidatlar?durum=gecikmis" color="red" icon={Icons.alert}
-          title="Gecikenler" hint={overdue.length ? `Toplam ${overdueTotal}` : "Gecikmiş borç yok"} badge={String(overdue.length)} />
         <ActionTile href="/panel/aidatlar#aidat-olustur" color="blue" icon={Icons.calendar}
           title="Toplu Aidat / Harcırah" hint="Herkese, şubeye, gruba ya da seçilenlere" />
         <ActionTile href="/panel/borc-ekle" color="amber" icon={Icons.plus}
