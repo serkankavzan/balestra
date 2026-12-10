@@ -36,12 +36,12 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
   ]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <div className="flex items-center gap-4">
         {coach && <CoachAvatar coach={coach} size={56} />}
         <div>
           <p className="text-sm text-slate-500">Hoş geldin, {user.name}{coach?.branch ? ` · ${coach.branch.name}` : ""}</p>
-          <h1 className="text-2xl font-bold">Ne yapmak istiyorsun?</h1>
+          <h1 className="text-xl font-bold">Ne yapmak istiyorsun?</h1>
         </div>
       </div>
 
@@ -62,25 +62,25 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
+      <div className="grid grid-cols-3 gap-2">
+        <ActionTile compact href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
           title="Özel Dersler" hint={toComplete ? `${toComplete} ders "Tamamlandı" ve not bekliyor` : requests ? "Onay bekleyen ders talepleri var" : "Takvimim, talepler, boş saat aç"}
           badge={requests ? `${requests} talep` : toComplete ? `${toComplete} not` : undefined} />
-        <ActionTile href="/panel/yoklama" color="green" icon={Icons.check}
+        <ActionTile compact href="/panel/yoklama" color="green" icon={Icons.check}
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
-        <ActionTile href="/panel/gruplar" color="teal" icon={Icons.calendar}
+        <ActionTile compact href="/panel/gruplar" color="teal" icon={Icons.calendar}
           title="Ders Programı" hint="Grupların haftalık antrenman saatleri" />
-        <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
+        <ActionTile compact href="/panel/takvim" color="blue" icon={Icons.calendar}
           title="Takvim" hint="FIE, TEF, Sabre Circuit, EFC ve derslerim" />
-        <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
+        <ActionTile compact href="/panel/uyeler" color="slate" icon={Icons.users}
           title="Üyeler" hint="Şubemdeki sporcular" badge={String(members)} />
-        <ActionTile href="/panel/musabakalar" color="amber" icon={Icons.trip}
+        <ActionTile compact href="/panel/musabakalar" color="amber" icon={Icons.trip}
           title="Gidilecek Müsabakalar" hint="Katılacak sporcular ve veli telefonları" badge={competitions ? String(competitions) : undefined} />
-        <ActionTile href="/panel/fiyatlar" color="red" icon={Icons.tag}
+        <ActionTile compact href="/panel/fiyatlar" color="red" icon={Icons.tag}
           title="Fiyat ve Stok" hint="Market fiyatları ve stokta kalan adet" />
-        <ActionTile href="https://veri.balestra.com.tr" color="red" icon={Icons.chart}
+        <ActionTile compact href="https://veri.balestra.com.tr" color="red" icon={Icons.chart}
           title="Eskrim Data" hint="Sonuçlar ve istatistikler" />
-        <ActionTile href="/panel/hesabim" color="slate" icon={Icons.user}
+        <ActionTile compact href="/panel/hesabim" color="slate" icon={Icons.user}
           title="Hesabım" hint="Şifre, e-posta, telefon" />
       </div>
     </div>

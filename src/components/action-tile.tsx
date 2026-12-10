@@ -19,6 +19,7 @@ export function ActionTile({
   badge,
   color,
   icon,
+  compact = false,
 }: {
   href: string;
   title: string;
@@ -26,7 +27,24 @@ export function ActionTile({
   badge?: string;
   color: TileColor;
   icon: React.ReactNode;
+  /** Küçük kart: ana sayfalarda üçlü dizilip tek ekrana sığar */
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <Link href={href}
+        className={`group relative flex min-h-28 flex-col justify-between gap-2 rounded-2xl p-3 shadow-sm transition active:scale-[0.98] ${colors[color]}`}>
+        <div className="flex items-start justify-between gap-1">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 [&_svg]:h-5 [&_svg]:w-5">{icon}</span>
+          {badge && <span className="rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-slate-900">{badge}</span>}
+        </div>
+        <div>
+          <p className="text-sm font-bold leading-tight">{title}</p>
+          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/80">{hint}</p>
+        </div>
+      </Link>
+    );
+  }
   return (
     <Link
       href={href}

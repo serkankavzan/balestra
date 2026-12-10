@@ -55,16 +55,16 @@ export default async function ParentHome() {
           <span className="flex-1"><b className="block">Hocadan {unreadNotes > 1 ? `${unreadNotes} yeni ders notu` : "yeni ders notu"} var</b><span className="text-sm">Okumak için dokunun</span></span>
         </a>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <ActionTile href="/veli/profil" title="Profil" hint="Sporcu ve hesap bilgileri" color="slate" icon={Icons.user} />
-        <ActionTile href="/veli/bakiye" title="Bakiye Durumu" hint={overdue.length ? "Geciken ödeme var!" : invoices.length ? "Bu ay ödenecekler" : "Borcunuz yok"}
+      <div className="grid grid-cols-3 gap-2">
+        <ActionTile compact href="/veli/profil" title="Profil" hint="Sporcu ve hesap bilgileri" color="slate" icon={Icons.user} />
+        <ActionTile compact href="/veli/bakiye" title="Bakiye Durumu" hint={overdue.length ? "Geciken ödeme var!" : invoices.length ? "Bu ay ödenecekler" : "Borcunuz yok"}
           badge={overdue.length ? `! ${tl(overdueSum)}` : undefined} color={overdue.length ? "red" : "blue"} icon={overdue.length ? Icons.alert : Icons.cash} />
-        <ActionTile href="/veli/program" title="Ders Programı" hint="Haftalık antrenmanlar" color="teal" icon={Icons.calendar} />
-        <ActionTile href="/veli/dersler" title="Özel Dersler" hint={unreadNotes ? "Yeni ders notu var!" : "Ders talep et, kalan dersler"} badge={unreadNotes ? `📝 ${unreadNotes}` : lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
-        <ActionTile href="/veli/takvim" title="Takvim" hint="Müsabakalar, katılıyorum" color="amber" icon={Icons.calendar} />
-        <ActionTile href="/veli/market" title="Fiyat Listesi" hint="Kıyafet, ekipman, sipariş" color="teal" icon={Icons.cart} />
-        <ActionTile href="/veli/odemeler" title="Ödeme Yap" hint="Kartla öde" badge={invoices.length ? String(invoices.length) : undefined} color="green" icon={Icons.cash} />
-        <ActionTile href="https://veri.balestra.com.tr" title="Eskrim Data" hint="Sonuçlar ve istatistikler" color="red" icon={Icons.chart} />
+        <ActionTile compact href="/veli/program" title="Ders Programı" hint="Haftalık antrenmanlar" color="teal" icon={Icons.calendar} />
+        <ActionTile compact href="/veli/dersler" title="Özel Dersler" hint={unreadNotes ? "Yeni ders notu var!" : "Ders talep et, kalan dersler"} badge={unreadNotes ? `📝 ${unreadNotes}` : lessonsLeft ? `${lessonsLeft} ders` : undefined} color="violet" icon={Icons.lesson} />
+        <ActionTile compact href="/veli/takvim" title="Takvim" hint="Müsabakalar, katılıyorum" color="amber" icon={Icons.calendar} />
+        <ActionTile compact href="/veli/market" title="Fiyat Listesi" hint="Kıyafet, ekipman, sipariş" color="teal" icon={Icons.cart} />
+        <ActionTile compact href="/veli/odemeler" title="Ödeme Yap" hint="Kartla öde" badge={invoices.length ? String(invoices.length) : undefined} color="green" icon={Icons.cash} />
+        <ActionTile compact href="https://veri.balestra.com.tr" title="Eskrim Data" hint="Sonuçlar ve istatistikler" color="red" icon={Icons.chart} />
       </div>
     </div>
   );
