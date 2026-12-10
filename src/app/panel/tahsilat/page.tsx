@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { memberBalances } from "@/lib/balance";
-import { toKurus } from "@/lib/billing";
+import { overdueCutoff, startOfDayUTC, toKurus } from "@/lib/billing";
 import { fmtDate, money } from "@/components/format";
 import { deleteReceipt } from "../actions";
 import { MemberSearch } from "./member-search";
@@ -26,7 +26,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
   const prefill = { amount: str("tutar"), date: str("tarih"), payer: str("gonderen") };
   const carry = [prefill.amount && `&tutar=${encodeURIComponent(prefill.amount)}`, prefill.date && `&tarih=${prefill.date}`, prefill.payer && `&gonderen=${encodeURIComponent(prefill.payer)}`].filter(Boolean).join("");
 
-  const [members, balances, recent] = await Promise.all([
+  const [members, balances, recent, overdue] = await Promise.all([
     db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, include: { branch: true, group: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
     memberBalances(user.clubId),
     db.payment.findMany({
@@ -34,6 +34,11 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
       include: { member: true, invoices: { select: { amount: true, paidPart: true } }, parts: { select: { amount: true } } },
       orderBy: [{ completedAt: "desc" }, { createdAt: "desc" }],
       take: 40,
+    }),
+    db.invoice.findMany({
+      where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: overdueCutoff(startOfDayUTC(new Date())) }, member: { status: "ACTIVE" } },
+      include: { member: true },
+      orderBy: { dueDate: "asc" },
     }),
   ]);
   const bal = (id: string) => balances.get(id)?.balance ?? 0;
@@ -171,6 +176,28 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
             {recent.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Henüz elle tahsilat girilmedi.</td></tr>}
           </tbody>
         </table>
+      </section>
+
+      <section id="gecikenler" className="card space-y-3">
+        <h2 className="text-lg font-semibold">Gecikenler <span className="text-base font-normal text-slate-500">({overdue.length})</span></h2>
+        {overdue.length === 0 ? (
+          <p className="text-sm text-slate-500">Gecikmiş ödeme yok.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {overdue.map((i) => (
+              <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span>
+                  <Link href={`/panel/uyeler/${i.memberId}`} className="font-medium hover:text-brand-600">{i.member.firstName} {i.member.lastName}</Link>
+                  <span className="block text-xs text-slate-500">{i.description ?? i.type} · son gün {fmtDate(i.dueDate)}</span>
+                </span>
+                <span className="flex items-center gap-3">
+                  <b className="text-rose-700">{tl(toKurus(i.amount) - toKurus(i.paidPart))}</b>
+                  <Link href={`/panel/tahsilat?sporcu=${i.memberId}`} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Tahsil et</Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

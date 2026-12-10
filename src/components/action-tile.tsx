@@ -96,6 +96,7 @@ export const Icons = {
   cart: svg(<><circle {...p} cx="9" cy="20" r="1.5" /><circle {...p} cx="18" cy="20" r="1.5" /><path {...p} d="M2 3h3l3 12h11l2-8H6" /></>),
   tag: svg(<><path {...p} d="M3 12V3h9l9 9-9 9-9-9z" /><circle {...p} cx="7.5" cy="7.5" r="1.5" /></>),
   plus: svg(<path {...p} d="M12 5v14M5 12h14" />),
+  chat: svg(<path {...p} d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z" />),
   user: svg(<><circle {...p} cx="12" cy="8" r="4" /><path {...p} d="M4 21c0-4 4-6 8-6s8 2 8 6" /></>),
   home: svg(<path {...p} d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />),
   search: svg(<><circle {...p} cx="11" cy="11" r="7" /><path {...p} d="M21 21l-5-5" /></>),

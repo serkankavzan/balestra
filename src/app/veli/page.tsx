@@ -1,3 +1,4 @@
+import { WHATSAPP_LABEL, WHATSAPP_NUMBER } from "./whatsapp-button";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -65,6 +66,7 @@ export default async function ParentHome() {
         <ActionTile compact href="/veli/market" title="Fiyat Listesi" hint="Kıyafet, ekipman, sipariş" color="teal" icon={Icons.cart} />
         <ActionTile compact href="/veli/odemeler" title="Ödeme Yap" hint="Kartla öde" badge={invoices.length ? String(invoices.length) : undefined} color="green" icon={Icons.cash} />
         <ActionTile compact href="https://veri.balestra.com.tr" title="Eskrim Data" hint="Sonuçlar ve istatistikler" color="red" icon={Icons.chart} />
+        <ActionTile compact href={`https://wa.me/${WHATSAPP_NUMBER}`} title="WhatsApp" hint={`Kulübe yazın · ${WHATSAPP_LABEL}`} color="darkgreen" icon={Icons.chat} />
       </div>
     </div>
   );

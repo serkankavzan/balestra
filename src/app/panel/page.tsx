@@ -2,8 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { TrainerHome } from "./trainer-home";
-import { fromKurus, overdueCutoff, periodOf, startOfDayUTC, sumKurus, toKurus } from "@/lib/billing";
-import { fmtDate, money } from "@/components/format";
+import { fromKurus, periodOf, startOfDayUTC, sumKurus, toKurus } from "@/lib/billing";
+import { money } from "@/components/format";
 import { ActionTile, Icons } from "@/components/action-tile";
 
 export default async function Dashboard() {
@@ -14,23 +14,12 @@ export default async function Dashboard() {
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
-  const [activeMembers, open, overdue, collected, recent, lessonRequests, notes] = await Promise.all([
+  const [activeMembers, open, collected, lessonRequests, notes] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true, paidPart: true } }),
-    db.invoice.findMany({
-      where: { clubId: user.clubId, status: "OPEN", dueDate: { lt: overdueCutoff(today) } },
-      include: { member: true },
-      orderBy: { dueDate: "asc" },
-    }),
     db.payment.findMany({
       where: { clubId: user.clubId, status: "SUCCEEDED", completedAt: { gte: monthStart } },
       select: { amount: true },
-    }),
-    db.payment.findMany({
-      where: { clubId: user.clubId, status: "SUCCEEDED" },
-      include: { invoices: { include: { member: true } }, paidBy: true },
-      orderBy: { completedAt: "desc" },
-      take: 8,
     }),
     db.coachSlot.count({ where: { status: "REQUESTED", startsAt: { gt: new Date() }, coach: { clubId: user.clubId } } }),
     db.notification.findMany({ where: { clubId: user.clubId, readAt: null }, orderBy: { createdAt: "desc" } }),
@@ -108,50 +97,6 @@ export default async function Dashboard() {
 
       <p className="text-sm text-slate-500">Bu ay dahil açık borç: <b className="text-slate-800">{openTotal}</b></p>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold">Gecikmiş ödemeler</h2>
-            <Link href="/panel/aidatlar?durum=gecikmis" className="text-sm text-brand-600">Tümü</Link>
-          </div>
-          {overdue.length === 0 ? (
-            <p className="text-sm text-slate-500">Gecikmiş ödeme yok.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {overdue.slice(0, 8).map((i) => (
-                <li key={i.id} className="flex items-center justify-between py-2 text-sm">
-                  <Link href={`/panel/uyeler/${i.memberId}`} className="hover:text-brand-600">
-                    {i.member.firstName} {i.member.lastName}
-                    <span className="block text-xs text-slate-500">{i.description ?? i.type} · son gün {fmtDate(i.dueDate)}</span>
-                  </Link>
-                  <span className="font-medium">{money(i.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="card">
-          <h2 className="mb-3 font-semibold">Son ödemeler</h2>
-          {recent.length === 0 ? (
-            <p className="text-sm text-slate-500">Henüz ödeme yok.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {recent.map((p) => (
-                <li key={p.id} className="flex items-center justify-between py-2 text-sm">
-                  <span>
-                    {[...new Set(p.invoices.map((i) => `${i.member.firstName} ${i.member.lastName}`))].join(", ") || "-"}
-                    <span className="block text-xs text-slate-500">
-                      {fmtDate(p.completedAt)} · {p.method === "CARD" ? "Kart (online)" : p.method === "CASH" ? "Nakit" : "Havale"}
-                    </span>
-                  </span>
-                  <span className="font-medium text-emerald-700">{money(p.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
     </div>
   );
 }

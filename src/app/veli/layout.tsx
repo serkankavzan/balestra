@@ -4,6 +4,7 @@ import { parentHasActiveChild, requireUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/logout-button";
 import { BottomNav } from "./bottom-nav";
 import { BackForward, CartButton } from "./header-nav";
+import { WhatsAppButton } from "./whatsapp-button";
 
 export default async function ParentLayout({ children }: LayoutProps<"/veli">) {
   const user = await requireUser(["PARENT"]);
@@ -23,6 +24,7 @@ export default async function ParentLayout({ children }: LayoutProps<"/veli">) {
         <LogoutButton className="!text-white/80 hover:!text-white" />
       </header>
       <main className="p-4">{children}</main>
+      <WhatsAppButton />
       <BottomNav />
     </div>
   );
