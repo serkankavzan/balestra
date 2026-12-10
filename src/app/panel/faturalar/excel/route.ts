@@ -31,7 +31,9 @@ export async function POST(req: Request) {
 
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());
   const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BLS${year}` } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
-  let seq = last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0;
+  // Luca'da elle kesilen son fatura numarası (Serkan 2026-12-10: son kesilen BLS2026000001534); numaralar bundan sonra devam eder.
+  const SEQ_FLOOR: Record<string, number> = { "2026": 1534 };
+  let seq = Math.max(last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0, SEQ_FLOOR[year] ?? 0);
   // Tekrar kesilenlerin eski numaraları da kullanılmış sayılır (aynı numara Luca'ya iki kez gitmesin).
   const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
   for (const p of prev) for (const no of (p.lucaPrevNo ?? "").split(/,\s*/)) if (no.startsWith(`BLS${year}`)) seq = Math.max(seq, Number(no.slice(7)));
