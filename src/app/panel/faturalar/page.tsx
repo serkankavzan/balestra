@@ -87,7 +87,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
             {view === "bekleyen" && <span className="ml-2 text-sm font-normal text-slate-500">(bu ay ödenenler + önceki aylardan &quot;sonra kesilecek&quot; bırakılanlar)</span>}
           </h2>
           {editable && list.length > 0 && (
-            <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">⬇️ Kaydet ve seçilenlerin Excel&apos;ini indir</button>
+            <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder</button>
           )}
         </div>
         <div className="overflow-x-auto">
