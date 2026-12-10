@@ -31,7 +31,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
         registrations: { some: { member: memberWhere } },
       },
     }),
-    db.member.count({ where: { clubId: user.clubId, ...memberWhere } }),
+    db.member.count({ where: { clubId: user.clubId, status: "ACTIVE", leftAt: null } }),
     db.coachSlot.count({ where: { coachId: scope.coachId, status: "CONFIRMED", OR: [{ completedAt: null }, { lessonNote: null }], memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 60 * 86400000) } } }),
   ]);
 
@@ -73,7 +73,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
         <ActionTile compact href="/panel/takvim" color="blue" icon={Icons.calendar}
           title="Takvim" hint="FIE, TEF, Sabre Circuit, EFC ve derslerim" />
         <ActionTile compact href="/panel/uyeler" color="slate" icon={Icons.users}
-          title="Üyeler" hint="Şubemdeki sporcular" badge={String(members)} />
+          title="Sporcular" hint="Tüm sporcular, fotoğraf ve veli telefonları" badge={String(members)} />
         <ActionTile compact href="/panel/musabakalar" color="amber" icon={Icons.trip}
           title="Gidilecek Müsabakalar" hint="Katılacak sporcular ve veli telefonları" badge={competitions ? String(competitions) : undefined} />
         <ActionTile compact href="/panel/fiyatlar" color="red" icon={Icons.tag}

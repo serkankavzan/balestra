@@ -2,6 +2,7 @@ import { NewMemberForm } from "./new-member-form";
 import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
 import Link from "next/link";
+import { MemberAvatar } from "@/components/member-avatar";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { isOverdue } from "@/lib/billing";
@@ -25,7 +26,8 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
   const isStaff = !scope;
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const branchId = scope ? scope.branchId ?? "" : typeof sp.sube === "string" ? sp.sube : "";
+  // Antrenörler de tüm şubelerin sporcularını görür (Serkan 2026-12-10); finans sütunu yine gizli
+  const branchId = typeof sp.sube === "string" ? sp.sube : "";
   const sortKey = (typeof sp.sirala === "string" && SORTS.some((x) => x.key === sp.sirala) ? sp.sirala : "ad") as SortKey;
   const desc = sp.yon === "azalan";
 
@@ -51,7 +53,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
       },
       orderBy: [{ status: "asc" }, { firstName: "asc" }],
     }),
-    db.branch.findMany({ where: { clubId: user.clubId, ...(scope?.branchId ? { id: scope.branchId } : {}) }, orderBy: { name: "asc" } }),
+    db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: { name: "asc" } }),
   ]);
   const today = new Date();
@@ -70,7 +72,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
   const sortHref = (key: SortKey) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
-    if (isStaff && branchId) p.set("sube", branchId);
+    if (branchId) p.set("sube", branchId);
     p.set("sirala", key);
     if (key === sortKey && !desc) p.set("yon", "azalan");
     return `/panel/uyeler?${p.toString()}`;
@@ -80,10 +82,10 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Üyeler <span className="text-base font-normal text-slate-500">({members.length})</span></h1>
+        <h1 className="text-2xl font-bold">{isStaff ? "Üyeler" : "Sporcular"} <span className="text-base font-normal text-slate-500">({members.length})</span></h1>
         <form className="flex gap-2">
           <input className="input w-56" name="q" placeholder="Üye veya veli ara…" defaultValue={q} />
-          {isStaff && (
+          {(
             <select className="input w-40" name="sube" defaultValue={branchId}>
               <option value="">Tüm şubeler</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -104,7 +106,25 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
       )}
 
 
-      <div className="card overflow-x-auto p-0">
+      {!isStaff && (
+        <ul className="space-y-2">
+          {members.map((m) => (
+            <li key={m.id}>
+              <Link href={`/panel/uyeler/${m.id}`} className={`flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ${cityColor(m.branch.name).tile}`}>
+                <MemberAvatar member={m} size={52} branch={m.branch.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-bold text-slate-900">{m.firstName} {m.lastName}</p>
+                  <p className="text-sm">{m.branch.name} · {m.group?.name ?? "Grup yok"}</p>
+                </div>
+                <span className="text-xl text-slate-400">›</span>
+              </Link>
+            </li>
+          ))}
+          {members.length === 0 && <li className="card text-center text-slate-500">Sporcu bulunamadı.</li>}
+        </ul>
+      )}
+
+      {isStaff && <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>
             <tr>
@@ -122,7 +142,12 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
               const late = lateOf(m);
               return (
                 <tr key={m.id} className="hover:bg-slate-50">
-                  <td>{isStaff ? <Link href={`/panel/uyeler/${m.id}`} className="font-medium text-brand-600">{m.firstName} {m.lastName}</Link> : <span className="font-medium">{m.firstName} {m.lastName}</span>}</td>
+                  <td>
+                    <Link href={`/panel/uyeler/${m.id}`} className="flex items-center gap-3 font-medium text-brand-600">
+                      <MemberAvatar member={m} size={36} branch={m.branch.name} />
+                      {m.firstName} {m.lastName}
+                    </Link>
+                  </td>
                   <td className={`font-medium ${cityColor(m.branch.name).text}`}>{m.branch.name}</td>
                   <td>{m.group ? <span className={`rounded-full px-2.5 py-0.5 text-sm font-medium ${cityColor(m.branch.name).soft}`}>{m.group.name}</span> : "-"}</td>
                   <td>{m.leftAt ? <span className="badge bg-red-100 text-red-800">Ayrıldı</span> : m.status === "ACTIVE" ? <span className="badge bg-emerald-100 text-emerald-800">Aktif</span> : <span className="badge bg-slate-100 text-slate-600">Pasif</span>}</td>
@@ -134,7 +159,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
             {members.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-slate-500">Üye bulunamadı.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {/* Arama sonuçları önce; yeni üye ekleme listenin altında (Serkan 2026-12-10) */}
       {isStaff && <NewMemberForm isAdmin={user.role === "ADMIN"} branches={branches} groups={groups.map((g) => ({ id: g.id, name: g.name, branchId: g.branchId }))} />}

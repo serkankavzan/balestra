@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { memberBalances } from "@/lib/balance";
-import { requireUser, STAFF_ROLES } from "@/lib/auth";
+import { PANEL_ROLES, requireUser } from "@/lib/auth";
+import { TrainerMemberView } from "./trainer-view";
 import { fmtDate, InvoiceAmount, InvoiceStatusBadge, money } from "@/components/format";
 import { openLessonPackage } from "../../ozel-ders/actions";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -22,8 +23,9 @@ import { fmtTime } from "@/lib/events";
 import { cityColor } from "@/lib/branch-color";
 
 export default async function MemberPage({ params, searchParams }: PageProps<"/panel/uyeler/[id]">) {
-  const user = await requireUser(STAFF_ROLES);
+  const user = await requireUser(PANEL_ROLES);
   const { id } = await params;
+  if (user.role === "TRAINER") return <TrainerMemberView id={id} clubId={user.clubId} />;
   const sp = await searchParams;
   const since = addDays(todayTR(), -27);
   const member = await db.member.findFirst({
