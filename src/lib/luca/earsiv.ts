@@ -56,15 +56,26 @@ function cellXml(r: number, c: Cell) {
   if (typeof c.v === "number") return `<c r="${ref}"${st}><v>${c.v}</v></c>`;
   return `<c r="${ref}"${st} t="inlineStr"><is><t>${esc(c.v)}</t></is></c>`;
 }
-/** Sayfadaki 2. satırdan itibaren satırları verilenlerle değiştirir (geri kalan boş satırlar kalır). */
-function fillSheet(xml: string, rows: Cell[][]) {
-  return xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (whole, n) => {
+const COLS = (n: number) => Array.from({ length: n }, (_, i) => (i < 26 ? String.fromCharCode(65 + i) : "A" + String.fromCharCode(65 + i - 26)));
+/**
+ * Sayfadaki 2. satırdan itibaren tüm satırları verilenlerle değiştirir. Luca her satırda şablondaki
+ * bütün sütunların (boş da olsa) bulunmasını bekliyor ("Cannot find column 25" hatası), bu yüzden eksik sütunlar boş hücreyle doldurulur.
+ */
+function fillSheet(xml: string, rows: Cell[][], width: number) {
+  const cols = COLS(width);
+  const last = cols[width - 1];
+  let out = xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (whole, n) => {
     const r = Number(n);
     if (r < 2) return whole;
-    const data = rows[r - 2];
-    if (!data) return r === 2 ? `<row r="2"/>` : whole;
-    return `<row r="${r}">${data.map((c) => cellXml(r, c)).join("")}</row>`;
+    if (r > 2) return "";
+    return rows.map((data, i) => {
+      const rr = i + 2;
+      const by = new Map(data.map((c) => [c.col, c]));
+      return `<row r="${rr}" spans="1:${width}">${cols.map((col) => cellXml(rr, by.get(col) ?? { col, v: null, s: 11 })).join("")}</row>`;
+    }).join("");
   });
+  out = out.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:${last}${Math.max(1, rows.length + 1)}"/>`);
+  return out;
 }
 /** Excel tarih seri numarası */
 const serial = (d: Date) => Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86_400_000) + 25569;
@@ -111,10 +122,10 @@ export async function buildEArsivExcel(rows: EArsivRow[]): Promise<Buffer> {
       { col: "N", v: r.note, s: 11 },
     ]);
   }
-  const sheets: [string, Cell[][]][] = [["xl/worksheets/sheet1.xml", head], ["xl/worksheets/sheet2.xml", items], ["xl/worksheets/sheet3.xml", []]];
-  for (const [name, data] of sheets) {
+  const sheets: [string, Cell[][], number][] = [["xl/worksheets/sheet1.xml", head, 25], ["xl/worksheets/sheet2.xml", items, 17], ["xl/worksheets/sheet3.xml", [], 5]];
+  for (const [name, data, width] of sheets) {
     const xml = await zip.file(name)!.async("string");
-    zip.file(name, fillSheet(xml, data));
+    zip.file(name, fillSheet(xml, data, width));
   }
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
