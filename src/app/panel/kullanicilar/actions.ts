@@ -69,7 +69,13 @@ export async function addAccount(_prev: StaffState, formData: FormData): Promise
     });
     if (d.kind === "TRAINER") {
       // Daha önce girişsiz eklenmiş aynı adlı hoca varsa ona bağla (saatleri ve dersleri korunur)
-      const existing = await tx.coach.findFirst({ where: { clubId: me.clubId, userId: null, name: { equals: d.name, mode: "insensitive" } } });
+      let existing = await tx.coach.findFirst({ where: { clubId: me.clubId, userId: null, name: { equals: d.name, mode: "insensitive" } } });
+      if (!existing) {
+        // Ad farklı yazıldıysa: aynı şubede, girişi olmayan ve adı aynı başlayan tek hoca
+        const first = d.name.trim().split(/\s+/)[0];
+        const cands = await tx.coach.findMany({ where: { clubId: me.clubId, userId: null, branchId: branch!.id, name: { startsWith: first, mode: "insensitive" } } });
+        if (cands.length === 1) existing = cands[0];
+      }
       if (existing) {
         await tx.coach.update({ where: { id: existing.id }, data: { userId: u.id, branchId: branch!.id, phone: phone ?? existing.phone } });
         return;
