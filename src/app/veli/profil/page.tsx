@@ -107,7 +107,7 @@ export default async function ParentProfile() {
                 <Row k="Anne" v={c.motherName && `${c.motherName}${c.motherPhone ? ` · ${c.motherPhone}` : ""}`} />
                 <Row k="Baba" v={c.fatherName && `${c.fatherName}${c.fatherPhone ? ` · ${c.fatherPhone}` : ""}`} />
                 <Row k="Acil durum" v={c.emergencyName && `${c.emergencyName}${c.emergencyRelation ? ` (${c.emergencyRelation})` : ""}${c.emergencyPhone ? ` · ${c.emergencyPhone}` : ""}`} />
-                <Row k="Kayıt tarihi" v={fmtDate(c.startDate)} />
+                <Row k="Kulübe başlama" v={fmtDate(c.startDate)} />
               </div>
               <p className="mt-2 text-xs text-slate-500">Yanlış bilgi varsa kulübe bildirin.</p>
             </div>

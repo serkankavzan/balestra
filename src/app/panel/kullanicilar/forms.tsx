@@ -25,8 +25,8 @@ const KINDS = [
 type M = { id: string; name: string; group: string };
 const norm = (t: string) => t.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-type NewKid = { firstName: string; lastName: string; branchId: string; groupId: string; fee: string; birthDate: string };
-const emptyKid = (branchId = ""): NewKid => ({ firstName: "", lastName: "", branchId, groupId: "", fee: "", birthDate: "" });
+type NewKid = { firstName: string; lastName: string; branchId: string; groupId: string; fee: string; birthDate: string; startDate: string };
+const emptyKid = (branchId = ""): NewKid => ({ firstName: "", lastName: "", branchId, groupId: "", fee: "", birthDate: "", startDate: "" });
 
 export function AccountForm({ branches, members, groups }: {
   branches: { id: string; name: string; fee: string }[];
@@ -104,6 +104,7 @@ export function AccountForm({ branches, members, groups }: {
                 <div><label className="label">Ad *</label><input value={k.firstName} onChange={(e) => setKid(i, { firstName: e.target.value })} required className="input h-11" /></div>
                 <div><label className="label">Soyad *</label><input value={k.lastName} onChange={(e) => setKid(i, { lastName: e.target.value })} required className="input h-11" /></div>
                 <div><label className="label">Doğum tarihi</label><input type="date" value={k.birthDate} onChange={(e) => setKid(i, { birthDate: e.target.value })} className="input h-11" /></div>
+                <div><label className="label">Kulübe başlama tarihi (boşsa bugün)</label><input type="date" value={k.startDate} onChange={(e) => setKid(i, { startDate: e.target.value })} className="input h-11" /></div>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {branches.map((b) => (

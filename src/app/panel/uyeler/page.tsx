@@ -14,7 +14,7 @@ const SORTS = [
   { key: "sube", label: "Şube" },
   { key: "grup", label: "Grup" },
   { key: "durum", label: "Durum" },
-  { key: "baslangic", label: "Başlangıç" },
+  { key: "baslangic", label: "Kulübe başlama" },
   { key: "borc", label: "Borç" },
 ] as const;
 type SortKey = (typeof SORTS)[number]["key"];
@@ -162,7 +162,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.branch.name})</option>)}
             </select>
           </div>
-          <div><label className="label">Başlangıç *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+          <div><label className="label">Kulübe başlama tarihi *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
           <div className="flex items-end"><button className="btn-primary w-full">Üyeyi kaydet</button></div>
         </form>
       </section>

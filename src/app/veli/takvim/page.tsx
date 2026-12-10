@@ -21,7 +21,7 @@ type Item = {
 
 /** Takvimde açılıp kapatılabilen katmanlar (Google Takvim'deki takvim listesi gibi) */
 const LAYERS = [
-  { key: "ANTRENMAN", label: "Antrenman", color: "bg-gradient-to-r from-blue-950 to-sky-500" },
+  { key: "ANTRENMAN", label: "Antrenman", color: "bg-gradient-to-r from-blue-950 to-blue-400" },
   { key: "OZEL_DERS", label: "Özel Ders", color: CAL_COLORS.OZEL_DERS },
   ...SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color })),
   { key: "MUSABAKA", label: "Diğer Müsabaka", color: CAL_COLORS.MUSABAKA },

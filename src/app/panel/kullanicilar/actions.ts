@@ -26,6 +26,7 @@ const newMemberSchema = z.array(z.object({
   groupId: z.string().optional(),
   fee: z.string().optional(),
   birthDate: z.string().optional(),
+  startDate: z.string().optional(),
 })).max(6);
 
 /** Yönetici; yönetici, antrenör veya veli hesabı açar. Geçici şifre bir kez gösterilir, ilk girişte değiştirilir. */
@@ -89,7 +90,7 @@ export async function addAccount(_prev: StaffState, formData: FormData): Promise
             firstName: f.firstName.toLocaleUpperCase("tr-TR"),
             lastName: f.lastName.toLocaleUpperCase("tr-TR"),
             birthDate: f.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(f.birthDate) ? new Date(`${f.birthDate}T00:00:00Z`) : null,
-            startDate: today,
+            startDate: f.startDate && /^\d{4}-\d{2}-\d{2}$/.test(f.startDate) ? new Date(`${f.startDate}T00:00:00Z`) : today,
             monthlyFee: f.fee?.trim() === "0" ? 0 : k ? fromKurus(k) : null,
           },
         });

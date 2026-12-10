@@ -60,7 +60,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           <div>
           <h1 className="text-2xl font-bold">{member.firstName} {member.lastName}</h1>
           <p className="text-sm text-slate-500">
-            {member.branch.name} · {member.group?.name ?? "Grup yok"} · {fmtDate(member.startDate)} başlangıç
+            {member.branch.name} · {member.group?.name ?? "Grup yok"} · kulübe başlama {fmtDate(member.startDate)}
             {member.birthDate && <> · Doğum {fmtDate(member.birthDate)}</>}
           </p>
           <p className="text-sm text-slate-500">

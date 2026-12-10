@@ -2,7 +2,7 @@ import { DAYS } from "@/lib/profile";
 import { updateMemberProfile } from "../../actions";
 
 type M = {
-  id: string; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
+  id: string; startDate: Date; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
   birthDate: Date | null; memberGroup: string | null; school: string | null; phone: string | null; email: string | null;
   address: string | null; motherName: string | null; motherPhone: string | null; fatherName: string | null; fatherPhone: string | null;
   emergencyName: string | null; emergencyPhone: string | null; emergencyRelation: string | null;
@@ -51,6 +51,7 @@ export function ProfileSection({ member, groups, saved }: { member: M; groups: {
       <div className="grid gap-4 sm:grid-cols-2">
         <F label="Lisans no" name="licenseNo" value={member.licenseNo} />
         <F label="Lisans geçerlilik (vize) tarihi" name="licenseValidUntil" value={ymd(member.licenseValidUntil)} type="date" />
+        <F label="Kulübe başlama tarihi" name="startDate" value={ymd(member.startDate)} type="date" />
         <F label="Doğum tarihi" name="birthDate" value={ymd(member.birthDate)} type="date" />
         <F label="Okul" name="school" value={member.school} />
         <F label="Sporcu telefonu" name="phone" value={member.phone} type="tel" />

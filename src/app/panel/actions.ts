@@ -424,9 +424,11 @@ export async function updateMemberProfile(formData: FormData) {
   const groupId = String(formData.get("groupId") ?? "");
   const group = groupId ? await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId } }) : null;
   const days = [...new Set(formData.getAll("day").map(Number).filter((n) => n >= 1 && n <= 7))].sort();
+  const startDate = parseDateInput(formData.get("startDate"));
   await db.member.update({
     where: { id: member.id },
     data: {
+      ...(startDate ? { startDate } : {}),
       groupId: group?.id ?? null,
       trainingDays: days,
       licenseNo: opt(formData.get("licenseNo")),

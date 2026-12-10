@@ -47,7 +47,7 @@ export function parseSchedule(list: string[]) {
 }
 
 /** Ders programında her grup mavinin bir tonu: GRUP-1 en koyu (lacivert) → GRUP-Y en açık. */
-const GROUP_SHADES = ["bg-blue-950", "bg-blue-900", "bg-blue-800", "bg-blue-700", "bg-sky-700", "bg-sky-600", "bg-sky-500"] as const;
+const GROUP_SHADES = ["bg-blue-950", "bg-blue-900", "bg-blue-800", "bg-blue-700", "bg-blue-600", "bg-blue-500", "bg-blue-400"] as const;
 const GROUP_ORDER = "1234MNY";
 export function groupShade(name: string | null | undefined): string {
   const m = (name ?? "").toLocaleUpperCase("tr").match(/GRUP-?\s*([0-9A-ZİÇŞĞÜÖ])/);

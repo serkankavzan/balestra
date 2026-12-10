@@ -9,7 +9,7 @@ type Item = { key: string; time: string; title: string; sub: string; color: stri
 const LAYERS = [
   ...SERIES.map((s) => ({ key: s.key as string, label: s.label, color: s.color as string })),
   { key: "MUSABAKA", label: "Diğer Müsabaka", color: CAL_COLORS.MUSABAKA },
-  { key: "ANTRENMAN", label: "Ders Programı", color: "bg-gradient-to-r from-blue-950 to-sky-500" },
+  { key: "ANTRENMAN", label: "Ders Programı", color: "bg-gradient-to-r from-blue-950 to-blue-400" },
   { key: "OZEL_DERS", label: "Özel Dersler", color: CAL_COLORS.OZEL_DERS },
   { key: "KULUP", label: "Kulüp", color: CAL_COLORS.KULUP },
 ];
