@@ -85,6 +85,8 @@ export default async function Dashboard() {
           title="Hocalar" hint="Hoca ekle, antrenör girişi aç" />
         <ActionTile href="/panel/fiyatlar" color="teal" icon={Icons.tag}
           title="Fiyat Listesi" hint="Market ve kalem fiyatları" />
+        <ActionTile href="/panel/stok" color="slate" icon={Icons.shirt}
+          title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
         <ActionTile href="/panel/uyeler#yeni-uye" color="violet" icon={Icons.userPlus}
           title="Yeni Üye Ekle" hint="Sporcu kaydı aç" />
         <ActionTile href="/panel/uyeler" color="teal" icon={Icons.users}

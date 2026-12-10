@@ -77,7 +77,9 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
         <ActionTile href="/panel/musabakalar" color="amber" icon={Icons.trip}
           title="Gidilecek Müsabakalar" hint="Katılacak sporcular ve veli telefonları" badge={competitions ? String(competitions) : undefined} />
         <ActionTile href="/panel/fiyatlar" color="red" icon={Icons.tag}
-          title="Fiyat Listesi" hint="Market ve özel ders fiyatları" />
+          title="Fiyat ve Stok" hint="Market fiyatları ve stokta kalan adet" />
+        <ActionTile href="https://veri.balestra.com.tr" color="red" icon={Icons.chart}
+          title="Eskrim Data" hint="Sonuçlar ve istatistikler" />
         <ActionTile href="/panel/hesabim" color="slate" icon={Icons.user}
           title="Hesabım" hint="Şifre, e-posta, telefon" />
       </div>

@@ -6,6 +6,8 @@ import { CATEGORIES, CATEGORY_ICON, MARKET_CATEGORIES } from "@/lib/catalog";
 import { Icons } from "@/components/action-tile";
 import { money } from "@/components/format";
 import { ItemImage } from "@/components/item-image";
+import { StockBadge } from "@/components/stock-badge";
+import { getStock } from "@/lib/stock";
 
 export const metadata: Metadata = { title: "Market" };
 
@@ -21,6 +23,7 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
   const items = (await getCatalog(user.clubId)).filter((i) => i.price && MARKET_CATEGORIES.includes(i.category as never));
   const cats = CATEGORIES.filter((c) => MARKET_CATEGORIES.includes(c.key));
   const active = cats.find((c) => c.key === sel);
+  const stock = await getStock(items.map((i) => i.id));
 
   return (
     <div className="space-y-4">
@@ -84,6 +87,7 @@ export default async function MarketPage({ searchParams }: PageProps<"/veli/mark
                     )}
                     <b className="text-sm leading-tight">{i.name}</b>
                     <span className="font-semibold text-emerald-700">{money(i.price!)}</span>
+                    <StockBadge available={stock.get(i.id)?.available} className="self-start" />
                   </Link>
                 ))}
               </div>

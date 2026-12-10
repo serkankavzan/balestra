@@ -53,3 +53,8 @@ export function onCartChange(fn: () => void) {
 }
 
 export const fmtKurus = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(kurus / 100);
+
+/** Sepette bu üründen toplam kaç adet var (tüm sporcular). */
+export function cartQuantityOf(itemId: string) {
+  return readCart().filter((l) => l.itemId === itemId).reduce((t, l) => t + l.quantity, 0);
+}

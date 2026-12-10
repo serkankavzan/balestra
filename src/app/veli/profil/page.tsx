@@ -5,7 +5,7 @@ import { fmtDate } from "@/components/format";
 import { LogoutButton } from "@/components/logout-button";
 import { addDays, DAYS, docKindLabel, todayTR, weekStart } from "@/lib/profile";
 import { MemberAvatar } from "@/components/member-avatar";
-import { EmailForm, PasswordForm, ProfileForm } from "@/app/hesap/forms";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Profil" };
 
@@ -97,7 +97,10 @@ export default async function ParentProfile() {
             </div>
 
             <div className="card">
-              <h2 className="mb-1 font-semibold">Kişisel bilgiler</h2>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <h2 className="font-semibold">Kişisel bilgiler</h2>
+                <Link href={`/veli/profil/sporcu/${c.id}`} className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>
+              </div>
               <div className="divide-y divide-slate-100">
                 <Row k="Doğum tarihi" v={c.birthDate && fmtDate(c.birthDate)} />
                 <Row k="Okul" v={c.school} />
@@ -109,7 +112,7 @@ export default async function ParentProfile() {
                 <Row k="Acil durum" v={c.emergencyName && `${c.emergencyName}${c.emergencyRelation ? ` (${c.emergencyRelation})` : ""}${c.emergencyPhone ? ` · ${c.emergencyPhone}` : ""}`} />
                 <Row k="Kulübe başlama" v={fmtDate(c.startDate)} />
               </div>
-              <p className="mt-2 text-xs text-slate-500">Yanlış bilgi varsa kulübe bildirin.</p>
+              <p className="mt-2 text-xs text-slate-500">Doğum tarihi veya kulübe başlama tarihi yanlışsa kulübe bildirin.</p>
             </div>
 
             <div className="card">
@@ -135,9 +138,18 @@ export default async function ParentProfile() {
       })}
 
       <h2 className="pt-2 text-lg font-bold">Veli hesabım</h2>
-      <div className="card space-y-3"><h3 className="font-semibold">Bilgilerim</h3><ProfileForm name={user.name} phone={user.phone ?? ""} /></div>
-      <div className="card space-y-3"><h3 className="font-semibold">Giriş e-postası</h3><EmailForm email={user.email} /></div>
-      <div className="card space-y-3"><h3 className="font-semibold">Şifre</h3><PasswordForm /></div>
+      <div className="card">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h3 className="font-semibold">Bilgilerim</h3>
+          <Link href="/veli/profil/duzenle" className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>
+        </div>
+        <div className="divide-y divide-slate-100">
+          <Row k="Ad soyad" v={user.name} />
+          <Row k="Telefon" v={user.phone || "—"} />
+          <Row k="Giriş e-postası" v={user.email} />
+        </div>
+        <Link href="/veli/profil/sifre" className="mt-2 inline-block text-sm text-slate-500 underline">🔒 Şifre değiştir</Link>
+      </div>
       <div className="text-center"><LogoutButton /></div>
     </div>
   );

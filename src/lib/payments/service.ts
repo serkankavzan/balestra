@@ -1,3 +1,4 @@
+import { applyStock } from "@/lib/stock";
 import "server-only";
 import { db } from "@/lib/db";
 import { fromKurus, sumKurus, toKurus } from "@/lib/billing";
@@ -109,6 +110,7 @@ export async function confirmPayment(paymentId: string, token?: string) {
       where: { paymentId: payment.id, status: "OPEN" },
       data: { status: "PAID", paidAt: now },
     });
+    await applyStock(tx, { paymentId: payment.id });
   });
   return "SUCCEEDED" as const;
 }
@@ -141,5 +143,6 @@ export async function recordManualPayment(opts: {
       where: { id: { in: invoices.map((i) => i.id) }, status: "OPEN" },
       data: { status: "PAID", paidAt: now, paymentId: payment.id },
     });
+    await applyStock(tx, { paymentId: payment.id });
   });
 }

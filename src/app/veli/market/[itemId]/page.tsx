@@ -7,6 +7,8 @@ import { categoryOf, CATEGORY_ICON, MARKET_CATEGORIES, type CategoryKey } from "
 import { Icons } from "@/components/action-tile";
 import { BuyForm } from "./buy-form";
 import { ItemImage } from "@/components/item-image";
+import { StockBadge } from "@/components/stock-badge";
+import { getStock } from "@/lib/stock";
 
 export const metadata: Metadata = { title: "Market" };
 
@@ -21,6 +23,7 @@ export default async function ItemPage({ params }: PageProps<"/veli/market/[item
     orderBy: { firstName: "asc" },
   });
   const cat = categoryOf(item.category)!;
+  const available = (await getStock([item.id])).get(item.id)?.available;
 
   return (
     <div className="space-y-4">
@@ -31,6 +34,7 @@ export default async function ItemPage({ params }: PageProps<"/veli/market/[item
         <div>
           <p className="text-xs uppercase text-slate-500">{cat.label}</p>
           <h1 className="text-lg font-bold">{item.name}</h1>
+          <StockBadge available={available} />
         </div>
       </div>
       <BuyForm
@@ -40,6 +44,7 @@ export default async function ItemPage({ params }: PageProps<"/veli/market/[item
         unitKurus={Math.round(Number(item.price) * 100)}
         athletes={children.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }))}
         withQuantity={cat.key !== "OZEL_DERS"}
+        maxQty={available ?? null}
         notePlaceholder={cat.key === "OZEL_DERS" ? "Tercih ettiğiniz gün/saat (isteğe bağlı)" : "Beden (örn. 12 yaş, S, M)"}
       />
     </div>

@@ -15,6 +15,7 @@ const nav = [
   { href: "/panel/gruplar", label: "Ders Programı" },
   { href: "/panel/hocalar", label: "Hocalar" },
   { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
+  { href: "/panel/stok", label: "Stok" },
   { href: "/panel/kullanicilar", label: "Kullanıcılar" },
   { href: "/panel/aktar", label: "Veri aktarımı" },
 ] as const;
@@ -27,7 +28,7 @@ const trainerNav = [
   { href: "/panel/takvim", label: "Takvim" },
   { href: "/panel/uyeler", label: "Üyeler" },
   { href: "/panel/musabakalar", label: "Gidilecek Müsabakalar" },
-  { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
+  { href: "/panel/fiyatlar", label: "Fiyat ve Stok" },
   { href: "/panel/hesabim", label: "Hesabım" },
 ] as const;
 

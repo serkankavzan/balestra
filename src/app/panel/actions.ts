@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { recordManualPayment } from "@/lib/payments/service";
+import { applyStock, restoreStock, WAREHOUSES, warehouseLabel } from "@/lib/stock";
 import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
 
 const optionalDate = z
@@ -256,11 +257,18 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
     if (exists) return { error: `${periodLabel(d.period!)} aidatı bu sporcu için zaten var.` };
   }
 
+  // Kıyafet/Ekipman ürünü stok takibi için siparişe bağlanır; ödeme alınınca stoktan düşer
+  const stockItem =
+    (d.category === "KIYAFET" || d.category === "EKIPMAN") && d.item && d.item !== OTHER_ITEM
+      ? await db.chargeItem.findFirst({ where: { clubId: user.clubId, category: d.category, name: d.item } })
+      : null;
   await db.invoice.create({
     data: {
       clubId: user.clubId,
       memberId: member.id,
       type: cat.type,
+      itemId: stockItem?.id ?? null,
+      quantity: stockItem ? (d.quantity ?? 1) : null,
       period: d.category === "AIDAT" ? d.period : null,
       description:
         d.category === "AIDAT"
@@ -749,6 +757,7 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
         where: { id: { in: invoices.map((i) => i.id) }, status: "OPEN" },
         data: { status: "PAID", paidAt, paymentId: payment.id },
       });
+      await applyStock(tx, { paymentId: payment.id });
     }
   });
   const covered = invoices.reduce((t, i) => t + toKurus(i.amount), 0);
@@ -769,10 +778,11 @@ export async function deleteReceipt(paymentId: string) {
   const user = await requireUser(STAFF_ROLES);
   const p = await db.payment.findFirst({ where: { id: paymentId, clubId: user.clubId, provider: "manual" } });
   if (!p) return;
-  await db.$transaction([
-    db.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } }),
-    db.payment.delete({ where: { id: p.id } }),
-  ]);
+  await db.$transaction(async (tx) => {
+    await restoreStock(tx, { paymentId: p.id });
+    await tx.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } });
+    await tx.payment.delete({ where: { id: p.id } });
+  });
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");
   if (p.memberId) revalidatePath(`/panel/uyeler/${p.memberId}`);
@@ -806,4 +816,57 @@ export async function removeMemberPhoto(memberId: string) {
     db.member.update({ where: { id: member.id }, data: { photoVersion: 0 } }),
   ]);
   revalidatePath(`/panel/uyeler/${member.id}`);
+}
+
+// ---- Market stok (depo bazında; depo ayrımını yalnız yönetici görür) ----
+
+export async function saveStock(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const items = await db.chargeItem.findMany({ where: { clubId: user.clubId, category: { in: ["KIYAFET", "EKIPMAN"] } } });
+  for (const it of items) {
+    for (const w of WAREHOUSES) {
+      const raw = formData.get(`stock_${it.id}_${w.key}`);
+      if (raw === null) continue;
+      const v = String(raw).trim();
+      // Sayfa açıldıktan sonra değişmeyen kutuya dokunma (arada yapılan satışlar silinmesin)
+      if (v === String(formData.get(`orig_${it.id}_${w.key}`) ?? "").trim()) continue;
+      if (v === "") {
+        await db.itemStock.deleteMany({ where: { itemId: it.id, warehouse: w.key } });
+        continue;
+      }
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > 100000) continue;
+      await db.itemStock.upsert({
+        where: { itemId_warehouse: { itemId: it.id, warehouse: w.key } },
+        update: { quantity: n },
+        create: { itemId: it.id, warehouse: w.key, quantity: n },
+      });
+    }
+  }
+  revalidatePath("/panel/stok");
+  revalidatePath("/panel/fiyatlar");
+  revalidatePath("/veli/market", "layout");
+  redirect("/panel/stok?kaydedildi=1");
+}
+
+/** Yeni gelen malı seçilen depoya ekler (aynı ürün farklı depolara ayrı ayrı girilebilir). */
+export async function addStockEntry(formData: FormData) {
+  const user = await requireUser(STAFF_ROLES);
+  const itemId = String(formData.get("itemId") ?? "");
+  const warehouse = String(formData.get("warehouse") ?? "");
+  const qty = Number(formData.get("quantity"));
+  const item = await db.chargeItem.findFirst({ where: { id: itemId, clubId: user.clubId } });
+  if (!item || !WAREHOUSES.some((w) => w.key === warehouse) || !Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 100000) {
+    redirect("/panel/stok?hata=1");
+  }
+  const cur = await db.itemStock.findUnique({ where: { itemId_warehouse: { itemId, warehouse } } });
+  await db.itemStock.upsert({
+    where: { itemId_warehouse: { itemId, warehouse } },
+    update: { quantity: Math.max(0, (cur?.quantity ?? 0) + qty) },
+    create: { itemId, warehouse, quantity: Math.max(0, qty) },
+  });
+  revalidatePath("/panel/stok");
+  revalidatePath("/panel/fiyatlar");
+  revalidatePath("/veli/market", "layout");
+  redirect(`/panel/stok?eklendi=${encodeURIComponent(`${item.name} · ${warehouseLabel(warehouse)} ${qty > 0 ? "+" : ""}${qty}`)}`);
 }

@@ -199,10 +199,17 @@ model Invoice {
   paidAt      DateTime?
   paymentId   String?
   payment     Payment?      @relation(fields: [paymentId], references: [id])
+  /// Market ürünü siparişi: hangi ürün, kaç adet; ödeme onaylanınca stoktan düşülür
+  itemId       String?
+  quantity     Int?
+  stockApplied Boolean      @default(false)
+  /// Stoktan hangi depodan düşüldü (yalnız yönetici görür), ör. "İstanbul: 1"
+  stockNote    String?
   createdAt   DateTime      @default(now())
 
   @@unique([memberId, type, period])
   @@index([clubId, status, dueDate])
+  @@index([itemId, status])
 }
 
 model Payment {
@@ -247,6 +254,8 @@ model ChargeItem {
   /// Görsel yüklüyse artan sürüm numarası (önbellek için); boşsa görsel yok
   imageVersion Int?
   image        ChargeItemImage?
+  /// Depo bazında stok; hiç satır yoksa stok takibi yok
+  stocks       ItemStock[]
 
   @@unique([clubId, category, name])
   @@index([clubId, category])
@@ -422,4 +431,15 @@ model MemberPhoto {
   mimeType  String
   data      Bytes
   updatedAt DateTime @updatedAt
+}
+
+/// Market ürünü depo stoku. Depolar: IST, IZM, ANK, KLOTHO
+model ItemStock {
+  itemId    String
+  item      ChargeItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse String
+  quantity  Int        @default(0)
+  updatedAt DateTime   @updatedAt
+
+  @@id([itemId, warehouse])
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { getStock } from "@/lib/stock";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -51,6 +52,8 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
   const members = await db.member.findMany({
     where: { id: { in: lines.map((l) => l.memberId) }, clubId: user.clubId, status: "ACTIVE", guardians: { some: { userId: user.id } } },
   });
+  const stock = await getStock(items.map((i) => i.id));
+  const wanted = new Map<string, number>();
   const rows = [];
   for (const l of lines) {
     const item = items.find((i) => i.id === l.itemId);
@@ -60,6 +63,14 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
     const cat = categoryOf(item.category)!;
     const qty = cat.key === "OZEL_DERS" ? 1 : l.quantity;
     const note = l.note.trim();
+    const st = stock.get(item.id);
+    if (st && cat.key !== "OZEL_DERS") {
+      const total = (wanted.get(item.id) ?? 0) + qty;
+      wanted.set(item.id, total);
+      if (total > st.available) {
+        return { error: st.available > 0 ? `${item.name} için stokta yalnızca ${st.available} adet var. Lütfen sepeti güncelleyin.` : `${item.name} tükendi. Lütfen sepetten çıkarın.` };
+      }
+    }
     rows.push({
       clubId: user.clubId,
       memberId: member.id,
@@ -67,6 +78,8 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
       description: chargeDescription({ category: cat.key, item: item.name, quantity: qty }) + (note ? ` (${note})` : "") + " · Market",
       amount: fromKurus(toKurus(item.price.toString()) * qty),
       dueDate: startOfDayUTC(new Date()),
+      itemId: cat.key === "OZEL_DERS" ? null : item.id,
+      quantity: cat.key === "OZEL_DERS" ? null : qty,
     });
   }
   // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
@@ -145,5 +158,27 @@ export async function markNoteRead(slotId: string) {
   });
   revalidatePath("/veli");
   revalidatePath("/veli/dersler");
-  redirect("/veli/dersler#notlar");
+  redirect("/veli/dersler/notlar");
+}
+
+const CHILD_FIELDS = ["school", "phone", "email", "address", "motherName", "motherPhone", "fatherName", "fatherPhone", "emergencyName", "emergencyRelation", "emergencyPhone"] as const;
+const childInfoSchema = z.object(Object.fromEntries(CHILD_FIELDS.map((f) => [f, z.string().trim().max(200).optional()])) as Record<(typeof CHILD_FIELDS)[number], z.ZodOptional<z.ZodString>>);
+export type ChildInfoState = { error?: string; ok?: string };
+
+/** Veli, sporcusunun iletişim ve kişisel bilgilerini düzenler (doğum tarihi, grup, lisans kulüpte kalır). */
+export async function updateChildInfo(memberId: string, _prev: ChildInfoState, formData: FormData): Promise<ChildInfoState> {
+  const user = await requireUser(["PARENT"]);
+  const child = await myActiveChild(user.id, memberId);
+  if (!child) return { error: "Sporcu bulunamadı." };
+  const parsed = childInfoSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Bilgileri kontrol edin (her alan en fazla 200 karakter)." };
+  const d = parsed.data;
+  if (d.email && !z.string().email().safeParse(d.email).success) return { error: "E-posta adresini kontrol edin." };
+  await db.member.update({
+    where: { id: child.id },
+    data: Object.fromEntries(CHILD_FIELDS.map((f) => [f, d[f] || null])),
+  });
+  revalidatePath("/veli/profil");
+  revalidatePath(`/panel/uyeler/${child.id}`);
+  return { ok: "Bilgiler kaydedildi." };
 }

@@ -31,7 +31,7 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
     take: 50,
   });
   const unread = notes.filter((n) => n.lessonNote && !n.noteReadAt);
-  const archive = notes.filter((n) => !(n.lessonNote && !n.noteReadAt));
+  const archiveCount = notes.filter((n) => n.lessonNote && n.noteReadAt).length;
   const invoiceIds = children.flatMap((c) => c.lessonPackages.map((p) => p.invoiceId).filter((x): x is string => !!x));
   const paid = new Set(
     (await db.invoice.findMany({ where: { id: { in: invoiceIds }, status: "PAID" }, select: { id: true } })).map((i) => i.id),
@@ -40,6 +40,15 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Özel Ders Takip</h1>
+      <Link href="/veli/dersler/notlar"
+        className="flex items-center gap-4 rounded-2xl bg-linear-to-br from-violet-600 to-indigo-800 p-4 text-white shadow-sm active:scale-[0.98]">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-3xl">📒</span>
+        <span className="flex-1">
+          <b className="block text-lg">Eski Ders Notları</b>
+          <span className="text-sm text-white/80">{archiveCount ? `Hocanın yazdığı ${archiveCount} not` : "Okuduğunuz notlar burada saklanır"}</span>
+        </span>
+        <span className="text-3xl text-white/70">›</span>
+      </Link>
       <Booking clubId={user.clubId} sp={sp} now={now}
         kids={children.map((c) => ({ id: c.id, firstName: c.firstName, branchId: c.branchId, left: c.lessonPackages.reduce((n, p) => n + remaining(p), 0) }))} />
       {unread.length > 0 && (
@@ -55,26 +64,6 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
                 <form action={markNoteRead.bind(null, n.id)}>
                   <button className="h-12 w-full rounded-xl bg-violet-600 font-semibold text-white">Okudum ✓</button>
                 </form>
-              </div>
-            );
-          })}
-        </section>
-      )}
-      {archive.length > 0 && (
-        <section id="notlar" className="scroll-mt-20 space-y-2">
-          <h2 className="pt-2 text-lg font-semibold">Ders Notları</h2>
-          <p className="text-sm text-slate-500">Geçmiş derslerde hocanın yazdığı notlar. Lütfen düzenli olarak göz atın.</p>
-          {archive.map((n) => {
-            const kid = children.find((c) => c.id === n.memberId);
-            return (
-              <div key={n.id} className={`card space-y-1 ${n.completedAt ? "border-l-8 border-emerald-600 bg-emerald-50" : ""}`}>
-                <p className="text-sm font-semibold">{fmtDay(n.startsAt)} · {fmtTime(n.startsAt)} <span className="font-normal text-slate-500">· {n.coach.name}{children.length > 1 && kid ? ` · ${kid.firstName}` : ""}</span></p>
-                <p className={`text-xs font-semibold ${n.completedAt ? "text-emerald-700" : "text-slate-500"}`}>{n.completedAt ? "✓ Ders yapıldı" : "Hoca dersi henüz tamamlamadı"}</p>
-                {n.lessonNote ? (
-                  <p className="whitespace-pre-line rounded-lg bg-white p-3 text-sm text-slate-800">📝 {n.lessonNote}</p>
-                ) : (
-                  n.completedAt && <p className="text-xs text-slate-500">Hoca bu ders için not yazmadı.</p>
-                )}
               </div>
             );
           })}
