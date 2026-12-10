@@ -1,5 +1,7 @@
 "use client";
 
+import { GroupName } from "@/components/group-name";
+
 import { useActionState, useMemo, useState } from "react";
 import { addAccount, resetStaffPassword, type StaffState } from "./actions";
 
@@ -116,7 +118,7 @@ export function AccountForm({ branches, members, groups }: {
                 <div className="flex flex-wrap gap-2">
                   {groups.filter((g) => g.branchId === k.branchId).map((g) => (
                     <button key={g.id} type="button" onClick={() => setKid(i, { groupId: g.id })}
-                      className={`h-10 rounded-xl border-2 px-3 text-sm font-semibold ${k.groupId === g.id ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white"}`}>{g.name}</button>
+                      className={`min-h-10 rounded-xl border-2 px-3 py-1 text-sm font-semibold ${k.groupId === g.id ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white"}`}><GroupName name={g.name} cityClass="text-xs font-normal opacity-80" /></button>
                   ))}
                 </div>
               )}

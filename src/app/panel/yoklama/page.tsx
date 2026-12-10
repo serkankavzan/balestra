@@ -1,3 +1,4 @@
+import { GroupName } from "@/components/group-name";
 import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
 import { AttendanceSaveButton } from "./save-button";
@@ -37,7 +38,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {b.groups.map((g) => (
                 <Link key={g.id} href={`/panel/yoklama?grup=${g.id}`} className={`flex min-h-24 flex-col justify-between rounded-2xl ${cityColor(b.name).tile} p-4 shadow-sm active:scale-[0.98]`}>
-                  <b className="text-lg leading-tight">{g.name}</b>
+                  <b className="text-lg leading-tight"><GroupName name={g.name} /></b>
                   <span className="text-sm opacity-70">{g._count.members} sporcu</span>
                 </Link>
               ))}

@@ -1,3 +1,4 @@
+import { GroupName } from "@/components/group-name";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
@@ -41,7 +42,7 @@ export default async function GroupSchedulePage({ searchParams }: PageProps<"/pa
               return (
                 <div key={g.id} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
                   <div className={`flex items-center justify-between gap-2 px-4 py-3 text-white ${groupShade(g.name)}`}>
-                    <b className="text-lg tracking-wide">{g.name}</b>
+                    <b className="text-lg tracking-wide"><GroupName name={g.name} /></b>
                     <div className="flex items-center gap-2">
                       {saved === g.id && <span className="rounded-full bg-emerald-400 px-3 py-0.5 text-sm font-semibold text-emerald-950">Kaydedildi</span>}
                       <span className="rounded-full bg-white/20 px-3 py-0.5 text-sm font-medium">{g._count.members} sporcu</span>
