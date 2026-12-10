@@ -20,7 +20,6 @@ const nav = [
   { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
   { href: "/panel/stok", label: "Stok" },
   { href: "/panel/kullanicilar", label: "Kullanıcılar" },
-  { href: "/panel/aktar", label: "Veri aktarımı" },
 ] as const;
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
@@ -44,7 +43,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
     );
   }
   const unread = await db.notification.count({ where: { clubId: user.clubId, readAt: null } });
-  const links = user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar" && n.href !== "/panel/aktar");
+  const links = user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar");
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">

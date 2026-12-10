@@ -44,7 +44,6 @@ Canlıya çıkmadan önce bu hesapları silin veya `SEED_ADMIN_PASSWORD` ile far
 2. **Environment Variables**: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (en az 10 karakter; ilk yönetici hesabı), `PAYMENT_PROVIDER=mock`.
 3. Projede **Storage → Create Database → Neon**, bölge **Frankfurt (aws-eu-central-1)**, projeye bağlayın. `DATABASE_URL` otomatik eklenir.
 4. **Deployments → Redeploy**. Derleme sırasında tablolar oluşturulur ve yönetici açılır (`vercel-build`).
-5. Yönetici olarak girip **Veri aktarımı** sayfasından ClubON dosyasını yükleyin.
 
 Uygulama `fra1` (Frankfurt) bölgesinde çalışır (`vercel.json`).
 
@@ -61,4 +60,4 @@ src/app/api/odeme/donus     ödeme sağlayıcı dönüşü
 
 ## Yol haritası
 
-Sonraki adımlar: ders takvimi ve antrenör yoklaması, özel ders kredileri, evrak takibi, SMS/WhatsApp hatırlatma, raporlar, ClubON'dan Excel ile veri aktarımı, AI asistanı.
+Sonraki adımlar: ders takvimi ve antrenör yoklaması, özel ders kredileri, evrak takibi, SMS/WhatsApp hatırlatma, raporlar, AI asistanı.

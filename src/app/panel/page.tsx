@@ -104,10 +104,6 @@ export default async function Dashboard() {
           <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
             title="Kullanıcılar" hint="Yönetici ekle, şifre ver" />
         )}
-        {user.role === "ADMIN" && (
-          <ActionTile href="/panel/aktar" color="zinc" icon={Icons.upload}
-            title="Veri Aktarımı" hint="ClubON dosyasını yükle" />
-        )}
       </div>
 
       <p className="text-sm text-slate-500">Bu ay dahil açık borç: <b className="text-slate-800">{openTotal}</b></p>
