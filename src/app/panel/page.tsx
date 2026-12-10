@@ -79,11 +79,11 @@ export default async function Dashboard() {
           title="Tahsilat Gir" hint="Bankadan / elden gelen ödemeyi işle" badge={`${open.length} açık`} />
         <ActionTile href="/panel/aidatlar#aidat-olustur" color="blue" icon={Icons.calendar}
           title="Toplu Aidat / Harcırah" hint="Herkese, şubeye, gruba ya da seçilenlere" />
-        <ActionTile href="/panel/borc-ekle" color="amber" icon={Icons.plus}
+        <ActionTile href="/panel/borc-ekle" color="red" icon={Icons.plus}
           title="Borç Ekle" hint="Tek sporcuya: kıyafet, ekipman, özel ders, geçmiş borç" />
-        <ActionTile href="/panel/yoklama" color="green" icon={Icons.check}
+        <ActionTile href="/panel/yoklama" color="lime" icon={Icons.check}
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
-        <ActionTile href="/panel/takvim" color="blue" icon={Icons.calendar}
+        <ActionTile href="/panel/takvim" color="sky" icon={Icons.calendar}
           title="Takvim" hint="Müsabaka, antrenman, tatil ekle" />
         <ActionTile href="/panel/musabakalar" color="amber" icon={Icons.users}
           title="Gidilecek Müsabakalar" hint="Velilerin katılıyorum dediği müsabakalar" />
@@ -92,26 +92,26 @@ export default async function Dashboard() {
         <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
           title="Özel Dersler" hint={lessonRequests ? "Onay bekleyen ders talepleri var" : "Takvim, talepler, paket aç"}
           badge={lessonRequests ? `${lessonRequests} talep` : undefined} />
-        <ActionTile href="/panel/hocalar" color="violet" icon={Icons.users}
+        <ActionTile href="/panel/hocalar" color="indigo" icon={Icons.users}
           title="Hocalar" hint="Hoca ekle, antrenör girişi aç" />
-        <ActionTile href="/panel/fiyatlar" color="teal" icon={Icons.tag}
+        <ActionTile href="/panel/fiyatlar" color="cyan" icon={Icons.tag}
           title="Fiyat Listesi" hint="Market ve kalem fiyatları" />
-        <ActionTile href="/panel/stok" color="slate" icon={Icons.shirt}
+        <ActionTile href="/panel/stok" color="stone" icon={Icons.shirt}
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
-        <ActionTile href="/panel/uyeler#yeni-uye" color="violet" icon={Icons.userPlus}
+        <ActionTile href="/panel/uyeler#yeni-uye" color="fuchsia" icon={Icons.userPlus}
           title="Yeni Üye Ekle" hint="Sporcu kaydı aç" />
-        <ActionTile href="/panel/uyeler" color="teal" icon={Icons.users}
+        <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
           title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
-        <ActionTile href="/panel/uyeler?veli=sifre" color="amber" icon={Icons.key}
+        <ActionTile href="/panel/uyeler?veli=sifre" color="orange" icon={Icons.key}
           title="Veli Şifresi Ver" hint="Sporcuyu seç, giriş şifresi oluştur" />
-        <ActionTile href="/panel/aidatlar?durum=odendi" color="slate" icon={Icons.check}
+        <ActionTile href="/panel/aidatlar?durum=odendi" color="darkgreen" icon={Icons.check}
           title="Ödenenler" hint={`Bu ay ${collectedTotal}`} />
         {user.role === "ADMIN" && (
-          <ActionTile href="/panel/kullanicilar" color="violet" icon={Icons.key}
+          <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
             title="Kullanıcılar" hint="Yönetici ekle, şifre ver" />
         )}
         {user.role === "ADMIN" && (
-          <ActionTile href="/panel/aktar" color="slate" icon={Icons.upload}
+          <ActionTile href="/panel/aktar" color="zinc" icon={Icons.upload}
             title="Veri Aktarımı" hint="ClubON dosyasını yükle" />
         )}
       </div>

@@ -3,8 +3,14 @@ import { db } from "@/lib/db";
 import { CAL_COLORS, SERIES, dayKey, groupShade, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
 import { addDays, isoDay, todayTR } from "@/lib/profile";
 import { cityColor } from "@/lib/branch-color";
+import { coachColor } from "@/lib/coach-color";
 
-type Item = { key: string; time: string; title: string; sub: string; color: string; style?: React.CSSProperties; layer: string; going?: number; href?: string };
+type Lesson = { time: string; name: string; pending: boolean; done: boolean };
+type Item = {
+  key: string; time: string; title: string; sub: string; color: string; style?: React.CSSProperties; layer: string; going?: number; href?: string;
+  /** Yönetici görünümü: bir hocanın o günkü dersleri tek kutuda */
+  coach?: { name: string; hex: string; lessons: Lesson[] };
+};
 
 const LAYERS = [
   ...SERIES.map((s) => ({ key: s.key as string, label: s.label, color: s.color as string })),
@@ -95,7 +101,28 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
       });
     }
   }
-  for (const sl of slots) {
+  // Yönetici (tüm hocalar): özel dersler hoca hoca gruplanır, her hoca kendi renginde (Serkan 2026-12-10)
+  const groupByCoach = isStaff && !coachId;
+  const byCoachDay = new Map<string, { day: string; coach: (typeof slots)[number]["coach"]; list: typeof slots }>();
+  for (const sl of groupByCoach ? slots : []) {
+    const k = `${dayKey(sl.startsAt)}|${sl.coachId}`;
+    const g = byCoachDay.get(k) ?? { day: dayKey(sl.startsAt), coach: sl.coach, list: [] };
+    g.list.push(sl);
+    byCoachDay.set(k, g);
+  }
+  for (const g of byCoachDay.values()) {
+    const hex = coachColor(g.coach);
+    push(g.day, {
+      key: `c-${g.coach.id}-${g.day}`, time: fmtTime(g.list[0].startsAt), title: `${g.coach.name.split(" ")[0]} · ${g.list.length}`,
+      sub: `${g.list.length} özel ders`, color: "", style: { background: hex }, layer: "OZEL_DERS",
+      href: `/panel/ozel-ders?gorunum=gun&hafta=${g.day}&hoca=${g.coach.id}`,
+      coach: {
+        name: g.coach.name, hex,
+        lessons: g.list.map((sl) => ({ time: fmtTime(sl.startsAt), name: sl.member ? `${sl.member.firstName} ${sl.member.lastName}` : "Özel ders", pending: sl.status === "REQUESTED", done: !!sl.completedAt })),
+      },
+    });
+  }
+  for (const sl of groupByCoach ? [] : slots) {
     push(dayKey(sl.startsAt), {
       key: `s-${sl.id}`, time: fmtTime(sl.startsAt), title: `${sl.member ? `${sl.member.firstName} ${sl.member.lastName}` : "Özel ders"}${sl.status === "REQUESTED" ? " ⏳" : ""}`,
       sub: `Özel ders · ${sl.coach.name} · ${sl.durationMin} dk`, color: CAL_COLORS.OZEL_DERS, layer: "OZEL_DERS", href: "/panel/ozel-ders",
@@ -156,7 +183,7 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
                   <span className="block space-y-0.5">
                     {items.slice(0, 4).map((it) => (
                       <span key={it.key} style={it.style} className={`block truncate rounded px-1 text-[11px] font-medium leading-4 text-white ${it.color}`}>
-                        {it.going ? `★${it.going} ` : ""}{it.layer === "ANTRENMAN" || it.layer === "OZEL_DERS" ? `${it.time.slice(0, 5)} ${it.title}` : it.title}
+                        {it.going ? `★${it.going} ` : ""}{it.coach ? `🤺 ${it.title}` : it.layer === "ANTRENMAN" || it.layer === "OZEL_DERS" ? `${it.time.slice(0, 5)} ${it.title}` : it.title}
                       </span>
                     ))}
                     {items.length > 4 && <span className="block text-center text-[11px] font-semibold text-slate-500">+{items.length - 4}</span>}
@@ -171,6 +198,27 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
           <h2 className="text-lg font-semibold text-white">{fmtDay(new Date(sel + "T12:00:00Z"))}</h2>
           {selItems.length === 0 && <p className="card text-sm text-slate-500">Bu gün için takvimde bir şey yok.</p>}
           {selItems.map((it) => {
+            if (it.coach) {
+              return (
+                <Link key={it.key} href={it.href!} className="block overflow-hidden rounded-2xl bg-white shadow-sm hover:ring-2 hover:ring-sky-300">
+                  <div className="flex items-center gap-2 px-3 py-2 text-white" style={{ background: it.coach.hex }}>
+                    <span className="text-base">🤺</span>
+                    <b className="flex-1 text-sm">{it.coach.name}</b>
+                    <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-semibold">{it.coach.lessons.length} ders</span>
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {it.coach.lessons.map((l, i) => (
+                      <li key={i} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                        <span className="w-11 shrink-0 font-semibold tabular-nums" style={{ color: it.coach!.hex }}>{l.time}</span>
+                        <span className="flex-1 truncate">{l.name}</span>
+                        {l.pending && <span className="text-xs text-amber-600">⏳ onay</span>}
+                        {l.done && <span className="text-xs font-semibold text-emerald-700">✓ yapıldı</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </Link>
+              );
+            }
             const body = (
               <>
                 <span style={it.style} className={`h-12 w-1.5 shrink-0 rounded-full ${it.color}`} />

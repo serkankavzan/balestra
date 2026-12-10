@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-export type TileColor = "blue" | "green" | "red" | "amber" | "violet" | "slate" | "teal";
+export type TileColor = "blue" | "green" | "red" | "amber" | "violet" | "slate" | "teal"
+  | "lime" | "sky" | "indigo" | "cyan" | "stone" | "fuchsia" | "orange" | "darkgreen" | "rose" | "zinc";
 
 const colors: Record<TileColor, string> = {
   blue: "bg-brand-600 hover:bg-brand-700 text-white",
@@ -10,6 +11,16 @@ const colors: Record<TileColor, string> = {
   violet: "bg-violet-600 hover:bg-violet-700 text-white",
   teal: "bg-teal-600 hover:bg-teal-700 text-white",
   slate: "bg-slate-700 hover:bg-slate-800 text-white",
+  lime: "bg-lime-600 hover:bg-lime-700 text-white",
+  sky: "bg-sky-500 hover:bg-sky-600 text-white",
+  indigo: "bg-indigo-600 hover:bg-indigo-700 text-white",
+  cyan: "bg-cyan-700 hover:bg-cyan-800 text-white",
+  stone: "bg-stone-600 hover:bg-stone-700 text-white",
+  fuchsia: "bg-fuchsia-600 hover:bg-fuchsia-700 text-white",
+  orange: "bg-orange-600 hover:bg-orange-700 text-white",
+  darkgreen: "bg-emerald-800 hover:bg-emerald-900 text-white",
+  rose: "bg-rose-500 hover:bg-rose-600 text-white",
+  zinc: "bg-zinc-500 hover:bg-zinc-600 text-white",
 };
 
 export function ActionTile({
