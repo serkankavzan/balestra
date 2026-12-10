@@ -103,6 +103,14 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                {family.length > 1 && (() => {
+                  const fb = family.reduce((t, f) => t + bal(f.id), 0);
+                  return (
+                    <span className={`rounded-full px-3 py-1 font-bold ${fb < 0 ? "bg-rose-600 text-white" : fb > 0 ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}`}>
+                      Aile bakiyesi {fb < 0 ? "−" : fb > 0 ? "+" : ""}{tl(fb)}
+                    </span>
+                  );
+                })()}
                 <span className={`rounded-full px-3 py-1 font-semibold ${bal(member.id) < 0 ? "bg-rose-100 text-rose-800" : bal(member.id) > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
                   Bakiye {bal(member.id) < 0 ? "−" : bal(member.id) > 0 ? "+" : ""}{tl(bal(member.id))}
                 </span>

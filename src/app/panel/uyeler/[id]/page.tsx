@@ -59,7 +59,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
     : [];
   const packagedInvoices = new Set(member.lessonPackages.map((p) => p.invoiceId).filter(Boolean));
   const lessonInvoices = member.invoices.filter((i) => i.type === "ÖZEL DERS" && i.status !== "CANCELLED" && !packagedInvoices.has(i.id));
-  const balance = (await memberBalances(user.clubId, [member.id])).get(member.id)?.balance ?? 0;
+  const bals = await memberBalances(user.clubId, [member.id, ...siblings.map((s) => s.id)]);
+  const balance = bals.get(member.id)?.balance ?? 0;
+  // Kardeşler aynı veli hesabını kullanır: ödeme birinin adına girilse de aile bakiyesi doğru görünür
+  const familyBalance = [member.id, ...siblings.map((s) => s.id)].reduce((t, id) => t + (bals.get(id)?.balance ?? 0), 0);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -304,6 +307,11 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <span className={`rounded-full px-3 py-1 text-sm font-semibold ${balance < 0 ? "bg-rose-100 text-rose-800" : balance > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
               Bakiye {balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}
             </span>
+            {siblings.length > 0 && (
+              <span className={`rounded-full px-3 py-1 text-sm font-bold ${familyBalance < 0 ? "bg-rose-600 text-white" : familyBalance > 0 ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"}`}>
+                Aile bakiyesi (kardeşlerle) {familyBalance < 0 ? "−" : familyBalance > 0 ? "+" : ""}{money(Math.abs(familyBalance) / 100)}
+              </span>
+            )}
             <a href={`/panel/borc-ekle?sporcu=${member.id}`} className="h-10 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white">+ Borç Ekle</a>
             <a href={`/panel/tahsilat?sporcu=${member.id}`} className="btn-primary h-10 rounded-xl px-4">Tahsilat Gir</a>
           </div>

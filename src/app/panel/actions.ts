@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { recordManualPayment } from "@/lib/payments/service";
+import { memberBalances } from "@/lib/balance";
 import { applyStock, restoreStock, WAREHOUSES, warehouseLabel } from "@/lib/stock";
 import { DOC_KINDS, DOC_TYPES, MAX_DOC_BYTES, docKindLabel, parseDateInput } from "@/lib/profile";
 
@@ -788,12 +789,14 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");
   revalidatePath(`/panel/uyeler/${member.id}`);
+  const famBal = [...(await memberBalances(user.clubId, family.map((f) => f.id))).values()].reduce((t, b) => t + b.balance, 0);
+  const balInfo = ` ${family.length > 1 ? "Aile bakiyesi (kardeşlerle)" : "Güncel bakiye"}: ${famBal < 0 ? "−" : famBal > 0 ? "+" : ""}${new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(famBal) / 100)}.`;
   const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
   const partInfo = parts.length ? ` ${parts.length} borca kısmi ödeme yazıldı (${tl(parts[0].kurus)}), kalanı açık.` : "";
   return {
-    ok: fromBalance ? `${member.firstName} ${member.lastName}: ${invoices.length} borç alacaktan düşüldü (${tl(covered)}).` : `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
+    ok: fromBalance ? `${member.firstName} ${member.lastName}: ${invoices.length} borç alacaktan düşüldü (${tl(covered)}).${balInfo}` : `${member.firstName} ${member.lastName}: ${tl(kurus)} tahsilat işlendi` +
       (closeIds.length ? `, ${closeIds.length} borç tamamen kapandı` : "") + "." + partInfo +
-      (diff > 0 ? ` ${tl(diff)} fazla ödeme, bakiyeye alacak (+) yazıldı.` : ""),
+      (diff > 0 ? ` ${tl(diff)} fazla ödeme, bakiyeye alacak (+) yazıldı.` : "") + balInfo,
   };
 }
 
