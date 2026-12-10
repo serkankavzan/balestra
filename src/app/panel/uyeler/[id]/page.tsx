@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { memberBalances } from "@/lib/balance";
@@ -47,6 +48,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
   const thisMonthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
   const futureOpen = open.filter((i) => i.dueDate > thisMonthEnd).length;
 
+  const guardianIds = member.guardians.map((g) => g.userId);
+  const siblings = guardianIds.length
+    ? await db.member.findMany({
+        where: { clubId: user.clubId, id: { not: member.id }, guardians: { some: { userId: { in: guardianIds } } } },
+        include: { group: true },
+        orderBy: { firstName: "asc" },
+      })
+    : [];
   const balance = (await memberBalances(user.clubId, [member.id])).get(member.id)?.balance ?? 0;
   return (
     <div className="space-y-6">
@@ -98,6 +107,38 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           </form>
         </div>
       )}
+
+      <section className="card space-y-4">
+        <h2 className="text-lg font-semibold">Veli ve İletişim</h2>
+        {member.guardians.length === 0 && <p className="text-sm text-slate-500">Veli hesabı yok. Aşağıdaki Veliler bölümünden ekleyebilirsiniz.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {member.guardians.map((g) => (
+            <div key={g.userId} className="rounded-xl bg-slate-50 p-4 text-sm">
+              <p className="text-base font-semibold">{g.user.name} <span className="text-sm font-normal text-slate-500">({g.relation})</span></p>
+              <p>✉️ <a href={`mailto:${g.user.email}`} className="text-brand-700 underline">{g.user.email}</a></p>
+              {g.user.phone && <p>📞 <a href={`tel:${g.user.phone}`} className="text-brand-700 underline">{g.user.phone}</a></p>}
+            </div>
+          ))}
+        </div>
+        <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+          {member.motherName && <div><dt className="inline text-slate-500">Anne: </dt><dd className="inline">{member.motherName}{member.motherPhone && <> · <a href={`tel:${member.motherPhone}`} className="text-brand-700 underline">{member.motherPhone}</a></>}</dd></div>}
+          {member.fatherName && <div><dt className="inline text-slate-500">Baba: </dt><dd className="inline">{member.fatherName}{member.fatherPhone && <> · <a href={`tel:${member.fatherPhone}`} className="text-brand-700 underline">{member.fatherPhone}</a></>}</dd></div>}
+          {member.address && <div className="sm:col-span-2"><dt className="inline text-slate-500">Adres: </dt><dd className="inline">{member.address}</dd></div>}
+          {member.emergencyName && <div className="sm:col-span-2"><dt className="inline text-slate-500">Acil durum: </dt><dd className="inline">{member.emergencyName}{member.emergencyRelation && ` (${member.emergencyRelation})`}{member.emergencyPhone && ` · ${member.emergencyPhone}`}</dd></div>}
+        </dl>
+        {siblings.length > 0 && (
+          <div>
+            <p className="mb-1 text-sm text-slate-500">Kardeşleri (aynı veli hesabı)</p>
+            <div className="flex flex-wrap gap-2">
+              {siblings.map((k) => (
+                <Link key={k.id} href={`/panel/uyeler/${k.id}`} className="rounded-full bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-800 ring-1 ring-violet-200">
+                  {k.firstName} {k.lastName}{k.group && ` · ${k.group.name}`}{k.status !== "ACTIVE" && " (ayrıldı)"}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">Yoklama (son 4 hafta)</h2>
