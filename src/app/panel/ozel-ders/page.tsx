@@ -197,6 +197,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
           <span className="rounded bg-white px-2 py-1 text-slate-700 outline outline-1 outline-dashed outline-slate-400">Boş saat</span>
           <span className="rounded px-2 py-1 text-amber-900" style={{ background: "repeating-linear-gradient(45deg,#fef3c7,#fef3c7 6px,#fde68a 6px,#fde68a 12px)" }}>⏳ Onay bekliyor</span>
           <span className="rounded bg-violet-600 px-2 py-1 text-white">Onaylı ders</span>
+          <span className="rounded px-2 py-1 font-semibold text-white" style={{ background: "#047857" }}>✓ Ders yapıldı</span>
           <span>Bir derse dokunun, işlemler açılır.</span>
         </div>
 
@@ -212,7 +213,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                 <CoachAvatar coach={sel.coach} size={52} />
                 <div className="flex-1">
                   <p className="text-lg font-bold">{fmtDay(sel.startsAt)} · {t(m0)}–{t(m0 + sel.durationMin)}</p>
-                  <p className="text-slate-600">{sel.coach.name} · <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span></p>
+                  <p className="text-slate-600">{sel.coach.name} · {sel.completedAt ? <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white">✓ Ders yapıldı</span> : <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span>}</p>
                   {sel.member && <p className="font-semibold">{sel.member.firstName} {sel.member.lastName} <span className="text-sm font-normal text-slate-500">· pakette kalan {pk ? pk.total - pk.used : 0}</span></p>}
                   {past && sel.status === "CONFIRMED" && !sel.completedAt && <p className="text-sm text-slate-500">Ders saati geldi. Ders yapıldıysa &quot;Ders Tamamlandı&quot;ya basın.</p>}
                 </div>

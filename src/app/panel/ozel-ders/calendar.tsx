@@ -9,6 +9,7 @@ export type CalSlot = {
   startsAt: Date;
   durationMin: number;
   status: string;
+  completedAt?: Date | null;
   coach: { id: string; name: string; color: string | null };
   member: { firstName: string; lastName: string } | null;
 };
@@ -97,7 +98,9 @@ export function WeekCalendar({ days, slots, todayYmd, nowMin, href, selected, sh
                   left: `calc(${(lane / lanes) * 100}% + 2px)`,
                   width: `calc(${100 / lanes}% - 4px)`,
                   borderLeft: `4px solid ${color}`,
-                  ...(s.status === "CONFIRMED"
+                  ...(s.status === "CONFIRMED" && s.completedAt
+                    ? { background: "#047857", color: "white", outline: "2px solid #34d399" }
+                    : s.status === "CONFIRMED"
                     ? { background: color, color: "white" }
                     : s.status === "REQUESTED"
                       ? { background: "repeating-linear-gradient(45deg,#fef3c7,#fef3c7 6px,#fde68a 6px,#fde68a 12px)", color: "#78350f" }
@@ -108,6 +111,7 @@ export function WeekCalendar({ days, slots, todayYmd, nowMin, href, selected, sh
                     className={`absolute z-[6] overflow-hidden rounded-md px-1.5 py-0.5 text-[11px] leading-tight shadow-sm hover:z-20 hover:shadow-md ${selected === s.id ? "ring-2 ring-slate-900" : ""}`}
                     title={`${hhmm(start)} · ${s.coach.name} · ${name}`}>
                     <b>{hhmm(start)}</b> {s.status === "REQUESTED" ? "⏳ " : ""}{name}
+                    {s.completedAt && <span className="block truncate font-semibold">✓ Ders yapıldı</span>}
                     {showCoach && <span className="block truncate opacity-80">{s.coach.name}</span>}
                   </Link>
                 );
