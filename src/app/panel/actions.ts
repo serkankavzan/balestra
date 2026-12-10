@@ -503,18 +503,34 @@ export async function saveAttendance(formData: FormData) {
     where: { id: { in: listed }, clubId: user.clubId, ...(scope?.branchId ? { branchId: scope.branchId } : {}) },
     select: { id: true },
   });
+  // Eklemeli kayıt: seçilenler "geldi" olur; seçilmeyenlerin daha önceki kaydı bozulmaz (yoksa "gelmedi" yazılır).
   await db.$transaction(
     members.map((m) =>
       db.attendance.upsert({
         where: { memberId_date: { memberId: m.id, date } },
-        update: { present: present.has(m.id) },
+        update: present.has(m.id) ? { present: true } : {},
         create: { clubId: user.clubId, memberId: m.id, date, present: present.has(m.id) },
       }),
     ),
   );
   const url = new URL(back, "http://x");
-  url.searchParams.set("kaydedildi", String(present.size));
+  url.searchParams.set("kaydedildi", String(members.filter((m) => present.has(m.id)).length));
   redirect(url.pathname + url.search);
+}
+
+/** Yoklamada tek sporcuyu geldi/gelmedi yapar (yanlış işaretlemeyi düzeltmek için). */
+export async function setAttendance(memberId: string, ymd: string, isPresent: boolean, back: string) {
+  const user = await requireUser(PANEL_ROLES);
+  const scope = await trainerScope(user);
+  const date = parseDateInput(ymd);
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId, ...(scope?.branchId ? { branchId: scope.branchId } : {}) } });
+  if (!date || !member) redirect(back);
+  await db.attendance.upsert({
+    where: { memberId_date: { memberId: member.id, date } },
+    update: { present: isPresent },
+    create: { clubId: user.clubId, memberId: member.id, date, present: isPresent },
+  });
+  redirect(back.startsWith("/panel/yoklama") ? back : "/panel/yoklama");
 }
 
 // ---- Özel ders hocaları ----
