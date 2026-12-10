@@ -1,3 +1,4 @@
+import { notify, tl } from "@/lib/notify";
 import { applyStock } from "@/lib/stock";
 import "server-only";
 import { db } from "@/lib/db";
@@ -100,18 +101,34 @@ export async function confirmPayment(paymentId: string, token?: string) {
   }
 
   const now = new Date();
+  let done = false;
   await db.$transaction(async (tx) => {
     const updated = await tx.payment.updateMany({
       where: { id: payment.id, status: "PENDING" },
       data: { status: "SUCCEEDED", providerRef: result.providerRef, completedAt: now },
     });
     if (updated.count === 0) return; // başka bir istek zaten tamamladı
+    done = true;
     await tx.invoice.updateMany({
       where: { paymentId: payment.id, status: "OPEN" },
       data: { status: "PAID", paidAt: now },
     });
     await applyStock(tx, { paymentId: payment.id });
   });
+  if (done) {
+    // Yöneticiye bildirim: veliden kartla ödeme geldi
+    const p = await db.payment.findUnique({ where: { id: payment.id }, include: { paidBy: true, invoices: { include: { member: true } } } });
+    if (p) {
+      const first = p.invoices[0]?.member;
+      await notify({
+        clubId: p.clubId,
+        kind: "ODEME",
+        title: `💳 Kartla ödeme alındı: ${tl(p.amount)}`,
+        body: `${p.paidBy?.name ?? "Veli"} · ` + p.invoices.map((i) => `${i.member.firstName} ${i.member.lastName}: ${i.description ?? i.type} (${tl(i.amount)})`).join(", "),
+        link: first ? `/panel/uyeler/${first.id}` : "/panel/aidatlar?durum=odendi",
+      });
+    }
+  }
   return "SUCCEEDED" as const;
 }
 

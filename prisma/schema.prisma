@@ -443,3 +443,19 @@ model ItemStock {
 
   @@id([itemId, warehouse])
 }
+
+/// Yönetici bildirimleri: veliden gelen ödeme, sipariş, ders talebi (Serkan 2026-12-10)
+model Notification {
+  id        String    @id @default(cuid())
+  clubId    String
+  /// ODEME, SIPARIS, DERS
+  kind      String
+  title     String
+  body      String?
+  link      String?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+  readById  String?
+
+  @@index([clubId, readAt, createdAt])
+}

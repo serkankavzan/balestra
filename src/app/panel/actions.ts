@@ -870,3 +870,19 @@ export async function addStockEntry(formData: FormData) {
   revalidatePath("/veli/market", "layout");
   redirect(`/panel/stok?eklendi=${encodeURIComponent(`${item.name} · ${warehouseLabel(warehouse)} ${qty > 0 ? "+" : ""}${qty}`)}`);
 }
+
+// ---- Bildirimler (yönetici) ----
+
+export async function markNotificationRead(id: string) {
+  const user = await requireUser(STAFF_ROLES);
+  await db.notification.updateMany({ where: { id, clubId: user.clubId, readAt: null }, data: { readAt: new Date(), readById: user.id } });
+  revalidatePath("/panel/bildirimler");
+  revalidatePath("/panel");
+}
+
+export async function markAllNotificationsRead() {
+  const user = await requireUser(STAFF_ROLES);
+  await db.notification.updateMany({ where: { clubId: user.clubId, readAt: null }, data: { readAt: new Date(), readById: user.id } });
+  revalidatePath("/panel/bildirimler");
+  revalidatePath("/panel");
+}

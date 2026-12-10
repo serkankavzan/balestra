@@ -1,6 +1,7 @@
 "use server";
 
 import { getStock } from "@/lib/stock";
+import { notify, tl } from "@/lib/notify";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -85,6 +86,13 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
   }
   // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
   const invoices = await db.$transaction(rows.map((data) => db.invoice.create({ data })));
+  await notify({
+    clubId: user.clubId,
+    kind: "SIPARIS",
+    title: `🛒 Market siparişi: ${tl(rows.reduce((t, r) => t + Number(r.amount), 0))}`,
+    body: `${user.name} · ` + rows.map((r) => `${members.find((m) => m.id === r.memberId)?.firstName ?? ""}: ${r.description}`).join(", ") + " · ödeme bekleniyor",
+    link: rows[0] ? `/panel/uyeler/${rows[0].memberId}` : "/panel/stok",
+  });
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "127.0.0.1";
@@ -128,6 +136,19 @@ export async function bookSlot(slotId: string, memberId: string) {
     },
     data: { memberId, status: "REQUESTED", requestedAt: new Date(), bookedAt: new Date() },
   });
+  if (r.count) {
+    const slot = await db.coachSlot.findUnique({ where: { id: slotId }, include: { coach: true } });
+    if (slot) {
+      const when = slot.startsAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit" });
+      await notify({
+        clubId: user.clubId,
+        kind: "DERS",
+        title: `🤺 Özel ders talebi: ${child.firstName} ${child.lastName}`,
+        body: `${user.name} · ${slot.coach.name} · ${when} · hoca/yönetici onayı bekliyor`,
+        link: `/panel/ozel-ders?hafta=${slot.startsAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" })}&slot=${slot.id}`,
+      });
+    }
+  }
   redirect(`/veli/dersler?sporcu=${memberId}&` + (r.count ? "ayrildi=1" : "hata=dolu"));
 }
 

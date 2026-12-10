@@ -14,7 +14,7 @@ export default async function Dashboard() {
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
-  const [activeMembers, open, overdue, collected, recent, lessonRequests] = await Promise.all([
+  const [activeMembers, open, overdue, collected, recent, lessonRequests, notes] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true } }),
     db.invoice.findMany({
@@ -33,6 +33,7 @@ export default async function Dashboard() {
       take: 8,
     }),
     db.coachSlot.count({ where: { status: "REQUESTED", startsAt: { gt: new Date() }, coach: { clubId: user.clubId } } }),
+    db.notification.findMany({ where: { clubId: user.clubId, readAt: null }, orderBy: { createdAt: "desc" } }),
   ]);
 
   const openTotal = money(fromKurus(sumKurus(open.map((o) => o.amount))));
@@ -41,6 +42,18 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-8">
+      {notes.length > 0 && (
+        <Link href="/panel/bildirimler" className="block rounded-2xl border-4 border-amber-400 bg-amber-50 p-4 shadow-lg motion-safe:animate-pulse">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-500 text-2xl text-white motion-safe:animate-bounce">🔔</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-bold text-amber-900">Bildirim: {notes.length} yeni</p>
+              <p className="truncate text-sm text-amber-900/80">{notes[0].title}{notes.length > 1 ? ` ve ${notes.length - 1} bildirim daha` : ""}</p>
+            </div>
+            <span className="rounded-xl bg-amber-500 px-4 py-2 font-semibold text-white">Oku ›</span>
+          </div>
+        </Link>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-slate-500">Hoş geldin, {user.name}</p>

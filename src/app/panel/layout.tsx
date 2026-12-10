@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { homeFor, PANEL_ROLES, requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { LogoutButton } from "@/components/logout-button";
 import { BackForward } from "@/app/veli/header-nav";
 import { TrainerBottomNav } from "./trainer-nav";
@@ -42,6 +43,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
       </div>
     );
   }
+  const unread = await db.notification.count({ where: { clubId: user.clubId, readAt: null } });
   const links = user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar" && n.href !== "/panel/aktar");
   return (
     <div className="min-h-screen">
@@ -59,8 +61,13 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
               </Link>
             ))}
           </nav>
-          <Link href="/panel/hesabim" className="ml-auto hidden rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 sm:inline">👤 {user.name}</Link>
-          <div className="ml-auto sm:ml-0"><LogoutButton /></div>
+          <Link href="/panel/bildirimler" aria-label="Bildirimler"
+            className={`relative ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl ${unread ? "bg-amber-100 motion-safe:animate-pulse" : "hover:bg-slate-100"}`}>
+            🔔
+            {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread}</span>}
+          </Link>
+          <Link href="/panel/hesabim" className="hidden rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 sm:inline">👤 {user.name}</Link>
+          <div><LogoutButton /></div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
