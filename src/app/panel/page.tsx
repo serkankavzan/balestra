@@ -100,8 +100,6 @@ export default async function Dashboard() {
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
         <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
           title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
-        <ActionTile href="/panel/aidatlar?durum=odendi" color="darkgreen" icon={Icons.check}
-          title="Ödenenler" hint={`Bu ay ${collectedTotal}`} />
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
             title="Kullanıcılar" hint="Yönetici ekle, şifre ver" />
