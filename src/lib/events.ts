@@ -45,3 +45,12 @@ export function parseSchedule(list: string[]) {
     .filter((x) => x.day >= 1 && x.day <= 7)
     .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
 }
+
+/** Ders programında her grup mavinin bir tonu: GRUP-1 en koyu (lacivert) → GRUP-Y en açık. */
+const GROUP_SHADES = ["bg-blue-950", "bg-blue-900", "bg-blue-800", "bg-blue-700", "bg-sky-700", "bg-sky-600", "bg-sky-500"] as const;
+const GROUP_ORDER = "1234MNY";
+export function groupShade(name: string | null | undefined): string {
+  const m = (name ?? "").toLocaleUpperCase("tr").match(/GRUP-?\s*([0-9A-ZİÇŞĞÜÖ])/);
+  const i = m ? GROUP_ORDER.indexOf(m[1]) : -1;
+  return i >= 0 ? GROUP_SHADES[i] : CAL_COLORS.ANTRENMAN;
+}

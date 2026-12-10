@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { CAL_COLORS, SERIES, dayKey, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
+import { CAL_COLORS, SERIES, dayKey, groupShade, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
 import { addDays, isoDay, todayTR } from "@/lib/profile";
 import { toggleGoing } from "../actions";
 
@@ -21,7 +21,7 @@ type Item = {
 
 /** Takvimde açılıp kapatılabilen katmanlar (Google Takvim'deki takvim listesi gibi) */
 const LAYERS = [
-  { key: "ANTRENMAN", label: "Antrenman", color: CAL_COLORS.ANTRENMAN },
+  { key: "ANTRENMAN", label: "Antrenman", color: "bg-gradient-to-r from-blue-950 to-sky-500" },
   { key: "OZEL_DERS", label: "Özel Ders", color: CAL_COLORS.OZEL_DERS },
   ...SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color })),
   { key: "MUSABAKA", label: "Diğer Müsabaka", color: CAL_COLORS.MUSABAKA },
@@ -122,7 +122,7 @@ export default async function ParentCalendar({ searchParams }: PageProps<"/veli/
           time: s.start ? `${s.start}${s.end ? `–${s.end}` : ""}` : "",
           title: multi ? `Antrenman · ${c.firstName}` : "Antrenman",
           sub: c.group?.name ?? "",
-          color: CAL_COLORS.ANTRENMAN,
+          color: groupShade(c.group?.name),
           layer: "ANTRENMAN",
         });
       }

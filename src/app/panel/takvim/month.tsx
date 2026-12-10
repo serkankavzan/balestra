@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { CAL_COLORS, SERIES, dayKey, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
+import { CAL_COLORS, SERIES, dayKey, groupShade, fmtDay, fmtTime, kindOf, parseSchedule, seriesOf } from "@/lib/events";
 import { addDays, isoDay, todayTR } from "@/lib/profile";
 import { cityColor } from "@/lib/branch-color";
 
@@ -9,7 +9,7 @@ type Item = { key: string; time: string; title: string; sub: string; color: stri
 const LAYERS = [
   ...SERIES.map((s) => ({ key: s.key as string, label: s.label, color: s.color as string })),
   { key: "MUSABAKA", label: "Diğer Müsabaka", color: CAL_COLORS.MUSABAKA },
-  { key: "ANTRENMAN", label: "Ders Programı", color: CAL_COLORS.ANTRENMAN },
+  { key: "ANTRENMAN", label: "Ders Programı", color: "bg-gradient-to-r from-blue-950 to-sky-500" },
   { key: "OZEL_DERS", label: "Özel Dersler", color: CAL_COLORS.OZEL_DERS },
   { key: "KULUP", label: "Kulüp", color: CAL_COLORS.KULUP },
 ];
@@ -79,7 +79,7 @@ export async function MonthCalendar({ clubId, sp, branchId, coachId, isStaff }: 
     const k = ymd(d);
     for (const g of groups) {
       for (const x of parseSchedule(g.schedule).filter((x) => x.day === isoDay(d))) {
-        push(k, { key: `g-${g.id}-${k}-${x.start}`, time: `${x.start}${x.end ? `–${x.end}` : ""}`, title: g.name, sub: g.branch.name, color: CAL_COLORS.ANTRENMAN, layer: "ANTRENMAN" });
+        push(k, { key: `g-${g.id}-${k}-${x.start}`, time: `${x.start}${x.end ? `–${x.end}` : ""}`, title: g.name, sub: g.branch.name, color: groupShade(g.name), layer: "ANTRENMAN" });
       }
     }
     for (const e of competitions) {
