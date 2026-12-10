@@ -21,7 +21,7 @@ function F({ label, name, value, type = "text" }: { label: string; name: string;
 
 export function ProfileSection({ member, groups, saved }: { member: M; groups: { id: string; name: string }[]; saved: boolean }) {
   return (
-    <form id="bilgiler" action={updateMemberProfile} className="card space-y-5">
+    <form id="bilgiler" action={updateMemberProfile} className="card scroll-mt-24 space-y-5">
       <input type="hidden" name="memberId" value={member.id} />
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Sporcu Bilgileri</h2>
