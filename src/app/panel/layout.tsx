@@ -5,22 +5,6 @@ import { LogoutButton } from "@/components/logout-button";
 import { BackForward } from "@/app/veli/header-nav";
 import { TrainerBottomNav } from "./trainer-nav";
 
-const nav = [
-  { href: "/panel", label: "Ana Sayfa" },
-  { href: "/panel/uyeler", label: "Üyeler" },
-  { href: "/panel/aidatlar", label: "Aidat ve Ödemeler" },
-  { href: "/panel/borc-ekle", label: "Borç Ekle" },
-  { href: "/panel/tahsilat", label: "Tahsilat" },
-  { href: "/panel/yoklama", label: "Yoklama" },
-  { href: "/panel/ozel-ders", label: "Özel Dersler" },
-  { href: "/panel/takvim", label: "Takvim" },
-  { href: "/panel/musabakalar", label: "Gidilecek Müsabakalar" },
-  { href: "/panel/gruplar", label: "Ders Programı" },
-  { href: "/panel/hocalar", label: "Hocalar" },
-  { href: "/panel/fiyatlar", label: "Fiyat Listesi" },
-  { href: "/panel/stok", label: "Stok" },
-  { href: "/panel/kullanicilar", label: "Kullanıcılar" },
-] as const;
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   const user = await requireUser(PANEL_ROLES);
@@ -43,31 +27,24 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
     );
   }
   const unread = await db.notification.count({ where: { clubId: user.clubId, readAt: null } });
-  const links = user.role === "ADMIN" ? nav : nav.filter((n) => n.href !== "/panel/kullanicilar");
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6">
-          <BackForward light />
-          <Link href={homeFor(user.role)} className="flex items-center gap-2 font-bold text-brand-600">
+      <header className="sticky top-0 z-10 border-b border-white/10 bg-blue-950/90 text-white shadow-lg backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:gap-5">
+          <BackForward bright />
+          <Link href={homeFor(user.role)} className="flex items-center gap-3 text-xl font-bold tracking-wide">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" className="h-7 w-7" />
-            {user.club.name}
+            <img src="/logo.png" alt="" className="h-14 w-14 drop-shadow" />
+            <span className="hidden sm:inline">{user.club.name}</span>
           </Link>
-          <nav className={`hidden flex-1 sm:flex gap-2 overflow-x-auto text-sm`}>
-            {links.map((n) => (
-              <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-4 py-2 font-medium text-slate-700 hover:border-brand-600 hover:bg-brand-50 hover:text-brand-600">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
+          <Link href="/panel" className="hidden items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/20 sm:flex">🏠 Ana Sayfa</Link>
           <Link href="/panel/bildirimler" aria-label="Bildirimler"
-            className={`relative ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl ${unread ? "bg-amber-100 motion-safe:animate-pulse" : "hover:bg-slate-100"}`}>
+            className={`relative ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl ${unread ? "bg-amber-400 motion-safe:animate-pulse" : "bg-white/10 hover:bg-white/20"}`}>
             🔔
             {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unread}</span>}
           </Link>
-          <Link href="/panel/hesabim" className="hidden rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 sm:inline">👤 {user.name}</Link>
-          <div><LogoutButton /></div>
+          <Link href="/panel/hesabim" className="hidden rounded-full px-3 py-1.5 text-sm text-white/85 hover:bg-white/10 sm:inline">👤 {user.name}</Link>
+          <div><LogoutButton className="!text-white/80 hover:!text-white" /></div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
