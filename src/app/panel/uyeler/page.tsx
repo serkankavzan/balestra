@@ -1,3 +1,4 @@
+import { BranchGroupSelect } from "./branch-group-select";
 import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
 import Link from "next/link";
@@ -95,6 +96,21 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </form>
       </div>
 
+      {isStaff && (
+      <section id="yeni-uye" className="card scroll-mt-24 border-2 border-emerald-300">
+        <h2 className="mb-4 text-lg font-semibold">➕ Yeni Üye Ekle</h2>
+        <form action={createMember} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div><label className="label">Ad *</label><input className="input" name="firstName" required /></div>
+          <div><label className="label">Soyad *</label><input className="input" name="lastName" required /></div>
+          <div><label className="label">Doğum tarihi</label><input className="input" name="birthDate" type="date" /></div>
+          <div><label className="label">Telefon</label><input className="input" name="phone" type="tel" /></div>
+          <BranchGroupSelect branches={branches} groups={groups.map((g) => ({ id: g.id, name: g.name, branchId: g.branchId }))} />
+          <div><label className="label">Kulübe başlama tarihi *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+          <div className="flex items-end"><button className="btn-primary w-full">Üyeyi kaydet</button></div>
+        </form>
+      </section>
+      )}
+
       {sp.borc === "ekle" && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <b>Borç eklemek için:</b> listeden sporcunun adına tıkla. Açılan sayfadaki <b>Borç Ekle</b> bölümünden
@@ -141,32 +157,6 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
         </table>
       </div>
 
-      {isStaff && (
-      <section id="yeni-uye" className="card scroll-mt-24">
-        <h2 className="mb-4 font-semibold">Yeni üye</h2>
-        <form action={createMember} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div><label className="label">Ad *</label><input className="input" name="firstName" required /></div>
-          <div><label className="label">Soyad *</label><input className="input" name="lastName" required /></div>
-          <div><label className="label">Doğum tarihi</label><input className="input" name="birthDate" type="date" /></div>
-          <div><label className="label">Telefon</label><input className="input" name="phone" type="tel" /></div>
-          <div>
-            <label className="label">Şube *</label>
-            <select className="input" name="branchId" required>
-              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label">Antrenman grubu</label>
-            <select className="input" name="groupId">
-              <option value="">Seçilmedi</option>
-              {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.branch.name})</option>)}
-            </select>
-          </div>
-          <div><label className="label">Kulübe başlama tarihi *</label><input className="input" name="startDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
-          <div className="flex items-end"><button className="btn-primary w-full">Üyeyi kaydet</button></div>
-        </form>
-      </section>
-      )}
     </div>
   );
 }
