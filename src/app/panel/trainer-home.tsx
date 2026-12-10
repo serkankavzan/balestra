@@ -16,7 +16,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
   const dayEnd = new Date(dayStart.getTime() + 86400000);
   const memberWhere = { status: "ACTIVE" as const, ...(scope.branchId ? { branchId: scope.branchId } : {}) };
 
-  const [coach, requests, today, competitions, members] = await Promise.all([
+  const [coach, requests, today, competitions, members, toComplete] = await Promise.all([
     db.coach.findUnique({ where: { id: scope.coachId }, include: { branch: true } }),
     db.coachSlot.count({ where: { coachId: scope.coachId, status: "REQUESTED", startsAt: { gt: now } } }),
     db.coachSlot.findMany({
@@ -32,6 +32,7 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
       },
     }),
     db.member.count({ where: { clubId: user.clubId, ...memberWhere } }),
+    db.coachSlot.count({ where: { coachId: scope.coachId, status: "CONFIRMED", completedAt: null, memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 30 * 86400000) } } }),
   ]);
 
   return (
@@ -63,8 +64,8 @@ export async function TrainerHome({ user, scope }: { user: CurrentUser; scope: {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ActionTile href="/panel/ozel-ders" color="violet" icon={Icons.lesson}
-          title="Özel Dersler" hint={requests ? "Onay bekleyen ders talepleri var" : "Takvimim, talepler, boş saat aç"}
-          badge={requests ? `${requests} talep` : undefined} />
+          title="Özel Dersler" hint={toComplete ? `${toComplete} ders "Tamamlandı" ve not bekliyor` : requests ? "Onay bekleyen ders talepleri var" : "Takvimim, talepler, boş saat aç"}
+          badge={requests ? `${requests} talep` : toComplete ? `${toComplete} not` : undefined} />
         <ActionTile href="/panel/yoklama" color="green" icon={Icons.check}
           title="Yoklama Al" hint="Grubu seç, gelenlere dokun" />
         <ActionTile href="/panel/gruplar" color="teal" icon={Icons.calendar}

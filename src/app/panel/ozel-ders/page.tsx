@@ -8,7 +8,7 @@ import { statusOf } from "@/lib/private-lessons";
 import { coachColor } from "@/lib/coach-color";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { WeekCalendar, trMinutes } from "./calendar";
-import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote } from "./actions";
+import { approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
 
@@ -26,6 +26,8 @@ const MSG: Record<string, [string, string]> = {
   h_saat: ["bg-red-50 text-red-700", "Gün seçin; bitiş saati başlangıçtan sonra olmalı."],
   h_yok: ["bg-red-50 text-red-700", "Bu saat değişmiş, sayfa yenilendi."],
   h_paketac: ["bg-red-50 text-red-700", "Sporcu ve paket seçin."],
+  tamam: ["bg-emerald-50 text-emerald-800", "✓ Ders tamamlandı. Şimdi \"Ders Hakkında\" notunu yazabilirsiniz."],
+  h_tamam: ["bg-red-50 text-red-700", "Ders saati başlamadan tamamlandı denemez."],
   not: ["bg-emerald-50 text-emerald-800", "✓ Ders notu kaydedildi, veli hesabında görünüyor."],
   h_not: ["bg-red-50 text-red-700", "Not yalnızca onaylı derslere yazılabilir."],
 };
@@ -57,13 +59,18 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
   const slotWhere = { coach: { clubId: user.clubId }, ...(coachFilter ? { coachId: coachFilter } : {}) };
   const branchWhere = scope ? (scope.branchId ? { branchId: scope.branchId } : {}) : {};
 
-  const [slots, pending, packages] = await Promise.all([
+  const [slots, pending, packages, toComplete] = await Promise.all([
     db.coachSlot.findMany({ where: { ...slotWhere, startsAt: { gte: from, lt: to } }, include: { member: true, coach: true }, orderBy: { startsAt: "asc" } }),
     db.coachSlot.findMany({ where: { ...slotWhere, status: "REQUESTED", startsAt: { gt: now } }, include: { member: true, coach: true }, orderBy: { startsAt: "asc" } }),
     db.lessonPackage.findMany({
       where: { clubId: user.clubId, member: { status: "ACTIVE", ...branchWhere } },
       include: { member: { include: { branch: true } }, _count: { select: { uses: true } } },
       orderBy: { createdAt: "asc" },
+    }),
+    db.coachSlot.findMany({
+      where: { ...slotWhere, status: "CONFIRMED", completedAt: null, memberId: { not: null }, startsAt: { lte: now, gte: new Date(now.getTime() - 30 * DAY_MS) } },
+      include: { member: true, coach: true },
+      orderBy: { startsAt: "desc" },
     }),
   ]);
 
@@ -116,6 +123,24 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
         </p>
       ) : msgKey && MSG[msgKey] && <p className={`rounded-xl p-4 font-medium ${MSG[msgKey][0]}`}>{MSG[msgKey][1]}</p>}
       {scope && scope.coachId === "__none__" && <p className="rounded-xl bg-amber-50 p-4 text-amber-900">Hesabınız henüz bir hocaya bağlı değil. Yöneticiye haber verin.</p>}
+
+      {toComplete.length > 0 && (
+        <section className="space-y-2 rounded-2xl border-2 border-emerald-400 bg-white p-4">
+          <h2 className="text-lg font-semibold">Tamamlanmayı bekleyen dersler ({toComplete.length})</h2>
+          <p className="text-sm text-slate-500">Dersi yaptıysanız açıp &quot;Ders Tamamlandı&quot;ya basın, sonra ders notunu yazın.</p>
+          <div className="flex flex-wrap gap-2">
+            {toComplete.map((x) => {
+              const d = x.startsAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+              return (
+                <Link key={x.id} href={"/panel/ozel-ders?" + new URLSearchParams({ ...(isStaff && coachFilter ? { hoca: coachFilter } : {}), hafta: d, slot: x.id }).toString()} scroll={false}
+                  className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 ring-1 ring-emerald-300">
+                  {fmtDay(x.startsAt)} {x.startsAt.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" })} · {x.member?.firstName} {x.member?.lastName}{showCoach ? ` · ${x.coach.name}` : ""}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="card space-y-3 border-2 border-amber-300">
         <h2 className="text-lg font-semibold">Onay bekleyen talepler {pending.length > 0 && <span className="ml-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-sm text-white">{pending.length}</span>}</h2>
@@ -184,7 +209,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                   <p className="text-lg font-bold">{fmtDay(sel.startsAt)} · {t(m0)}–{t(m0 + sel.durationMin)}</p>
                   <p className="text-slate-600">{sel.coach.name} · <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span></p>
                   {sel.member && <p className="font-semibold">{sel.member.firstName} {sel.member.lastName} <span className="text-sm font-normal text-slate-500">· pakette kalan {pk ? pk.total - pk.used : 0}</span></p>}
-                  {past && sel.status === "CONFIRMED" && <p className="text-sm text-slate-500">Ders saati geçti, yapılmış sayıldı.</p>}
+                  {past && sel.status === "CONFIRMED" && !sel.completedAt && <p className="text-sm text-slate-500">Ders saati geldi. Ders yapıldıysa &quot;Ders Tamamlandı&quot;ya basın.</p>}
                 </div>
                 <Link href={q({ slot: "" })} scroll={false} className="text-2xl text-slate-400" aria-label="Kapat">×</Link>
               </div>
@@ -214,14 +239,21 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
                   <form action={rejectRequest.bind(null, sel.id)}>{back}<button className="h-12 rounded-xl bg-white px-6 font-semibold ring-1 ring-slate-300">Reddet</button></form>
                 </div>
               )}
-              {sel.status === "CONFIRMED" && sel.memberId && (
+              {past && sel.status === "CONFIRMED" && sel.memberId && !sel.completedAt && (
+                <form action={completeLesson.bind(null, sel.id)}>
+                  {back}
+                  <button className="h-14 w-full rounded-2xl bg-emerald-600 text-lg font-bold text-white">✓ Ders Tamamlandı</button>
+                </form>
+              )}
+              {sel.status === "CONFIRMED" && sel.memberId && sel.completedAt && (
                 <form action={saveLessonNote.bind(null, sel.id)} className="space-y-2 rounded-2xl bg-violet-50 p-3">
                   {back}
+                  <p className="text-xs font-semibold text-emerald-700">✓ Ders tamamlandı · {fmtDay(sel.completedAt)}</p>
                   <label className="flex items-center justify-between text-sm font-semibold text-violet-900">
                     <span>📝 Ders Hakkında <span className="font-normal text-violet-700">(veliye gider)</span></span>
                     {s("ok") === "not" && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs text-white">✓ Veliye gönderildi</span>}
                   </label>
-                  <textarea name="lessonNote" defaultValue={sel.lessonNote ?? ""} rows={3} maxLength={2000}
+                  <textarea name="lessonNote" defaultValue={sel.lessonNote ?? ""} rows={3} maxLength={2000} autoFocus={s("ok") === "tamam"}
                     placeholder="Bugün neler çalıştık, nelere dikkat etmeli, bir sonraki derse kadar ne yapmalı…" className="input min-h-24 w-full py-2" />
                   <button className="h-11 w-full rounded-xl bg-violet-600 font-semibold text-white">Notu Kaydet ve Veliye Gönder</button>
                 </form>

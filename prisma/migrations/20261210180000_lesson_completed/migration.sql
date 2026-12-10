@@ -1,0 +1,1 @@
+ALTER TABLE "CoachSlot" ADD COLUMN "completedAt" TIMESTAMP(3);

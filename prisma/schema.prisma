@@ -388,6 +388,8 @@ model CoachSlot {
   lessonUseId String?    @unique
   lessonUse   LessonUse? @relation(fields: [lessonUseId], references: [id], onDelete: SetNull)
   /// "Ders Hakkında": hocanın o derste ne çalışıldığına dair notu, veliye görünür
+  /// Hoca "Ders Tamamlandı"ya bastığı an; ders notu bundan sonra yazılır
+  completedAt  DateTime?
   lessonNote   String?
   lessonNoteAt DateTime?
   createdAt   DateTime   @default(now())

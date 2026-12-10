@@ -47,10 +47,11 @@ export default async function ParentLessons({ searchParams }: PageProps<"/veli/d
             return (
               <div key={n.id} className="card space-y-1">
                 <p className="text-sm font-semibold">{fmtDay(n.startsAt)} · {fmtTime(n.startsAt)} <span className="font-normal text-slate-500">· {n.coach.name}{children.length > 1 && kid ? ` · ${kid.firstName}` : ""}</span></p>
+                <p className={`text-xs font-semibold ${n.completedAt ? "text-emerald-700" : "text-slate-500"}`}>{n.completedAt ? "✓ Ders tamamlandı" : "Hoca dersi henüz tamamlamadı"}</p>
                 {n.lessonNote ? (
                   <p className="whitespace-pre-line rounded-lg bg-violet-50 p-3 text-sm text-slate-800">📝 <b>Ders Hakkında:</b> {n.lessonNote}</p>
                 ) : (
-                  <p className="text-xs text-slate-500">Hoca henüz not yazmadı.</p>
+                  n.completedAt && <p className="text-xs text-slate-500">Hoca henüz not yazmadı.</p>
                 )}
               </div>
             );
