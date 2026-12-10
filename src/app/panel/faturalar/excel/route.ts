@@ -13,6 +13,14 @@ type Inv = Awaited<ReturnType<typeof loadInvoices>>[number];
 const loadInvoices = (where: Prisma.InvoiceWhereInput) =>
   db.invoice.findMany({ where, include: { member: { include: { branch: true } } }, orderBy: [{ lucaNo: "asc" }, { createdAt: "asc" }] });
 
+/** Borcun ayı: aidatta dönem (2026-12), diğerlerinde borcun yazıldığı ay → "Aralık 2026". */
+function monthLabel(inv: { period: string | null; createdAt: Date }) {
+  const ym = inv.period && /^\d{4}-\d{2}$/.test(inv.period) ? inv.period : new Date(inv.createdAt.getTime() + 3 * 3600_000).toISOString().slice(0, 7);
+  const [y, m] = ym.split("-").map(Number);
+  const name = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" });
+  return `${name.charAt(0).toLocaleUpperCase("tr-TR")}${name.slice(1)} ${y}`;
+}
+
 /** Excel satırları: kalem adı ve not sadece ana başlık (AİDAT, ÖZEL DERS, KIYAFET, EKİPMAN, HARCIRAH). */
 function toRows(list: Inv[], date: Date) {
   return list.map((inv) => {
@@ -20,7 +28,7 @@ function toRows(list: Inv[], date: Date) {
     const b = buyerOf(inv);
     return {
       no: inv.lucaNo!, date, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),
-      productCode: prod.code, note: prod.name, amount: inv.amount.toString(), kdvRate: kdvOf(inv.type),
+      productCode: prod.code, note: `${prod.name} ${monthLabel(inv)}`, amount: inv.amount.toString(), kdvRate: kdvOf(inv.type),
     };
   });
 }
@@ -65,8 +73,8 @@ export async function POST(req: Request) {
 
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());
   const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BLS${year}` } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
-  // Luca'da elle kesilen son fatura numarası (Serkan 2026-12-10: son kesilen BLS2026000001534); numaralar bundan sonra devam eder.
-  const SEQ_FLOOR: Record<string, number> = { "2026": 1534 };
+  // Luca'da elle kesilen son fatura numarası (Serkan 2026-12-10: son kesilen BLS2026000001544); numaralar bundan sonra devam eder.
+  const SEQ_FLOOR: Record<string, number> = { "2026": 1544 };
   let seq = Math.max(last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0, SEQ_FLOOR[year] ?? 0);
   // Tekrar kesilenlerin eski numaraları da kullanılmış sayılır (aynı numara Luca'ya iki kez gitmesin).
   const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
