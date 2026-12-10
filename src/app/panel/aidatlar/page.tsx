@@ -9,8 +9,8 @@ import { fmtDate, InvoiceAmount, InvoiceStatusBadge, money } from "@/components/
 import { markInvoicesPaid } from "../actions";
 import type { Prisma } from "@/generated/prisma/client";
 
-/** Balestra'da tahsilat 1 Ocak 2027'de başlar; daha eski ay için aidat tuşu gösterilmez. */
-const START_PERIOD = "2027-01";
+/** Aidat listesi Aralık 2026dan başlar (Serkan 2026-12-10: Aralık 2026 aidatı da toplu yazılabilsin). */
+const START_PERIOD = "2026-12";
 
 export const metadata: Metadata = { title: "Aidat ve Ödemeler" };
 
@@ -41,7 +41,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/panel/aidat
   const total = fromKurus(invoices.reduce((t, i) => t + toKurus(i.amount) - (i.status === "OPEN" ? toKurus(i.paidPart) : 0), 0));
 
   const thisPeriod = periodOf(today);
-  // Kayan liste: geçen ay + bu ay + önümüzdeki 12 ay (Ocak 2027 öncesi gösterilmez); varsayılan bu ay
+  // Kayan liste: geçen ay + bu ay + önümüzdeki 12 ay (Aralık 2026 öncesi gösterilmez); varsayılan bu ay
   const [ty, tm] = thisPeriod.split("-").map(Number);
   const months = Array.from({ length: 14 }, (_, i) => periodOf(new Date(Date.UTC(ty, tm - 2 + i, 1))))
     .filter((p) => p >= START_PERIOD)
