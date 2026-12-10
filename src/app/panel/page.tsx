@@ -49,7 +49,7 @@ export default async function Dashboard() {
           <h1 className="text-2xl font-bold">Ne yapmak istiyorsun?</h1>
         </div>
         <p className="text-sm text-slate-500">
-          {activeMembers} aktif üye · Bu ay tahsilat ({periodOf(today)}): <b className="text-white">{collectedTotal}</b>
+          Sporcu sayımız: <b className="text-white">{activeMembers}</b> · Bu ay tahsilat ({periodOf(today)}): <b className="text-white">{collectedTotal}</b>
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export default async function Dashboard() {
         <ActionTile href="/panel/stok" color="stone" icon={Icons.shirt}
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
         <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
-          title="Üye Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
+          title="Sporcu Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/faturalar" color="orange" icon={Icons.tag}
             title="Fatura Kes" hint="Borçları seç, Luca e-Arşiv Excel'i" />
