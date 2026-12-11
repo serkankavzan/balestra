@@ -11,17 +11,30 @@ const TONES = {
 } as const;
 export type Tone = keyof typeof TONES;
 
-export function SectionBox({ id, icon, title, tone, right, children }: {
+export function SectionBox({ id, icon, title, tone, right, children, collapsible, open, hint }: {
   id?: string; icon: string; title: string; tone: Tone; right?: React.ReactNode; children: React.ReactNode;
+  collapsible?: boolean; open?: boolean; hint?: string;
 }) {
   const t = TONES[tone];
+  if (collapsible) {
+    return (
+      <details id={id} open={open} className={`group scroll-mt-24 overflow-hidden rounded-xl bg-white shadow-sm ring-2 ${t.ring}`}>
+        <summary className={`flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 text-white ${t.head}`}>
+          <h2 className="text-base font-bold">{icon} {title}</h2>
+          {hint && <span className="text-xs text-white/80">{hint}</span>}
+          <span className="ml-auto text-sm transition group-open:rotate-180">▼</span>
+        </summary>
+        <div className="space-y-3 p-3">{children}</div>
+      </details>
+    );
+  }
   return (
-    <section id={id} className={`scroll-mt-24 overflow-hidden rounded-2xl bg-white shadow-sm ring-2 ${t.ring}`}>
-      <header className={`flex flex-wrap items-center gap-2 px-4 py-3 text-white ${t.head}`}>
-        <h2 className="text-lg font-bold">{icon} {title}</h2>
+    <section id={id} className={`scroll-mt-24 overflow-hidden rounded-xl bg-white shadow-sm ring-2 ${t.ring}`}>
+      <header className={`flex flex-wrap items-center gap-2 px-3 py-2 text-white ${t.head}`}>
+        <h2 className="text-base font-bold">{icon} {title}</h2>
         {right && <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div>}
       </header>
-      <div className="space-y-4 p-4">{children}</div>
+      <div className="space-y-3 p-3">{children}</div>
     </section>
   );
 }

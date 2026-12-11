@@ -19,7 +19,7 @@ export function MemberPhotoUpload({ memberId, hasPhoto }: { memberId: string; ha
         action(fd);
       }}
     >
-      <label className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-xl bg-white px-3 text-sm font-semibold text-brand-700 ring-1 ring-slate-300">
+      <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-white px-2 text-xs font-semibold text-brand-700 ring-1 ring-slate-300">
         📷 {pending || busy ? "Yükleniyor…" : hasPhoto ? "Fotoğrafı değiştir" : "Fotoğraf yükle"}
         <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Sporcu fotoğrafı"
           onChange={(e) => e.currentTarget.form?.requestSubmit()} />

@@ -13,7 +13,7 @@ import { MemberAvatar } from "@/components/member-avatar";
 import { MemberPhotoUpload } from "./photo-upload";
 import { removeMemberPhoto } from "../../actions";
 import { cancelInvoice, deleteDocument, markInvoicesPaid, recordLesson, undoLesson, setMemberFee, setMemberStatus, undoMemberLeft } from "../../actions";
-import { LeftButton } from "./left-button";
+import { LeftButton, StatusButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
 import { getCatalog } from "@/lib/catalog-server";
 import { GuardianForm } from "./guardian-form";
@@ -81,61 +81,65 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
     { icon: "🏫", label: "Okul", value: member.school || "—" },
   ];
   return (
-    <div className="space-y-5">
-      {/* Sporcu kartı: fotoğraf + ad + şube/grup, altında ayrı bilgi kutuları ve hızlı özet (Serkan 2026-12-10) */}
-      <section className={`overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200`}>
-        <div className={`h-3 ${city.solid}`} />
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
-          <div className="flex flex-col items-center gap-2">
-            <MemberAvatar member={member} size={112} branch={member.branch.name} />
-            <div className="flex items-center gap-3">
+    <div className="space-y-3">
+      {/* Sporcu kartı: kompakt başlık + anlaşılan aidat en üstte (Serkan 2026-12-11) */}
+      <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <div className={`h-1.5 ${city.solid}`} />
+        <div className="flex flex-wrap items-center gap-4 p-3">
+          <div className="flex flex-col items-center gap-1">
+            {member.photoVersion > 0 ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/sporcu-foto/${member.id}?v=${member.photoVersion}`} alt="" className="h-36 w-32 object-contain" />
+            ) : (
+              <MemberAvatar member={member} size={96} branch={member.branch.name} />
+            )}
+            <div className="flex items-center gap-2 text-xs">
               <MemberPhotoUpload memberId={member.id} hasPhoto={member.photoVersion > 0} />
               {member.photoVersion > 0 && <form action={removeMemberPhoto.bind(null, member.id)}><button className="text-xs text-slate-500 underline">Kaldır</button></form>}
             </div>
           </div>
-          <div className="min-w-0 flex-1 space-y-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{member.firstName} {member.lastName}</h1>
-            <div className="flex flex-wrap gap-2">
-              <span className={`rounded-full px-3 py-1 text-sm font-semibold text-white ${city.solid}`}>📍 {member.branch.name}</span>
-              <span className={`rounded-full px-3 py-1 text-sm font-semibold ${city.soft}`}>👥 {member.group?.name ?? "Grup yok"}</span>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{member.firstName} {member.lastName}</h1>
+            <div className="flex flex-wrap gap-1.5">
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${city.solid}`}>📍 {member.branch.name}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${city.soft}`}>👥 {member.group?.name ?? "Grup yok"}</span>
               {member.leftAt ? (
-                <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-700">Ayrıldı</span>
+                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Ayrıldı</span>
               ) : member.status === "ACTIVE" ? (
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">● Aktif</span>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">● Aktif</span>
               ) : (
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800">● Pasif</span>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">● Pasif</span>
               )}
             </div>
           </div>
+          {user.role === "ADMIN" && (
+            <form action={setMemberFee} className="rounded-xl bg-amber-50 p-2.5 ring-2 ring-amber-300">
+              <input type="hidden" name="memberId" value={member.id} />
+              <label className="block text-xs font-bold uppercase tracking-wide text-amber-900">💰 Anlaşılan aylık aidat</label>
+              <div className="mt-1 flex items-center gap-2">
+                <input className="input h-9 w-32 text-base font-bold" name="monthlyFee" inputMode="decimal" defaultValue={member.monthlyFee?.toString() ?? ""} placeholder={member.group ? member.group.monthlyFee.toString() : ""} />
+                <span className="text-sm font-semibold text-slate-700">TL</span>
+                <button className="btn-primary h-9 rounded-lg px-3 text-sm">Kaydet</button>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-600">{member.monthlyFee != null ? "Sözleşme tutarı" : `Boş: grup aidatı ${member.group ? money(member.group.monthlyFee) : "yok"}`} · yalnızca yönetici görür</p>
+            </form>
+          )}
         </div>
-
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50 p-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-slate-100 bg-slate-50 px-4 py-2 text-sm">
           {infoTiles.map((t) => (
-            <div key={t.label} className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{t.icon} {t.label}</p>
-              <p className="mt-0.5 truncate font-semibold text-slate-800" title={t.value}>{t.value}</p>
-            </div>
+            <span key={t.label}><span className="font-semibold text-slate-600">{t.icon} {t.label}:</span> <b className="text-slate-900">{t.value}</b></span>
           ))}
         </div>
-
-        <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100">
-          <a href="#borclar" className="p-4 text-center hover:bg-slate-50">
-            <p className="text-xs text-slate-500">Bakiye</p>
-            <p className={`text-xl font-bold ${balance < 0 ? "text-rose-700" : balance > 0 ? "text-emerald-700" : "text-slate-700"}`}>
-              {balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}
-            </p>
+        <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 text-center">
+          <a href="#borclar" className="px-2 py-1.5 hover:bg-slate-50">
+            <span className="text-xs font-semibold text-slate-600">Bakiye </span>
+            <b className={balance < 0 ? "text-rose-700" : balance > 0 ? "text-emerald-700" : "text-slate-700"}>{balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}</b>
           </a>
-          <a href="#yoklama" className="p-4 text-center hover:bg-slate-50">
-            <p className="text-xs text-slate-500">Yoklama (4 hafta)</p>
-            <p className="text-xl font-bold text-slate-800">{presentDays.length} gün</p>
-          </a>
-          <a href="#ozel-ders" className="p-4 text-center hover:bg-slate-50">
-            <p className="text-xs text-slate-500">Özel ders kalan</p>
-            <p className="text-xl font-bold text-violet-700">{lessonsLeft}</p>
-          </a>
+          <a href="#yoklama" className="px-2 py-1.5 hover:bg-slate-50"><span className="text-xs font-semibold text-slate-600">Yoklama (4 hf) </span><b>{presentDays.length} gün</b></a>
+          <a href="#ozel-ders" className="px-2 py-1.5 hover:bg-slate-50"><span className="text-xs font-semibold text-slate-600">Özel ders kalan </span><b className="text-violet-700">{lessonsLeft}</b></a>
         </div>
       </section>
-      <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1">
         {[
           ["#iletisim", "📞 İletişim", "bg-sky-600"],
           ["#borclar", "💳 Borç ve Ödemeler", balance < 0 ? "bg-rose-600" : "bg-emerald-600"],
@@ -145,7 +149,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           ["#sozlesme", "📄 Belgeler", "bg-indigo-600"],
           ["#veliler", "🔑 Veli Hesapları", "bg-slate-600"],
         ].map(([href, label, bg]) => (
-          <a key={href} href={href} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm ${bg}`}>{label}</a>
+          <a key={href} href={href} className={`shrink-0 rounded-lg px-3 py-1 text-xs font-semibold text-white shadow-sm ${bg}`}>{label}</a>
         ))}
       </nav>
       {member.leftAt && (
@@ -157,21 +161,21 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             </p>
           </div>
           <form action={undoMemberLeft.bind(null, member.id)}>
-            <button className="btn-secondary h-12 rounded-xl px-5">Geri al (tekrar aktif yap)</button>
+            <button className="btn-secondary h-9 rounded-lg px-4 text-sm">Geri al (tekrar aktif yap)</button>
           </form>
         </div>
       )}
       <SectionBox id="iletisim" icon="📞" title="İletişim" tone="sky">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-sky-200">
           <ContactCard title="Sporcu" name={`${member.firstName} ${member.lastName}`} phone={member.phone} email={member.email} />
           <ContactCard title="Anne" name={member.motherName} phone={member.motherPhone} />
           <ContactCard title="Baba" name={member.fatherName} phone={member.fatherPhone} />
-          <ContactCard title={`Acil durum${member.emergencyRelation ? ` (${member.emergencyRelation})` : ""}`} name={member.emergencyName} phone={member.emergencyPhone} />
+          <ContactCard title={`Acil${member.emergencyRelation ? ` (${member.emergencyRelation})` : ""}`} name={member.emergencyName} phone={member.emergencyPhone} />
           {member.guardians.map((g) => (
             <ContactCard key={g.userId} title={`Veli hesabı (${g.relation})`} name={g.user.name} phone={g.user.phone} email={g.user.email} />
           ))}
         </div>
-        {member.address && <p className="rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200"><b>🏠 Adres:</b> {member.address}</p>}
+        {member.address && <p className="text-sm"><b className="text-slate-600">🏠 Adres:</b> {member.address}</p>}
         {siblings.length > 0 && (
           <div>
             <p className="mb-1 text-sm text-slate-500">Kardeşleri (aynı veli hesabı)</p>
@@ -186,7 +190,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         )}
       </SectionBox>
       <SectionBox id="borclar" icon="💳" title="Borç ve Ödemeler" tone={balance < 0 ? "rose" : "emerald"} right={<>
-            <span className={`rounded-full px-3 py-1 text-sm font-semibold ${balance < 0 ? "bg-white text-rose-700" : balance > 0 ? "bg-white text-emerald-700" : "bg-white text-slate-700"}`}>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${balance < 0 ? "bg-white text-rose-700" : balance > 0 ? "bg-white text-emerald-700" : "bg-white text-slate-700"}`}>
               Bakiye {balance < 0 ? "−" : balance > 0 ? "+" : ""}{money(Math.abs(balance) / 100)}
             </span>
             {siblings.length > 0 && (
@@ -194,8 +198,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
                 Aile bakiyesi (kardeşlerle) {familyBalance < 0 ? "−" : familyBalance > 0 ? "+" : ""}{money(Math.abs(familyBalance) / 100)}
               </span>
             )}
-            <a href={`/panel/borc-ekle?sporcu=${member.id}`} className="h-10 rounded-xl bg-rose-700 px-4 py-2 text-sm font-semibold text-white">+ Borç Ekle</a>
-            <a href={`/panel/tahsilat?sporcu=${member.id}`} className="btn-primary h-10 rounded-xl px-4">Tahsilat Gir</a>
+            <a href={`/panel/borc-ekle?sporcu=${member.id}`} className="rounded-lg bg-rose-800 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/40">+ Borç Ekle</a>
+            <a href={`/panel/tahsilat?sporcu=${member.id}`} className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-brand-800">Tahsilat Gir</a>
       </>}>
         <form action={markInvoicesPaid}>
           <input type="hidden" name="back" value={back} />
@@ -325,30 +329,17 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           ))}
         </SectionBox>
       )}
-      <SectionBox id="bilgiler" icon="📝" title="Sporcu Bilgilerini Düzenle" tone="slate">
+      <SectionBox id="bilgiler" icon="📝" title="Sporcu Bilgilerini Düzenle" tone="slate" collapsible open={sp.kaydedildi === "1"} hint="Açmak için tıklayın · çoğunu veli dolduruyor">
         <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
       </SectionBox>
       <SectionBox id="sozlesme" icon="📄" title="Sözleşme ve Belgeler" tone="indigo">
-        {user.role === "ADMIN" && (
-        <form action={setMemberFee} className="flex flex-wrap items-end gap-3 rounded-2xl bg-brand-50 p-4">
-          <input type="hidden" name="memberId" value={member.id} />
-          <div>
-            <label className="label">Sözleşmede anlaşılan aylık aidat (TL)</label>
-            <input className="input h-12 w-44 text-lg font-semibold" name="monthlyFee" inputMode="decimal" defaultValue={member.monthlyFee?.toString() ?? ""} placeholder={member.group ? member.group.monthlyFee.toString() : ""} />
-          </div>
-          <button className="btn-primary h-12 rounded-xl px-6">Kaydet</button>
-          <p className="w-full text-xs text-slate-500">
-            🔒 Bu tutarı yalnızca yönetici görür. Toplu Aidat yansıtılınca (ör. Ocak aidatı) bu sporcuya bu tutar yazılır (kardeş / aile indirimi buraya). Boş bırakılırsa grubun aidatı ({member.group ? money(member.group.monthlyFee) : "grup yok"}) uygulanır.
-          </p>
-        </form>
-        )}
         <div className="overflow-hidden rounded-xl ring-1 ring-slate-200">
           {DOC_KINDS.map((k) => {
             const docs = member.documents.filter((x) => x.kind === k.key);
             return (
-              <div key={k.key} className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-3 py-2 last:border-b-0">
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${docs.length ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600"}`}>{docs.length ? "✓" : "✕"}</span>
-                <span className="w-48 shrink-0 font-semibold text-slate-800">{k.label}</span>
+              <div key={k.key} className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-3 py-1.5 last:border-b-0">
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${docs.length ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600"}`}>{docs.length ? "✓" : "✕"}</span>
+                <span className="w-40 shrink-0 text-sm font-semibold text-slate-800">{k.label}</span>
                 <span className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
                   {docs.length === 0 && <span className="text-slate-400">Yüklenmedi</span>}
                   {docs.map((d) => (
@@ -387,9 +378,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
               <div className="flex flex-wrap gap-2">
                 <LeftButton memberId={member.id} name={`${member.firstName} ${member.lastName}`}
                   guardianCount={member.guardians.length} futureCount={futureOpen} />
-                <form action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}>
-                  <button className="btn-secondary h-11 rounded-xl px-5">{member.status === "ACTIVE" ? "Pasife al" : "Aktif yap"}</button>
-                </form>
+                <StatusButton action={setMemberStatus.bind(null, member.id, member.status === "ACTIVE" ? "PASSIVE" : "ACTIVE")}
+                  name={`${member.firstName} ${member.lastName}`} toPassive={member.status === "ACTIVE"} />
               </div>
         </SectionBox>
       )}

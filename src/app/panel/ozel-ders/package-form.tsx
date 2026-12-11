@@ -27,7 +27,7 @@ export function PackageForm({ members, memberId, back, prices }: {
         {members ? (
           <div className="sm:col-span-3">
             <label className="label">Sporcu *</label>
-            <select name="memberId" required className="input h-12">
+            <select name="memberId" required className="input h-10">
               <option value="">Sporcu seçin</option>
               {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
@@ -37,28 +37,28 @@ export function PackageForm({ members, memberId, back, prices }: {
           <label className="label">Paket</label>
           <div className="grid grid-cols-2 gap-2">
             {[10, 20].map((n) => (
-              <button key={n} type="button" onClick={() => pick(n)} className={`h-12 rounded-xl border-2 font-semibold ${size === n ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white"}`}>{n === 20 ? "20'li" : "10'lu"}</button>
+              <button key={n} type="button" onClick={() => pick(n)} className={`h-10 rounded-xl border-2 font-semibold ${size === n ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white"}`}>{n === 20 ? "20'li" : "10'lu"}</button>
             ))}
           </div>
         </div>
         <div>
           <label className="label">Paket tutarı (TL)</label>
-          <input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" required placeholder="ör. 15.000" className="input h-12" />
+          <input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" required placeholder="ör. 15.000" className="input h-10" />
         </div>
         <div>
           <label className="label">Ödeme şekli (ödendiyse)</label>
           <div className="grid grid-cols-2 gap-2">
             {[["TRANSFER", "Havale"], ["CASH", "Nakit"]].map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setMethod(k)} className={`h-12 rounded-xl border-2 font-semibold ${method === k ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white"}`}>{l}</button>
+              <button key={k} type="button" onClick={() => setMethod(k)} className={`h-10 rounded-xl border-2 font-semibold ${method === k ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white"}`}>{l}</button>
             ))}
           </div>
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <button name="mode" value="odendi" onClick={ask(`${size === 20 ? "20'li" : "10'lu"} paket açılsın mı? ${amount} TL ${method === "CASH" ? "nakit" : "havale"} tahsilat olarak işlenir, borç ödenmiş olur.`)}
-          className="h-14 rounded-2xl bg-emerald-600 px-4 text-base font-semibold text-white">💵 Ödeme alındı, paketi aç</button>
+          className="h-11 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white">💵 Ödeme alındı, paketi aç</button>
         <button name="mode" value="borc" onClick={ask(`${size === 20 ? "20'li" : "10'lu"} paket ödeme alınmadan açılsın mı? ${amount} TL sporcunun carisine borç olarak yazılır.`)}
-          className="h-14 rounded-2xl bg-amber-500 px-4 text-base font-semibold text-white">🧾 Ödeme almadan paketi aç (borç yaz)</button>
+          className="h-11 rounded-xl bg-amber-500 px-4 text-sm font-semibold text-white">🧾 Ödeme almadan paketi aç (borç yaz)</button>
       </div>
     </form>
   );

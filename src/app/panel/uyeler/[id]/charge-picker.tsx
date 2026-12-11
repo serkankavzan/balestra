@@ -42,20 +42,20 @@ export function ChargePicker({ memberId, items, monthlyFee, year, month }: {
   const suggested = cat === "AIDAT" ? trAmount(monthlyFee) : unitPrice ? trAmount(String(unitPrice * qty)) : "";
 
   return (
-    <section className="card">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Borç Ekle</h2>
+    <section className="card !p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-base font-semibold">Borç Ekle</h2>
         {cat && <button type="button" onClick={() => { setCat(null); setItem(null); }} className="text-sm text-brand-600">← Kategoriler</button>}
       </div>
       {state.ok && !cat && <p className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{state.ok}</p>}
 
       {!cat && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {CATEGORIES.map((c) => (
             <button key={c.key} type="button" onClick={() => setCat(c.key)}
-              className={`flex min-h-28 flex-col items-start justify-between rounded-2xl p-4 text-left text-white transition active:scale-[0.98] ${tileColor[c.color]}`}>
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">{Icons[CATEGORY_ICON[c.key]]}</span>
-              <span><b className="block text-base">{c.label}</b><span className="text-xs text-white/80">{c.hint}</span></span>
+              className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-white transition active:scale-[0.98] ${tileColor[c.color]}`}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 [&>svg]:h-5 [&>svg]:w-5">{Icons[CATEGORY_ICON[c.key]]}</span>
+              <b className="text-sm leading-tight">{c.label}</b>
             </button>
           ))}
         </div>
@@ -83,7 +83,7 @@ export function ChargePicker({ memberId, items, monthlyFee, year, month }: {
           {cat === "AIDAT" && (
             <div>
               <label className="label">Ay</label>
-              <select name="period" defaultValue={`${year}-${String(month).padStart(2, "0")}`} className="input h-12 text-base">
+              <select name="period" defaultValue={`${year}-${String(month).padStart(2, "0")}`} className="input h-10 text-base">
                 {[year, year + 1].flatMap((y) => MONTHS.map((m, idx) => {
                   const v = `${y}-${String(idx + 1).padStart(2, "0")}`;
                   return <option key={v} value={v}>{m} {y}</option>;
@@ -94,41 +94,41 @@ export function ChargePicker({ memberId, items, monthlyFee, year, month }: {
           {cat === "GECMIS" && (
             <div className="sm:col-span-2">
               <label className="label">Not (isteğe bağlı)</label>
-              <input name="text" placeholder="Örn. 2026 aidat borcu" className="input h-12 text-base" />
+              <input name="text" placeholder="Örn. 2026 aidat borcu" className="input h-10 text-base" />
             </div>
           )}
           {cat === "HARCIRAH" && (
             <div className="sm:col-span-2">
               <label className="label">Müsabaka adı *</label>
-              <input name="text" required placeholder="Örn. Türkiye Şampiyonası – Konya" className="input h-12 text-base" />
+              <input name="text" required placeholder="Örn. Türkiye Şampiyonası – Konya" className="input h-10 text-base" />
             </div>
           )}
           {item?.name === OTHER_ITEM && (
             <div className="sm:col-span-2">
               <label className="label">Ürün adı *</label>
-              <input name="text" required className="input h-12 text-base" />
+              <input name="text" required className="input h-10 text-base" />
             </div>
           )}
           {(cat === "KIYAFET" || cat === "EKIPMAN") && (
             <div>
               <label className="label">Adet</label>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} className="btn-secondary h-12 w-12 text-xl">−</button>
-                <input name="quantity" value={qty} readOnly className="input h-12 w-16 text-center text-base" />
-                <button type="button" onClick={() => setQty(qty + 1)} className="btn-secondary h-12 w-12 text-xl">+</button>
+                <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} className="btn-secondary h-10 w-10 text-lg">−</button>
+                <input name="quantity" value={qty} readOnly className="input h-10 w-16 text-center text-base" />
+                <button type="button" onClick={() => setQty(qty + 1)} className="btn-secondary h-10 w-10 text-lg">+</button>
               </div>
             </div>
           )}
           <div>
             <label className="label">Tutar (TL) *</label>
-            <input name="amount" required inputMode="decimal" defaultValue={suggested} placeholder="0,00" className="input h-12 text-base" />
+            <input name="amount" required inputMode="decimal" defaultValue={suggested} placeholder="0,00" className="input h-10 text-base" />
           </div>
           <div>
             <label className="label">Son ödeme günü</label>
-            <input name="dueDate" type="date" defaultValue={today} className="input h-12 text-base" />
+            <input name="dueDate" type="date" defaultValue={today} className="input h-10 text-base" />
           </div>
           {state.error && <p className="sm:col-span-2 text-sm font-medium text-accent-500">{state.error}</p>}
-          <button disabled={pending} className="btn-primary h-14 rounded-2xl text-lg sm:col-span-2">
+          <button disabled={pending} className="btn-primary h-11 rounded-xl text-base sm:col-span-2">
             {pending ? "Ekleniyor…" : "Borcu Ekle"}
           </button>
         </form>
