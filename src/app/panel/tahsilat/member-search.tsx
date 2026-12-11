@@ -16,21 +16,26 @@ export function MemberSearch({ members, initial, query, base = "/panel/tahsilat"
   }, [members, q]);
   return (
     <div className="space-y-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Sporcu adı veya soyadı yazın" className="input h-14 text-lg" />
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((m) => (
-          <a key={m.id} href={`${base}?sporcu=${m.id}${query}`} className={`flex items-center gap-3 rounded-xl border-2 border-slate-200 bg-white px-3 py-3 ${accent}`}>
-            <span className="flex-1 leading-tight">
-              <b className="block">{m.name}</b>
-              <span className={`text-xs ${cityColor(m.branch).text}`}>{m.group || m.branch}</span>
-            </span>
-            {m.balance !== 0 && (
-              <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${m.balance < 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>
-                {m.balance < 0 ? "−" : "+"}{tl(m.balance)}
+      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Sporcu adı veya soyadı yazın" className="input h-11 text-base" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {shown.map((m) => {
+          const c = cityColor(m.branch);
+          return (
+            <a key={m.id} href={`${base}?sporcu=${m.id}${query}`}
+              className={`flex h-[4.25rem] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm transition hover:shadow ${accent}`}>
+              <span className="flex items-start justify-between gap-2">
+                <b className="truncate text-sm leading-tight text-slate-900" title={m.name}>{m.name}</b>
+                <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${c.solid}`} />
               </span>
-            )}
-          </a>
-        ))}
+              <span className="flex items-end justify-between gap-2">
+                <span className={`truncate text-[11px] font-medium ${c.text}`}>{m.group || m.branch}</span>
+                <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-bold ${m.balance < 0 ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200" : m.balance > 0 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"}`}>
+                  {m.balance < 0 ? `Borç ${tl(m.balance)}` : m.balance > 0 ? `Alacak ${tl(m.balance)}` : "0"}
+                </span>
+              </span>
+            </a>
+          );
+        })}
       </div>
     </div>
   );
