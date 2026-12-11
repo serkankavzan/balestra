@@ -54,6 +54,8 @@ model Club {
   documents      MemberDocument[]
   attendance     Attendance[]
   coaches        Coach[]
+  /// Luca: elle ayarlanan sıradaki fatura numarası (yalnız sayı kısmı); bir sonraki Excel'de kullanılır, sonra silinir
+  lucaNextNo     Int?
 }
 
 model Branch {
@@ -211,6 +213,8 @@ model Invoice {
   parts        InvoicePart[]
   /// Luca e-Arşiv Excel'ine aktarıldığında verilen ilişki numarası (ör. BLS2027000000001)
   lucaNo         String?    @unique
+  /// Serkan "Luca onayladı" dediğinde (parti yeşil olur)
+  lucaConfirmedAt DateTime?
   lucaExportedAt DateTime?
   /// Fatura durumu: null = bekliyor, LATER = sonra kesilecek, SKIP = kesilmeyecek
   lucaStatus     String?

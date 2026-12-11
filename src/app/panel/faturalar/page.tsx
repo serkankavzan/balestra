@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { money, fmtDate } from "@/components/format";
 import { kdvOf, PRODUCT_CODES, splitVat } from "@/lib/luca/earsiv";
 import { buyerOf, LUCA_TYPES, lucaCounts, lucaList, type LucaView } from "@/lib/luca/invoices";
-import { markAllLuca, markLuca, reCutLuca, undoLuca } from "./actions";
+import { confirmLucaBatch, markAllLuca, markLuca, reCutLuca, setLucaNextNo, undoLuca, undoLucaBatch } from "./actions";
+import { ConfirmButton } from "./confirm-button";
+import { lucaNextSeq, lucaNo, lucaYear } from "@/lib/luca/seq";
 import { RefreshForm } from "./refresh-form";
 
 export const metadata: Metadata = { title: "Fatura Kes" };
@@ -43,11 +45,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   const tur = (LUCA_TYPES as readonly string[]).includes(s("tur")) ? s("tur") : "";
   const q = s("q").trim();
   const f = { type: tur || undefined, q, ym: ym || undefined };
-  const [list, counts, typeCounts] = await Promise.all([
+  const [list, counts, typeCounts, seq] = await Promise.all([
     lucaList(user.clubId, view, f),
     lucaCounts(user.clubId, f),
     Promise.all(LUCA_TYPES.map(async (t) => (await lucaCounts(user.clubId, { ...f, type: t }))[view])),
+    lucaNextSeq(user.clubId),
   ]);
+  const year = lucaYear();
   const allOfView = typeCounts.reduce((a, b) => a + b, 0);
   const tl = (k: number) => money((k / 100).toFixed(2));
   const href = (extra: Record<string, string>) => {
@@ -58,13 +62,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   const total = list.reduce((a, i) => a + splitVat(i.amount.toString(), kdvOf(i.type)).total, 0);
   const reCut = view === "aktarilan" && s("tekrar") ? list.find((i) => i.id === s("tekrar")) : undefined;
   const prevCut = list.filter((i) => i.lucaPrevNo);
-  const batchMap = new Map<string, { at: string; count: number; total: number; first: string; last: string }>();
+  const batchMap = new Map<string, { at: string; count: number; total: number; first: string; last: string; ok: number }>();
   if (view === "aktarilan") {
     for (const i of list) {
       if (!i.lucaExportedAt || !i.lucaNo) continue;
       const at = i.lucaExportedAt.toISOString();
-      const b = batchMap.get(at) ?? { at, count: 0, total: 0, first: i.lucaNo, last: i.lucaNo };
-      b.count++; b.total += splitVat(i.amount.toString(), kdvOf(i.type)).total;
+      const b = batchMap.get(at) ?? { at, count: 0, total: 0, first: i.lucaNo, last: i.lucaNo, ok: 0 };
+      b.count++; if (i.lucaConfirmedAt) b.ok++; b.total += splitVat(i.amount.toString(), kdvOf(i.type)).total;
       if (i.lucaNo < b.first) b.first = i.lucaNo;
       if (i.lucaNo > b.last) b.last = i.lucaNo;
       batchMap.set(at, b);
@@ -122,6 +126,31 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
       </div>
 
       {s("kaydedildi") === "1" && <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800">Kesilecek bölümünde gönderilecek kalem yoktu.</p>}
+      {s("geri") && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ {s("geri")} fatura Kesilecek&apos;e geri alındı. Numaraları boşa çıktı; sıradaki dosya {lucaNo(year, seq.next)} ile başlar.</p>}
+      {s("numara") && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ Sıradaki fatura {lucaNo(year, Number(s("numara")))} numarasıyla başlayacak.</p>}
+      {s("hata") === "numara" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Numara, son gönderilen faturadan ({lucaNo(year, seq.lastNo)}) büyük olmalı. Daha küçük bir numaradan devam etmek için önce son Excel&apos;i &quot;Geri al&quot; ile geri alın.</p>}
+      {s("hata") === "no" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Yazdığınız numara son Excel dosyasında yok. Luca&apos;nın kestiği son numarayı dosyadaki numaralardan biri olarak yazın.</p>}
+      {s("hata") === "onayli" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Bu dosya &quot;Luca onayladı&quot; olarak işaretli; geri alınamaz. Tek bir faturayı geri almak için satırdaki &quot;Geri al / tekrar kes&quot;i kullanın.</p>}
+      {s("hata") === "parti" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Yalnızca en son gönderilen Excel dosyası geri alınabilir.</p>}
+
+      {(view === "kesilecek" || view === "aktarilan") && (
+        <section className="card flex flex-wrap items-end gap-3 ring-2 ring-brand-200">
+          <div className="min-w-60 flex-1">
+            <p className="text-sm text-slate-500">Sıradaki fatura numarası</p>
+            <p className="font-mono text-2xl font-bold text-slate-900">{lucaNo(year, seq.next)}</p>
+            <p className="text-xs text-slate-500">{seq.manual ? <>Elle ayarlandı (otomatik olsaydı {lucaNo(year, seq.auto)}).</> : <>Otomatik: son gönderilen {seq.lastNo ? lucaNo(year, seq.lastNo) : "—"} numarasından boşluksuz devam eder.</>}</p>
+          </div>
+          <form action={setLucaNextNo} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="back" value={view} />
+            <div>
+              <label className="label">Aksilik olursa: bu numaradan devam et</label>
+              <input name="no" inputMode="numeric" placeholder={String(seq.next)} className="input h-12 w-44 font-mono" />
+            </div>
+            <ConfirmButton name="mode" value="elle" confirm="Sıradaki fatura bu numarayla başlasın mı? Aradaki numaralar atlanır." className="h-12 rounded-xl bg-brand-600 px-4 font-semibold text-white">↪ Bu numaradan devam ettir</ConfirmButton>
+            {seq.manual && <button name="mode" value="otomatik" className="btn-secondary h-12">Otomatiğe dön</button>}
+          </form>
+        </section>
+      )}
 
       {reCut && (
         <div className="space-y-3 rounded-2xl bg-rose-50 p-4 ring-2 ring-rose-400">
@@ -159,11 +188,32 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
         {view === "aktarilan" && batches.length > 0 && (
           <div className="space-y-2 rounded-xl bg-slate-50 p-3">
             <p className="text-sm font-semibold text-slate-700">Gönderilen Excel dosyaları</p>
-            {batches.map((b) => (
-              <div key={b.at} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-2 text-sm ring-1 ring-slate-200">
-                <span className="font-semibold">{fmtDate(new Date(b.at))} {new Date(b.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" })}</span>
-                <span className="text-slate-600">{b.count} fatura · {b.first}{b.count > 1 ? ` – ${b.last}` : ""} · {tl(b.total)}</span>
-                <a href={`/panel/faturalar/excel?parti=${encodeURIComponent(b.at)}`} className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white">📥 Excel&apos;i tekrar indir</a>
+            {batches.map((b, idx) => (
+              <div key={b.at} className={`space-y-2 rounded-lg p-2 text-sm ${b.ok === b.count ? "bg-emerald-50 ring-2 ring-emerald-500" : "bg-white ring-2 ring-amber-300"}`}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-semibold">{fmtDate(new Date(b.at))} {new Date(b.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" })}</span>
+                  <span className="text-slate-600">{b.count} fatura · {b.first}{b.count > 1 ? ` – ${b.last}` : ""} · {tl(b.total)}</span>
+                  {b.ok === b.count
+                    ? <span className="rounded-full bg-emerald-600 px-3 py-1 font-semibold text-white">✅ Luca onayladı</span>
+                    : <form action={confirmLucaBatch}><input type="hidden" name="at" value={b.at} /><ConfirmButton confirm="Bu dosyadaki faturaların hepsi Luca'da kesildi mi?" className="h-10 rounded-xl bg-emerald-600 px-4 font-semibold text-white">✅ Luca onayladı</ConfirmButton></form>}
+                  <a href={`/panel/faturalar/excel?parti=${encodeURIComponent(b.at)}`} className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white">📥 Excel&apos;i tekrar indir</a>
+                </div>
+                {idx === 0 && b.ok < b.count && !q && !tur && !ym && (
+                  <form action={undoLucaBatch} className="flex flex-wrap items-end gap-2 rounded-lg bg-amber-50 p-2">
+                    <input type="hidden" name="at" value={b.at} />
+                    <span className="w-full text-xs font-semibold text-amber-900">Luca bu dosyayı kabul etmediyse ya da bir kısmını kestiyse:</span>
+                    <ConfirmButton name="mode" value="tumu" confirm={`Bu dosyadaki ${b.count} fatura Kesilecek'e geri alınsın mı? Numaraları boşa çıkar, sıradaki dosya ${b.first} ile başlar.`} className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">↩ Luca kabul etmedi, hepsini geri al</ConfirmButton>
+                    {b.count > 1 && (
+                      <>
+                        <div>
+                          <label className="label">Luca&apos;nın kestiği son numara</label>
+                          <input name="keepUpTo" inputMode="numeric" placeholder={b.first.slice(-4)} className="input h-11 w-40 font-mono" />
+                        </div>
+                        <ConfirmButton name="mode" value="kismi" confirm="Yazdığınız numaraya kadar olanlar kesildi sayılacak, sonrakiler Kesilecek'e geri alınacak. Onaylıyor musunuz?" className="h-11 rounded-xl bg-amber-500 px-4 font-semibold text-white">✂ Bu numaraya kadar kesildi, kalanları geri al</ConfirmButton>
+                      </>
+                    )}
+                  </form>
+                )}
               </div>
             ))}
           </div>

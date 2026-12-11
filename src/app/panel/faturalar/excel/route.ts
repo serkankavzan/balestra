@@ -1,3 +1,4 @@
+import { lucaNextSeq, lucaNo } from "@/lib/luca/seq";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -80,13 +81,8 @@ export async function POST(req: Request) {
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());
   // Numara yalnızca Luca'ya gönderilmiş faturalardan devam eder; gönderilmemiş kalemin önceden ayrılmış numarası
   // (ör. listeden çıkarılınca) boşluk bırakmasın diye her dosyada sıra baştan verilir (Serkan 2026-12-11: 1607 atlandı).
-  const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BLS${year}` }, lucaExportedAt: { not: null } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
-  // Luca'da elle kesilen son fatura numarası (Serkan 2026-12-10: son kesilen BLS2026000001544); numaralar bundan sonra devam eder.
-  const SEQ_FLOOR: Record<string, number> = { "2026": 1544 };
-  let seq = Math.max(last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0, SEQ_FLOOR[year] ?? 0);
-  // Tekrar kesilenlerin eski numaraları da kullanılmış sayılır (aynı numara Luca'ya iki kez gitmesin).
-  const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
-  for (const p of prev) for (const no of (p.lucaPrevNo ?? "").split(/,\s*/)) if (no.startsWith(`BLS${year}`)) seq = Math.max(seq, Number(no.slice(7)));
+  const { next, manual } = await lucaNextSeq(user.clubId, year);
+  let seq = next - 1;
   const now = new Date();
   // Gönderilmemiş kalemlerde ayrılmış ama sıranın ilerisinde kalan numaralar bırakılır (çakışma olmasın, sıra boşluksuz olsun)
   const reserved = await db.invoice.findMany({ where: { clubId: user.clubId, lucaExportedAt: null, lucaNo: { startsWith: `BLS${year}` } }, select: { id: true, lucaNo: true } });
@@ -97,10 +93,11 @@ export async function POST(req: Request) {
   list.sort((a, b) => (a.lucaNo ? 0 : 1) - (b.lucaNo ? 0 : 1));
   for (const inv of list) {
     if (inv.lucaNo) continue;
-    inv.lucaNo = `BLS${year}${String(++seq).padStart(9, "0")}`;
+    inv.lucaNo = lucaNo(year, ++seq);
     await db.invoice.update({ where: { id: inv.id }, data: { lucaNo: inv.lucaNo } });
   }
   const buf = await buildEArsivExcel(toRows(list, now));
   await db.invoice.updateMany({ where: { id: { in: list.map((i) => i.id) } }, data: { lucaExportedAt: now, lucaStatus: null } });
+  if (manual) await db.club.update({ where: { id: user.clubId }, data: { lucaNextNo: null } });
   return xlsx(buf, `Balestra_eArsiv_${ym}_${list.length}.xlsx`);
 }
