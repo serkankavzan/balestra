@@ -72,8 +72,6 @@ export async function undoLucaBatch(formData: FormData) {
     const keep = Number(keepRaw.slice(-9));
     if (!rows.some((r) => Number(r.lucaNo?.slice(7)) === keep)) redirect("/panel/faturalar?g=aktarilan&hata=no");
     back = rows.filter((r) => Number(r.lucaNo?.slice(7)) > keep);
-    // Luca'nın kestiği ilk kısım onaylanmış sayılır
-    await db.invoice.updateMany({ where: { id: { in: rows.filter((r) => !back.includes(r)).map((r) => r.id) } }, data: { lucaConfirmedAt: new Date() } });
   }
   await db.invoice.updateMany({ where: { id: { in: back.map((r) => r.id) } }, data: { lucaNo: null, lucaExportedAt: null, lucaConfirmedAt: null, lucaStatus: "CUT" } });
   // Elle girilmiş "devam numarası" bu partiden büyükse anlamını yitirir
