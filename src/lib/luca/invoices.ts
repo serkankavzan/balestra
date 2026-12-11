@@ -1,3 +1,4 @@
+import { isValidTc } from "@/lib/tc";
 import { db } from "@/lib/db";
 
 export const LUCA_TYPES = ["AİDAT", "ÖZEL DERS", "KIYAFET", "EKİPMAN", "HARCIRAH"] as const;
@@ -52,5 +53,7 @@ export async function lucaCounts(clubId: string, f: { type?: string; q?: string;
 /** Fatura sporcuya kesilir (Serkan 2026-12-10): sporcunun adı ve TC'si; TC yoksa 11111111111. */
 export function buyerOf(inv: { member: { firstName: string; lastName: string; nationalId: string | null } }) {
   const tc = (inv.member.nationalId ?? "").replace(/\D/g, "");
-  return { name: `${inv.member.firstName} ${inv.member.lastName}`.toLocaleUpperCase("tr-TR"), tckn: tc.length === 11 ? tc : "11111111111", hasTc: tc.length === 11 };
+  // Geçersiz TC Luca'da yüklemeyi o satırda durduruyor (Serkan 2026-12-11: Kaan Lütfi Satıcı'da kesildi); geçersizse 11111111111 yazılır
+  const ok = isValidTc(tc);
+  return { name: `${inv.member.firstName} ${inv.member.lastName}`.toLocaleUpperCase("tr-TR"), tckn: ok ? tc : "11111111111", hasTc: ok, badTc: tc.length > 0 && !ok };
 }

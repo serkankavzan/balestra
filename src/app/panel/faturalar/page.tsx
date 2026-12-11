@@ -211,7 +211,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                     </td>
                     <td>{fmtDate(i.createdAt)}<span className={`mt-0.5 block w-fit rounded-full px-2 text-[11px] font-semibold ${i.status === "PAID" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{i.status === "PAID" ? "Ödendi" : "Ödenmedi"}</span></td>
                     <td>{b.name}{i.lucaPrevNo && view !== "aktarilan" && <span className="mt-0.5 block w-fit rounded-full bg-rose-100 px-2 text-[11px] font-semibold text-rose-700">⚠ Daha önce kesildi: {i.lucaPrevNo}</span>}</td>
-                    <td className={b.hasTc ? "text-slate-600" : "font-semibold text-amber-700"}>{b.hasTc ? "✓" : <Link href={`/panel/uyeler/${i.memberId}#bilgiler`}>TC yok ›</Link>}</td>
+                    <td className={b.hasTc ? "text-slate-600" : "font-semibold text-amber-700"}>{b.hasTc ? "✓" : <Link href={`/panel/uyeler/${i.memberId}#bilgiler`}>{b.badTc ? "TC geçersiz ›" : "TC yok ›"}</Link>}</td>
                     <td><span className="text-xs text-slate-500">{PRODUCT_CODES[i.type]?.code ?? i.type}</span><br />{i.description ?? i.type}</td>
                     <td className="font-medium">{tl(v.total)}</td>
                     <td>{tl(v.vat)}</td>
