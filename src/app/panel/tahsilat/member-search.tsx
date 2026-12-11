@@ -29,8 +29,8 @@ export function MemberSearch({ members, initial, query, base = "/panel/tahsilat"
               </span>
               <span className="flex items-end justify-between gap-2">
                 <span className={`truncate text-[11px] font-medium ${c.text}`}>{m.group || m.branch}</span>
-                <span className={`whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-bold ${m.balance < 0 ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200" : m.balance > 0 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"}`}>
-                  {m.balance < 0 ? `Borç ${tl(m.balance)}` : m.balance > 0 ? `Alacak ${tl(m.balance)}` : "0"}
+                <span className={`w-[8.5rem] shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-center text-xs font-bold ${m.balance < 0 ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200" : m.balance > 0 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"}`}>
+                  {m.balance < 0 ? `Borç ${tl(m.balance)}` : m.balance > 0 ? `Alacak ${tl(m.balance)}` : `Bakiye ${tl(0)}`}
                 </span>
               </span>
             </a>
