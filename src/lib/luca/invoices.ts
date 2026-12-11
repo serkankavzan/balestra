@@ -1,7 +1,7 @@
 import { isValidTc } from "@/lib/tc";
 import { db } from "@/lib/db";
 
-export const LUCA_TYPES = ["AİDAT", "ÖZEL DERS", "KIYAFET", "EKİPMAN", "HARCIRAH"] as const;
+export const LUCA_TYPES = ["AİDAT", "ÖZEL DERS", "KIYAFET", "EKİPMAN", "HARCIRAH", "GEÇMİŞ BORÇ"] as const;
 /** bekleyen (sarı) · kesilecek (yeşil, lucaStatus CUT) · kesilmeyecek (kırmızı, SKIP) · aktarilan (Excel'e alındı) */
 export type LucaView = "bekleyen" | "kesilecek" | "kesilmeyecek" | "aktarilan" | "gizli";
 // gizli (HIDDEN, Serkan 2026-12-11): Kesilmeyecek'ten "Sil" ile ekrandan kaldırılan, hiç faturası kesilmeyecek kalem. Borç/cari değişmez.
@@ -18,7 +18,8 @@ export function lucaWhere(clubId: string, f: { type?: string; q?: string; ym?: s
     clubId,
     status: { in: ["OPEN" as const, "PAID" as const] },
     amount: { gt: 0 },
-    type: { in: f.type ? [f.type] : [...LUCA_TYPES] },
+    // Tür süzgeci yoksa TÜM borç türleri gelir (Serkan 2026-12-11: "Geçmişe Ait Borç" vb. Fatura Kes'e hiç düşmüyordu)
+    ...(f.type ? { type: f.type } : {}),
     ...(f.ym ? { createdAt: monthRange(f.ym) } : {}),
     ...(words.length ? { AND: words.map((w) => ({ member: { OR: [{ firstName: { contains: w, mode: "insensitive" as const } }, { lastName: { contains: w, mode: "insensitive" as const } }] } })) } : {}),
   };

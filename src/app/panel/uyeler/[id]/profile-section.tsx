@@ -1,8 +1,9 @@
 import { DAYS } from "@/lib/profile";
 import { updateMemberProfile } from "../../actions";
+import { ClearField } from "./clear-field";
 
 type M = {
-  id: string; startDate: Date; nationalId: string | null; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
+  id: string; firstName: string; lastName: string; startDate: Date; nationalId: string | null; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
   birthDate: Date | null; memberGroup: string | null; school: string | null; phone: string | null; email: string | null;
   address: string | null; workAddress: string | null; motherName: string | null; motherPhone: string | null; fatherName: string | null; fatherPhone: string | null;
   emergencyName: string | null; emergencyPhone: string | null; emergencyRelation: string | null;
@@ -10,24 +11,19 @@ type M = {
 
 const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-function F({ label, name, value, type = "text" }: { label: string; name: string; value: string | null; type?: string }) {
-  return (
-    <div>
-      <label className="label">{label}</label>
-      <input className="input h-11" name={name} type={type} defaultValue={value ?? ""} />
-    </div>
-  );
-}
+const F = ClearField;
 
 export function ProfileSection({ member, groups, saved }: { member: M; groups: { id: string; name: string }[]; saved: boolean }) {
   return (
-    <form action={updateMemberProfile} className="space-y-5">
+    <form action={updateMemberProfile} className="space-y-4">
       <input type="hidden" name="memberId" value={member.id} />
       {saved && <div className="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700 w-fit">✓ Kaydedildi</div>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <F label="Adı" name="firstName" value={member.firstName} required />
+        <F label="Soyadı" name="lastName" value={member.lastName} required />
         <div>
           <label className="label">Grup</label>
-          <select name="groupId" defaultValue={member.groupId ?? ""} className="input h-11">
+          <select name="groupId" defaultValue={member.groupId ?? ""} className="input h-9 text-sm">
             <option value="">Grup yok</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
@@ -39,14 +35,14 @@ export function ProfileSection({ member, groups, saved }: { member: M; groups: {
         <label className="label">Antrenmana gelebildiği günler</label>
         <div className="grid grid-cols-7 gap-2">
           {DAYS.map((d) => (
-            <label key={d.n} className="flex h-14 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 text-base font-semibold text-slate-600 has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white">
+            <label key={d.n} className="flex h-9 cursor-pointer items-center justify-center rounded-lg border-2 border-slate-200 text-sm font-semibold text-slate-600 has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white">
               <input type="checkbox" name="day" value={d.n} defaultChecked={member.trainingDays.includes(d.n)} className="sr-only" aria-label={d.long} />
               {d.short}
             </label>
           ))}
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <F label="Lisans no" name="licenseNo" value={member.licenseNo} />
         <F label="Lisans geçerlilik (vize) tarihi" name="licenseValidUntil" value={ymd(member.licenseValidUntil)} type="date" />
         <F label="Kulübe başlama tarihi" name="startDate" value={ymd(member.startDate)} type="date" />
@@ -64,7 +60,8 @@ export function ProfileSection({ member, groups, saved }: { member: M; groups: {
         <F label="Acil durum telefonu" name="emergencyPhone" value={member.emergencyPhone} type="tel" />
         <F label="Yakınlığı" name="emergencyRelation" value={member.emergencyRelation} />
       </div>
-      <button className="btn-primary h-14 w-full rounded-2xl text-lg">Bilgileri Kaydet</button>
+      <p className="text-xs text-slate-600">Bir bilgiyi silmek için yanındaki ✕ ile temizleyip <b>Kaydet</b>&apos;e basın.</p>
+      <button className="btn-primary h-11 w-full rounded-xl text-base">💾 Kaydet</button>
     </form>
   );
 }

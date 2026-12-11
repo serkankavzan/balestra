@@ -9,6 +9,7 @@ export function MemberPhotoUpload({ memberId, hasPhoto }: { memberId: string; ha
   const [busy, setBusy] = useState(false);
   return (
     <form
+      className="w-full"
       action={async (fd) => {
         const f = fd.get("photo");
         if (f instanceof File && f.size > 0) {
@@ -19,13 +20,12 @@ export function MemberPhotoUpload({ memberId, hasPhoto }: { memberId: string; ha
         action(fd);
       }}
     >
-      <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-white px-2 text-xs font-semibold text-brand-700 ring-1 ring-slate-300">
-        📷 {pending || busy ? "Yükleniyor…" : hasPhoto ? "Fotoğrafı değiştir" : "Fotoğraf yükle"}
+      <label className="flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-md bg-white text-[11px] font-semibold text-brand-700 ring-1 ring-slate-300 hover:bg-brand-50">
+        📷 {pending || busy ? "Yükleniyor…" : hasPhoto ? "Değiştir" : "Fotoğraf yükle"}
         <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Sporcu fotoğrafı"
           onChange={(e) => e.currentTarget.form?.requestSubmit()} />
       </label>
-      {state.error && <p className="text-sm text-red-700">{state.error}</p>}
-      {state.ok && <p className="text-sm text-emerald-700">✓ {state.ok}</p>}
+      {state.error && <p className="mt-0.5 text-[10px] text-red-700">{state.error}</p>}
     </form>
   );
 }

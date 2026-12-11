@@ -15,6 +15,7 @@ export async function markLuca(invoiceId: string, to: string) {
   if (!(to in STATUS)) return;
   await db.invoice.updateMany({ where: { id: invoiceId, clubId: user.clubId, lucaExportedAt: null }, data: { lucaStatus: STATUS[to] } });
   revalidatePath("/panel/faturalar");
+  revalidatePath("/panel/uyeler/[id]", "page");
 }
 
 /** Görünen (süzülmüş) listenin tamamını bölüme taşır. */

@@ -27,7 +27,7 @@ function monthLabel(inv: { period: string | null; createdAt: Date }) {
 /** Excel satırları: kalem adı ve not sadece ana başlık (AİDAT, ÖZEL DERS, KIYAFET, EKİPMAN, HARCIRAH). */
 function toRows(list: Inv[], date: Date) {
   return list.map((inv) => {
-    const prod = PRODUCT_CODES[inv.type] ?? { code: inv.type, name: inv.type };
+    const prod = PRODUCT_CODES[inv.type] ?? PRODUCT_CODES["AİDAT"];
     const b = buyerOf(inv);
     return {
       no: inv.lucaNo!, date, buyerName: b.name, buyerTckn: b.tckn, ...placeOf(inv.member.branch.name),

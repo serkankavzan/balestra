@@ -21,10 +21,28 @@ import { GuardianEdit } from "./guardian-edit";
 import { ProfileSection } from "./profile-section";
 import { DocQuickUpload } from "./doc-quick-upload";
 import { SectionBox } from "./section-box";
+import { OpenOnHash } from "./clear-field";
 import { AddressRow, ContactCard } from "./contact-card";
 import { addDays, daysLabel, DOC_KINDS, todayTR } from "@/lib/profile";
 import { fmtTime } from "@/lib/events";
 import { cityColor } from "@/lib/branch-color";
+import { markLuca } from "../../faturalar/actions";
+import { ConfirmButton } from "../../faturalar/confirm-button";
+
+/** Cari satırında fatura durumu + "Fatura kes" (Serkan 2026-12-11): basınca kalem Fatura Kes › Kesilecek'e düşer. */
+function LucaCell({ i, today }: { today: Date; i: { id: string; type: string; status: string; amount: unknown; dueDate: Date; lucaStatus: string | null; lucaNo: string | null; lucaExportedAt: Date | null; lucaConfirmedAt: Date | null } }) {
+  if (i.status === "CANCELLED" || Number(i.amount) <= 0) return null;
+  const pill = (cls: string, t: string) => <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{t}</span>;
+  if (i.lucaExportedAt) return i.lucaConfirmedAt ? pill("bg-emerald-100 text-emerald-800", `✅ ${i.lucaNo ?? "Kesildi"}`) : pill("bg-amber-100 text-amber-800", `🟡 ${i.lucaNo ?? "Excel'de"}`);
+  if (i.lucaStatus === "CUT" || (i.lucaStatus === null && i.type === "AİDAT" && i.dueDate < today)) return pill("bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200", "Kesilecek");
+  return (
+    <span className="flex items-center gap-1.5">
+      {i.lucaStatus === "SKIP" && pill("bg-rose-50 text-rose-700", "Kesilmeyecek")}
+      {i.lucaStatus === "HIDDEN" && pill("bg-slate-100 text-slate-600", "Silindi")}
+      <button formAction={markLuca.bind(null, i.id, "kesilecek")} className="whitespace-nowrap rounded-md bg-brand-700 px-2 py-0.5 text-[11px] font-semibold text-white">🧾 Fatura kes</button>
+    </span>
+  );
+}
 
 export default async function MemberPage({ params, searchParams }: PageProps<"/panel/uyeler/[id]">) {
   const user = await requireUser(PANEL_ROLES);
@@ -86,20 +104,27 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
       <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className={`h-1.5 ${city.solid}`} />
         <div className="flex flex-wrap items-center gap-4 p-3">
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex w-32 shrink-0 flex-col items-center gap-1.5">
             {member.photoVersion > 0 ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={`/api/sporcu-foto/${member.id}?v=${member.photoVersion}`} alt="" className="h-36 w-32 object-contain" />
             ) : (
-              <MemberAvatar member={member} size={96} branch={member.branch.name} />
+              <div className="grid h-36 w-32 place-items-center"><MemberAvatar member={member} size={96} branch={member.branch.name} /></div>
             )}
-            <div className="flex items-center gap-2 text-xs">
+            <div className={`grid w-full gap-1 ${member.photoVersion > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
               <MemberPhotoUpload memberId={member.id} hasPhoto={member.photoVersion > 0} />
-              {member.photoVersion > 0 && <form action={removeMemberPhoto.bind(null, member.id)}><button className="text-xs text-slate-500 underline">Kaldır</button></form>}
+              {member.photoVersion > 0 && (
+                <form action={removeMemberPhoto.bind(null, member.id)}>
+                  <ConfirmButton confirm="Sporcunun fotoğrafı kaldırılsın mı?" className="flex h-7 w-full items-center justify-center gap-1 rounded-md bg-white text-[11px] font-semibold text-rose-700 ring-1 ring-slate-300 hover:bg-rose-50">🗑 Kaldır</ConfirmButton>
+                </form>
+              )}
             </div>
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{member.firstName} {member.lastName}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">{member.firstName} {member.lastName}</h1>
+              <a href="#bilgiler" className="rounded-lg bg-slate-700 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800">✏️ Düzenle</a>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold text-white ${city.solid}`}>📍 {member.branch.name}</span>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${city.soft}`}>👥 {member.group?.name ?? "Grup yok"}</span>
@@ -170,15 +195,15 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
       )}
       <SectionBox id="iletisim" icon="📞" title="İletişim" tone="sky">
         <div className="divide-y divide-slate-100 overflow-hidden rounded-xl ring-1 ring-sky-200">
-          <ContactCard title="Sporcu" name={`${member.firstName} ${member.lastName}`} phone={member.phone} email={member.email} />
-          <ContactCard title="Anne" name={member.motherName} phone={member.motherPhone} />
-          <ContactCard title="Baba" name={member.fatherName} phone={member.fatherPhone} />
-          <ContactCard title={`Acil${member.emergencyRelation ? ` (${member.emergencyRelation})` : ""}`} name={member.emergencyName} phone={member.emergencyPhone} />
+          <ContactCard title="Sporcu" name={`${member.firstName} ${member.lastName}`} phone={member.phone} email={member.email} del={{ memberId: member.id, kind: "sporcu" }} />
+          <ContactCard title="Anne" name={member.motherName} phone={member.motherPhone} del={{ memberId: member.id, kind: "anne" }} />
+          <ContactCard title="Baba" name={member.fatherName} phone={member.fatherPhone} del={{ memberId: member.id, kind: "baba" }} />
+          <ContactCard title={`Acil${member.emergencyRelation ? ` (${member.emergencyRelation})` : ""}`} name={member.emergencyName} phone={member.emergencyPhone} del={{ memberId: member.id, kind: "acil" }} />
           {member.guardians.map((g) => (
             <ContactCard key={g.userId} title={`Veli hesabı (${g.relation})`} name={g.user.name} phone={g.user.phone} email={g.user.email} editHref={`#veli-${g.userId}`} />
           ))}
-          {member.address && <AddressRow kind="ev" text={member.address} />}
-          {member.workAddress && <AddressRow kind="is" text={member.workAddress} />}
+          {member.address && <AddressRow kind="ev" text={member.address} memberId={member.id} />}
+          {member.workAddress && <AddressRow kind="is" text={member.workAddress} memberId={member.id} />}
         </div>
 
         {siblings.length > 0 && (
@@ -210,7 +235,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           <input type="hidden" name="back" value={back} />
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th></th><th>Tür</th><th>Açıklama</th><th>Tutar</th><th>Son gün</th><th>Durum</th><th></th></tr></thead>
+              <thead><tr><th></th><th>Tür</th><th>Açıklama</th><th>Tutar</th><th>Son gün</th><th>Durum</th>{user.role === "ADMIN" && <th>Fatura</th>}<th></th></tr></thead>
               <tbody>
                 {member.invoices.map((i) => (
                   <tr key={i.id}>
@@ -220,10 +245,11 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
                     <td className="font-medium"><InvoiceAmount invoice={i} /></td>
                     <td>{fmtDate(i.dueDate)}</td>
                     <td><InvoiceStatusBadge invoice={i} />{i.paidAt && <span className="ml-2 text-xs text-slate-500">{fmtDate(i.paidAt)}</span>}</td>
+                    {user.role === "ADMIN" && <td><LucaCell i={i} today={new Date(new Date(now.getTime() + 3 * 3600_000).toISOString().slice(0, 10))} /></td>}
                     <td>{i.status === "OPEN" && <button formAction={cancelInvoice.bind(null, i.id)} className="text-xs text-slate-500 hover:text-accent-500">İptal</button>}</td>
                   </tr>
                 ))}
-                {member.invoices.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-slate-500">Kayıt yok.</td></tr>}
+                {member.invoices.length === 0 && <tr><td colSpan={8} className="py-4 text-center text-slate-500">Kayıt yok.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -333,9 +359,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           ))}
         </SectionBox>
       )}
-      <SectionBox id="bilgiler" icon="📝" title="Sporcu Bilgilerini Düzenle" tone="slate" collapsible open={sp.kaydedildi === "1"} hint="Açmak için tıklayın · çoğunu veli dolduruyor">
+      <SectionBox id="bilgiler" icon="📝" title="Sporcu Bilgilerini Düzenle" tone="slate" collapsible open={sp.kaydedildi === "1"} hint="Ad, iletişim, adres, lisans… tüm bilgiler · açmak için tıklayın">
         <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
       </SectionBox>
+      <OpenOnHash id="bilgiler" />
       <SectionBox id="sozlesme" icon="📄" title="Sözleşme ve Belgeler" tone="indigo">
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
           {DOC_KINDS.map((k) => {

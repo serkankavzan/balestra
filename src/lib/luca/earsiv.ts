@@ -26,6 +26,8 @@ export const PRODUCT_CODES: Record<string, { code: string; name: string; kdv: nu
   "KIYAFET": { code: "KIYAFET", name: "KIYAFET", kdv: 10 },
   "EKİPMAN": { code: "EKIPMAN", name: "EKİPMAN", kdv: 10 },
   "HARCIRAH": { code: "HARCIRAH", name: "HARCIRAH", kdv: 20 },
+  // Geçmişe ait borç = eski aidat borcu; Luca'da ayrı ürün yok, AİDAT ürünüyle kesilir (Claude'un varsayımı, Serkan'a söylendi)
+  "GEÇMİŞ BORÇ": { code: "AIDAT", name: "AİDAT", kdv: 20 },
 };
 export const kdvOf = (type: string) => PRODUCT_CODES[type]?.kdv ?? 20;
 

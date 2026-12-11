@@ -507,6 +507,8 @@ export async function updateMemberProfile(formData: FormData) {
     where: { id: member.id },
     data: {
       ...(startDate ? { startDate } : {}),
+      ...(opt(formData.get("firstName")) ? { firstName: opt(formData.get("firstName"))!.toLocaleUpperCase("tr-TR") } : {}),
+      ...(opt(formData.get("lastName")) ? { lastName: opt(formData.get("lastName"))!.toLocaleUpperCase("tr-TR") } : {}),
       groupId: group?.id ?? null,
       trainingDays: days,
       licenseNo: opt(formData.get("licenseNo")),
@@ -1059,5 +1061,23 @@ export async function unlinkGuardian(parentId: string, memberId: string) {
   const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
   if (!member) return;
   await db.guardian.deleteMany({ where: { userId: parentId, memberId } });
+  revalidatePath(`/panel/uyeler/${memberId}`);
+}
+
+const CONTACT_FIELDS: Record<string, string[]> = {
+  sporcu: ["phone", "email"],
+  anne: ["motherName", "motherPhone"],
+  baba: ["fatherName", "fatherPhone"],
+  acil: ["emergencyName", "emergencyPhone", "emergencyRelation"],
+  ev: ["address"],
+  is: ["workAddress"],
+};
+
+/** İletişim satırını siler (Serkan 2026-12-11); düğme önce onay sorar. */
+export async function clearMemberContact(memberId: string, kind: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const fields = CONTACT_FIELDS[kind];
+  if (!fields) return;
+  await db.member.updateMany({ where: { id: memberId, clubId: user.clubId }, data: Object.fromEntries(fields.map((f) => [f, null])) });
   revalidatePath(`/panel/uyeler/${memberId}`);
 }
