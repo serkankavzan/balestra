@@ -33,7 +33,9 @@ import { ConfirmButton } from "../../faturalar/confirm-button";
 function LucaCell({ i, today }: { today: Date; i: { id: string; type: string; status: string; amount: unknown; dueDate: Date; lucaStatus: string | null; lucaNo: string | null; lucaExportedAt: Date | null; lucaConfirmedAt: Date | null } }) {
   if (i.status === "CANCELLED" || Number(i.amount) <= 0) return null;
   const pill = (cls: string, t: string) => <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{t}</span>;
-  if (i.lucaExportedAt) return i.lucaConfirmedAt ? pill("bg-emerald-100 text-emerald-800", `✅ ${i.lucaNo ?? "Kesildi"}`) : pill("bg-amber-100 text-amber-800", `🟡 ${i.lucaNo ?? "Excel'de"}`);
+  if (i.lucaExportedAt) return i.lucaConfirmedAt
+    ? <span className="whitespace-nowrap rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-300" title="Luca'da kesildi (onaylandı)">✅ Fatura {i.lucaNo}</span>
+    : <span className="whitespace-nowrap rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200" title="Excel'e aktarıldı, Luca onayı bekleniyor">🟡 {i.lucaNo} · onay bekliyor</span>;
   if (i.lucaStatus === "CUT" || (i.lucaStatus === null && i.type === "AİDAT" && i.dueDate < today)) return pill("bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200", "Kesilecek");
   return (
     <span className="flex items-center gap-1.5">
