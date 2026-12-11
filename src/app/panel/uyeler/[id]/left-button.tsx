@@ -7,7 +7,7 @@ import { markMemberLeft } from "../../actions";
 function Submit() {
   const { pending } = useFormStatus();
   return (
-    <button disabled={pending} className="btn-danger h-12 flex-1 rounded-xl text-base">
+    <button disabled={pending} className="btn-danger h-11 flex-1 rounded-xl text-sm">
       {pending ? "İşleniyor…" : "Evet, ayrıldı olarak işaretle"}
     </button>
   );
@@ -24,7 +24,7 @@ export function LeftButton({ memberId, name, guardianCount, futureCount }: {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="btn-danger h-12 rounded-xl px-6 text-base">
+      <button type="button" onClick={() => setOpen(true)} className="btn-danger h-11 rounded-xl px-5 text-sm">
         Sporcu Ayrıldı
       </button>
     );
@@ -50,7 +50,7 @@ export function LeftButton({ memberId, name, guardianCount, futureCount }: {
         </div>
       </div>
       <div className="mt-4 flex gap-3">
-        <button type="button" onClick={() => setOpen(false)} className="btn-secondary h-12 rounded-xl px-5 text-base">Vazgeç</button>
+        <button type="button" onClick={() => setOpen(false)} className="btn-secondary h-11 rounded-xl px-5 text-sm">Vazgeç</button>
         <Submit />
       </div>
     </form>
