@@ -8,7 +8,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { addDays, DAYS, isoDay, parseDateInput, todayTR } from "@/lib/profile";
-import { saveAttendance, setAttendance } from "../actions";
+import { addAttendanceGuest, removeAttendanceGuest, saveAttendance, setAttendance } from "../actions";
 
 export const metadata: Metadata = { title: "Yoklama" };
 
@@ -128,6 +128,16 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
     include: { attendance: { where: { date } }, group: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
+  const lessonKey = groups.map((g) => g.id).sort().join(",");
+  const [guests, others] = await Promise.all([
+    db.attendanceGuest.findMany({ where: { clubId: user.clubId, date, lesson: lessonKey }, include: { member: { include: { group: true } } }, orderBy: { createdAt: "asc" } }),
+    db.member.findMany({
+      where: { clubId: user.clubId, status: "ACTIVE", OR: [{ groupId: null }, { groupId: { notIn: groups.map((g) => g.id) } }] },
+      include: { group: true, branch: true },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+    }),
+  ]);
+  const guestIds = new Set(guests.map((g) => g.memberId).filter(Boolean));
   const groupTag = (m: (typeof members)[number]) => (multiGroup && m.group ? splitGroupName(m.group.name)[0] : null);
   const taken = members.some((m) => m.attendance.length > 0);
   const back = `/panel/yoklama?ders=${groups.map((g) => g.id).join(",")}&tarih=${ymd}`;
@@ -172,6 +182,57 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
           <AttendanceSaveButton saved={saved} />
         </form>
       )}
+      {/* Misafir: başka gruptan sporcu ya da kulüp dışından biri (Serkan 2026-12-11); normal listede görünmez */}
+      <section className="card space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">🙋 Misafirler {guests.length > 0 && `(${guests.length})`}</h2>
+        </div>
+        {guests.length > 0 && (
+          <ul className="divide-y divide-slate-100">
+            {guests.map((g) => (
+              <li key={g.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="font-medium">
+                  {g.member ? `${g.member.firstName} ${g.member.lastName}` : g.name}
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                    {g.member ? (g.member.group?.name ?? "Balestra") : g.fromClub ? `${g.fromClub} kulübünden` : "kulüp dışı"}
+                  </span>
+                </span>
+                <form action={removeAttendanceGuest.bind(null, g.id, back)}>
+                  <button className="rounded-lg px-2 py-1 text-xs text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50">Kaldır</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details>
+          <summary className="inline-flex h-11 cursor-pointer items-center rounded-xl bg-amber-500 px-4 font-semibold text-white">➕ Misafir ekle</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <form action={addAttendanceGuest} className="space-y-2 rounded-xl bg-slate-50 p-3">
+              <input type="hidden" name="date" value={ymd} />
+              <input type="hidden" name="lesson" value={lessonKey} />
+              <input type="hidden" name="back" value={back} />
+              <p className="text-sm font-semibold">Başka gruptan sporcu</p>
+              <select name="memberId" required className="input h-12 w-full" defaultValue="">
+                <option value="" disabled>Sporcu seçin…</option>
+                {others.filter((m) => !guestIds.has(m.id)).map((m) => (
+                  <option key={m.id} value={m.id}>{m.firstName} {m.lastName} · {m.group?.name ?? m.branch.name}</option>
+                ))}
+              </select>
+              <button className="btn-primary h-11 w-full">Ekle (geldi)</button>
+            </form>
+            <form action={addAttendanceGuest} className="space-y-2 rounded-xl bg-slate-50 p-3">
+              <input type="hidden" name="date" value={ymd} />
+              <input type="hidden" name="lesson" value={lessonKey} />
+              <input type="hidden" name="back" value={back} />
+              <p className="text-sm font-semibold">Kulüp dışından</p>
+              <input name="name" required placeholder="Ad soyad" className="input h-12 w-full" />
+              <input name="fromClub" placeholder="Hangi kulüpten?" className="input h-12 w-full" />
+              <button className="btn-primary h-11 w-full">Ekle</button>
+            </form>
+          </div>
+        </details>
+      </section>
+
       {members.length === 0 && <p className="card text-slate-500">Bu derste aktif sporcu yok.</p>}
       {taken && (
         <div className="grid gap-4 sm:grid-cols-2">

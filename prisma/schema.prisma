@@ -161,6 +161,7 @@ model Member {
   invoices          Invoice[]
   lessonPackages    LessonPackage[]
   documents         MemberDocument[]
+  guestVisits       AttendanceGuest[]
   attendance        Attendance[]
   events            Event[]
   registrations     EventRegistration[]
@@ -483,4 +484,20 @@ model InvoicePart {
 
   @@index([invoiceId])
   @@index([paymentId])
+}
+
+/// Yoklamada misafir (Serkan 2026-12-11): başka gruptan gelen sporcu (memberId) ya da kulüp dışından biri (name + fromClub).
+/// lesson = dersin grup id'leri, sıralı ve virgülle ("g1,g2").
+model AttendanceGuest {
+  id        String   @id @default(cuid())
+  clubId    String
+  date      DateTime @db.Date
+  lesson    String
+  memberId  String?
+  member    Member?  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  name      String?
+  fromClub  String?
+  createdAt DateTime @default(now())
+
+  @@index([clubId, date, lesson])
 }

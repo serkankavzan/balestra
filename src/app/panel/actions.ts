@@ -612,6 +612,44 @@ export async function setAttendance(memberId: string, ymd: string, isPresent: bo
   redirect(back.startsWith("/panel/yoklama") ? back : "/panel/yoklama");
 }
 
+/** Yoklamaya misafir ekler: başka gruptan sporcu (geldi işaretlenir) ya da kulüp dışından biri (ad + kulüp). */
+export async function addAttendanceGuest(formData: FormData) {
+  const user = await requireUser(PANEL_ROLES);
+  const date = parseDateInput(formData.get("date"));
+  const back = String(formData.get("back") ?? "/panel/yoklama");
+  const lesson = String(formData.get("lesson") ?? "").split(",").filter(Boolean).sort().join(",");
+  const memberId = String(formData.get("memberId") ?? "");
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  const fromClub = String(formData.get("fromClub") ?? "").trim().slice(0, 80);
+  if (!date || !lesson) redirect(back);
+  if (memberId) {
+    // Antrenörler tüm sporcuları görebildiği için misafir sporcu her şubeden seçilebilir
+    const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+    if (member) {
+      const exists = await db.attendanceGuest.findFirst({ where: { clubId: user.clubId, date, lesson, memberId: member.id } });
+      if (!exists) await db.attendanceGuest.create({ data: { clubId: user.clubId, date, lesson, memberId: member.id } });
+      await db.attendance.upsert({
+        where: { memberId_date: { memberId: member.id, date } },
+        update: { present: true },
+        create: { clubId: user.clubId, memberId: member.id, date, present: true },
+      });
+    }
+  } else if (name && !(await db.attendanceGuest.findFirst({ where: { clubId: user.clubId, date, lesson, name } }))) {
+    await db.attendanceGuest.create({ data: { clubId: user.clubId, date, lesson, name, fromClub: fromClub || null } });
+  }
+  redirect(back.startsWith("/panel/yoklama") ? back : "/panel/yoklama");
+}
+
+export async function removeAttendanceGuest(guestId: string, back: string) {
+  const user = await requireUser(PANEL_ROLES);
+  const g = await db.attendanceGuest.findFirst({ where: { id: guestId, clubId: user.clubId } });
+  if (g) {
+    await db.attendanceGuest.delete({ where: { id: g.id } });
+    if (g.memberId) await db.attendance.deleteMany({ where: { memberId: g.memberId, date: g.date } });
+  }
+  redirect(back.startsWith("/panel/yoklama") ? back : "/panel/yoklama");
+}
+
 // ---- Özel ders hocaları ----
 
 export async function setCoachActive(coachId: string, active: boolean) {
