@@ -1,11 +1,13 @@
-import { GroupName } from "@/components/group-name";
+import { splitGroupName } from "@/components/group-name";
+import { fmtDate } from "@/components/format";
+import { parseSchedule } from "@/lib/events";
 import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
 import { AttendanceSaveButton } from "./save-button";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
-import { DAYS, isoDay, parseDateInput, todayTR } from "@/lib/profile";
+import { addDays, DAYS, isoDay, parseDateInput, todayTR } from "@/lib/profile";
 import { saveAttendance, setAttendance } from "../actions";
 
 export const metadata: Metadata = { title: "Yoklama" };
@@ -15,49 +17,120 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
   const scope = await trainerScope(user);
   const branchOnly = scope?.branchId ? { branchId: scope.branchId } : {};
   const sp = await searchParams;
-  const groupId = typeof sp.grup === "string" ? sp.grup : "";
+  // ?ders=id1,id2 (ortak ders) — eski ?grup=id bağlantıları da çalışır
+  const lessonIds = (typeof sp.ders === "string" ? sp.ders : typeof sp.grup === "string" ? sp.grup : "").split(",").filter(Boolean);
   const date = parseDateInput(typeof sp.tarih === "string" ? sp.tarih : null) ?? todayTR();
   const ymd = date.toISOString().slice(0, 10);
   const dayName = DAYS[isoDay(date) - 1].long;
 
-  if (!groupId) {
+  if (!lessonIds.length) {
+    // Günün dersleri ders programından gelir; aynı şubede aynı gün ve saatte olan gruplar tek (ortak) derstir (Serkan 2026-12-11)
     const branches = await db.branch.findMany({
       where: { clubId: user.clubId, ...(scope?.branchId ? { id: scope.branchId } : {}) },
-      include: { groups: { include: { _count: { select: { members: { where: { status: "ACTIVE" } } } } }, orderBy: { name: "asc" } } },
+      include: { groups: { include: { members: { where: { status: "ACTIVE" }, select: { id: true } } }, orderBy: { name: "asc" } } },
       orderBy: { name: "asc" },
     });
+    const day = isoDay(date);
+    const lessons = branches.flatMap((b) => {
+      const map = new Map<string, { key: string; branch: typeof b; start: string; end: string; groups: (typeof b.groups)[number][] }>();
+      for (const g of b.groups) {
+        for (const x of parseSchedule(g.schedule)) {
+          if (x.day !== day) continue;
+          const k = `${b.id}|${x.start}|${x.end}`;
+          const cur = map.get(k) ?? { key: k, branch: b, start: x.start, end: x.end, groups: [] };
+          cur.groups.push(g);
+          map.set(k, cur);
+        }
+      }
+      return [...map.values()];
+    }).sort((x, y) => x.start.localeCompare(y.start) || x.branch.name.localeCompare(y.branch.name, "tr"));
+    const allIds = lessons.flatMap((l) => l.groups.flatMap((g) => g.members.map((m) => m.id)));
+    const att = await db.attendance.findMany({ where: { date, memberId: { in: allIds } }, select: { memberId: true, present: true } });
+    const attBy = new Map(att.map((x) => [x.memberId, x.present]));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(date, i - ((isoDay(date) + 6) % 7)));
+    const dayHref = (d: Date) => `/panel/yoklama?tarih=${d.toISOString().slice(0, 10)}`;
+    const today = todayTR().toISOString().slice(0, 10);
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div>
           <h1 className="text-2xl font-bold">Yoklama</h1>
-          <p className="text-slate-500">Grubu seçin. Bugün: {dayName}</p>
+          <p className="text-slate-500">{fmtDate(date)} {dayName} · ders programındaki dersler</p>
         </div>
-        {branches.map((b) => (
-          <section key={b.id} className="space-y-3">
-            <h2 className={`inline-block rounded-full px-4 py-1.5 text-lg font-semibold text-white ${cityColor(b.name).solid}`}>{b.name}</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {b.groups.map((g) => (
-                <Link key={g.id} href={`/panel/yoklama?grup=${g.id}`} className={`flex min-h-24 flex-col justify-between rounded-2xl ${cityColor(b.name).tile} p-4 shadow-sm active:scale-[0.98]`}>
-                  <b className="text-lg leading-tight"><GroupName name={g.name} /></b>
-                  <span className="text-sm opacity-70">{g._count.members} sporcu</span>
+        <div className="flex items-center gap-1">
+          <Link href={dayHref(addDays(date, -7))} className="flex h-14 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 text-xl font-bold text-slate-600" aria-label="Önceki hafta">‹</Link>
+          <div className="grid flex-1 grid-cols-7 gap-1">
+            {week.map((d) => {
+              const k = d.toISOString().slice(0, 10);
+              const sel = k === ymd;
+              return (
+                <Link key={k} href={dayHref(d)} className={`flex h-14 flex-col items-center justify-center rounded-xl text-xs font-semibold ${sel ? "bg-brand-600 text-white" : "bg-white text-slate-700"} ${k === today && !sel ? "ring-2 ring-brand-500" : ""}`}>
+                  <span>{DAYS[isoDay(d) - 1].short}</span>
+                  <span className="text-base">{d.getUTCDate()}</span>
                 </Link>
-              ))}
-            </div>
-          </section>
-        ))}
+              );
+            })}
+          </div>
+          <Link href={dayHref(addDays(date, 7))} className="flex h-14 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 text-xl font-bold text-slate-600" aria-label="Sonraki hafta">›</Link>
+        </div>
+
+        {lessons.length === 0 && <p className="card text-center text-slate-500">{dayName} günü programda ders yok.</p>}
+        <div className="space-y-3">
+          {lessons.map((l) => {
+            const ids = l.groups.flatMap((g) => g.members.map((m) => m.id));
+            const done = ids.filter((id) => attBy.has(id)).length;
+            const came = ids.filter((id) => attBy.get(id)).length;
+            const c = cityColor(l.branch.name);
+            const names = l.groups.map((g) => splitGroupName(g.name)[0]);
+            return (
+              <Link key={l.key} href={`/panel/yoklama?ders=${l.groups.map((g) => g.id).join(",")}&tarih=${ymd}`}
+                className={`flex items-center gap-4 rounded-2xl p-4 shadow-sm active:scale-[0.99] ${c.tile}`}>
+                <div className="w-16 shrink-0 text-center">
+                  <p className="text-xl font-black leading-none">{l.start}</p>
+                  <p className="text-xs opacity-70">{l.end}</p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-bold leading-tight">{names.join(" + ")}</p>
+                  <p className="text-sm opacity-80">{splitGroupName(l.groups[0].name)[1] || l.branch.name}{l.groups.length > 1 && " · ortak ders"} · {ids.length} sporcu</p>
+                </div>
+                {done > 0 ? (
+                  <span className="shrink-0 rounded-full bg-emerald-600 px-3 py-1 text-sm font-bold text-white">✓ {came}/{ids.length}</span>
+                ) : (
+                  <span className="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">Yoklama al ›</span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        <details className="card">
+          <summary className="cursor-pointer font-semibold text-slate-700">Programda olmayan bir grup için yoklama</summary>
+          <div className="mt-3 space-y-3">
+            {branches.map((b) => (
+              <div key={b.id} className="flex flex-wrap gap-2">
+                {b.groups.map((g) => (
+                  <Link key={g.id} href={`/panel/yoklama?ders=${g.id}&tarih=${ymd}`} className={`rounded-xl px-3 py-2 text-sm font-semibold ${cityColor(b.name).soft}`}>{g.name}</Link>
+                ))}
+              </div>
+            ))}
+          </div>
+        </details>
       </div>
     );
   }
 
-  const group = await db.trainingGroup.findFirst({ where: { id: groupId, clubId: user.clubId, ...branchOnly }, include: { branch: true } });
-  if (!group) return <p className="card">Grup bulunamadı. <Link href="/panel/yoklama" className="text-brand-700">Geri dön</Link></p>;
+  const groups = await db.trainingGroup.findMany({ where: { id: { in: lessonIds }, clubId: user.clubId, ...branchOnly }, include: { branch: true }, orderBy: { name: "asc" } });
+  if (!groups.length) return <p className="card">Ders bulunamadı. <Link href="/panel/yoklama" className="text-brand-700">Geri dön</Link></p>;
+  const multiGroup = groups.length > 1;
+  const slot = parseSchedule(groups[0].schedule).find((x) => x.day === isoDay(date));
+  const title = `${groups.map((g) => splitGroupName(g.name)[0]).join(" + ")} ${splitGroupName(groups[0].name)[1]}`.trim();
   const members = await db.member.findMany({
-    where: { groupId: group.id, status: "ACTIVE" },
-    include: { attendance: { where: { date } } },
+    where: { groupId: { in: groups.map((g) => g.id) }, status: "ACTIVE" },
+    include: { attendance: { where: { date } }, group: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
+  const groupTag = (m: (typeof members)[number]) => (multiGroup && m.group ? splitGroupName(m.group.name)[0] : null);
   const taken = members.some((m) => m.attendance.length > 0);
-  const back = `/panel/yoklama?grup=${group.id}&tarih=${ymd}`;
+  const back = `/panel/yoklama?ders=${groups.map((g) => g.id).join(",")}&tarih=${ymd}`;
   const saved = typeof sp.kaydedildi === "string" ? sp.kaydedildi : null;
   const came = members.filter((m) => m.attendance[0]?.present);
   const missed = members.filter((m) => m.attendance[0] && !m.attendance[0].present);
@@ -68,12 +141,12 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/panel/yoklama" className="text-sm text-brand-700">‹ Gruplar</Link>
-          <h1 className="text-2xl font-bold">{group.name} yoklaması</h1>
-          <p className="text-slate-500">{group.branch.name} · {dayName}{taken && " · yoklama alındı"}</p>
+          <Link href={`/panel/yoklama?tarih=${ymd}`} className="text-sm text-brand-700">‹ Günün dersleri</Link>
+          <h1 className="text-2xl font-bold">{title} yoklaması</h1>
+          <p className="text-slate-500">{fmtDate(date)} {dayName}{slot && ` · ${slot.start}–${slot.end}`}{multiGroup && " · ortak ders"} · {members.length} sporcu{taken && " · yoklama alındı"}</p>
         </div>
         <form className="flex gap-2">
-          <input type="hidden" name="grup" value={group.id} />
+          <input type="hidden" name="ders" value={groups.map((g) => g.id).join(",")} />
           <input type="date" name="tarih" defaultValue={ymd} className="input h-12 w-44" aria-label="Tarih" />
           <button className="btn-secondary h-12">Göster</button>
         </form>
@@ -90,7 +163,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
                 <label key={m.id} className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 text-lg font-semibold has-checked:border-emerald-600 has-checked:bg-emerald-600 has-checked:text-white">
                   <input type="hidden" name="memberId" value={m.id} />
                   <input type="checkbox" name="present" value={m.id} className="h-6 w-6 accent-white" />
-                  <span className="flex-1">{m.firstName} {m.lastName}</span>
+                  <span className="flex-1">{m.firstName} {m.lastName}{groupTag(m) && <span className="block text-xs font-medium opacity-70">{groupTag(m)}</span>}</span>
                   {expected && <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs font-medium">günü</span>}
                 </label>
               );
@@ -99,7 +172,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
           <AttendanceSaveButton saved={saved} />
         </form>
       )}
-      {members.length === 0 && <p className="card text-slate-500">Bu grupta aktif sporcu yok.</p>}
+      {members.length === 0 && <p className="card text-slate-500">Bu derste aktif sporcu yok.</p>}
       {taken && (
         <div className="grid gap-4 sm:grid-cols-2">
           <section className="card space-y-2">
@@ -108,7 +181,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
             <ul className="divide-y divide-slate-100">
               {came.map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-2 py-2">
-                  <span className="font-medium">{m.firstName} {m.lastName}</span>
+                  <span className="font-medium">{m.firstName} {m.lastName}{groupTag(m) && <span className="ml-1 text-xs text-slate-400">{groupTag(m)}</span>}</span>
                   <form action={setAttendance.bind(null, m.id, ymd, false, back)}>
                     <button className="rounded-lg px-2 py-1 text-xs text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50">Gelmedi yap</button>
                   </form>
@@ -121,7 +194,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/panel
             {missed.length === 0 && <p className="text-sm text-slate-500">Herkes geldi.</p>}
             <ul className="divide-y divide-slate-100">
               {missed.map((m) => (
-                <li key={m.id} className="py-2 font-medium">{m.firstName} {m.lastName}</li>
+                <li key={m.id} className="py-2 font-medium">{m.firstName} {m.lastName}{groupTag(m) && <span className="ml-1 text-xs text-slate-400">{groupTag(m)}</span>}</li>
               ))}
             </ul>
           </section>
