@@ -137,13 +137,16 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
         )}
       </section>
 
+      {/* Bakiye / son tahsilat / gecikenler: kapalı tek satır, basınca kompakt liste (Serkan 2026-12-11) */}
       {(debtors.length > 0 || creditors.length > 0) && (
-        <details className="card">
-          <summary className="cursor-pointer font-semibold">Bakiyesi olan sporcular ({debtors.length + creditors.length})</summary>
-          <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+        <details className="card !py-3">
+          <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold">
+            <span>💰 Bakiyesi olan sporcular ({debtors.length + creditors.length})</span><span className="text-xs text-slate-500">▼</span>
+          </summary>
+          <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {[...debtors, ...creditors].sort((a, b) => bal(a.id) - bal(b.id)).map((m) => (
               <li key={m.id} className="flex justify-between gap-2">
-                <Link href={`/panel/tahsilat?sporcu=${m.id}`} className="text-brand-600 hover:underline">{m.firstName} {m.lastName}</Link>
+                <Link href={`/panel/tahsilat?sporcu=${m.id}`} className="truncate text-brand-600 hover:underline">{m.firstName} {m.lastName}</Link>
                 <b className={bal(m.id) < 0 ? "text-rose-700" : "text-emerald-700"}>{bal(m.id) < 0 ? "−" : "+"}{tl(bal(m.id))}</b>
               </li>
             ))}
@@ -151,54 +154,48 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/panel/t
         </details>
       )}
 
-      <section className="card overflow-x-auto p-0">
-        <h2 className="p-4 pb-0 text-lg font-semibold">Son tahsilatlar</h2>
-        <table className="table">
-          <thead><tr><th>Tarih</th><th>Sporcu</th><th>Gönderen</th><th>Şekil</th><th>Tutar</th><th>Kapanan borç</th><th>Fark</th><th></th></tr></thead>
-          <tbody>
-            {recent.map((p) => {
-              const partSum = p.parts.reduce((t, x) => t + toKurus(x.amount), 0);
-              const covered = p.invoices.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0) + partSum;
-              const diff = toKurus(p.amount) - covered;
-              return (
-                <tr key={p.id}>
-                  <td>{fmtDate(p.completedAt)}</td>
-                  <td>{p.member && <Link href={`/panel/uyeler/${p.member.id}`} className="text-brand-600">{p.member.firstName} {p.member.lastName}</Link>}</td>
-                  <td className="max-w-44 truncate">{p.payerName ?? "-"}{p.note && <span className="block text-xs text-slate-500">{p.note}</span>}</td>
-                  <td>{METHOD[p.method]}</td>
-                  <td className="font-medium">{money(p.amount)}</td>
-                  <td>{p.invoices.length || p.parts.length ? `${p.invoices.length ? `${p.invoices.length} borç kapandı` : ""}${p.parts.length ? `${p.invoices.length ? " + " : ""}kısmi ${tl(partSum)}` : ""} · ${tl(covered)}` : "-"}</td>
-                  <td className={diff < 0 ? "text-rose-700" : diff > 0 ? "text-emerald-700" : "text-slate-400"}>{diff === 0 ? "—" : `${diff < 0 ? "−" : "+"}${tl(diff)}`}</td>
-                  <td><form action={deleteReceipt.bind(null, p.id)}><button className="text-xs text-slate-400 hover:text-accent-500">Geri al</button></form></td>
-                </tr>
-              );
-            })}
-            {recent.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Henüz elle tahsilat girilmedi.</td></tr>}
-          </tbody>
-        </table>
-      </section>
+      <details className="card !py-3">
+        <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold">
+          <span>🧾 Son tahsilatlar ({recent.length}) · <span className="text-emerald-700">{tl(recent.reduce((t, p) => t + toKurus(p.amount), 0))}</span></span><span className="text-xs text-slate-500">▼</span>
+        </summary>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {recent.map((p) => {
+            const partSum = p.parts.reduce((t, x) => t + toKurus(x.amount), 0);
+            const covered = p.invoices.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0) + partSum;
+            const diff = toKurus(p.amount) - covered;
+            return (
+              <li key={p.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)_6rem_auto] items-center gap-x-3 py-1.5 md:grid-cols-[5.5rem_minmax(0,14rem)_minmax(0,1fr)_5rem_7rem_6rem_3rem]">
+                <span className="text-slate-600">{fmtDate(p.completedAt)}</span>
+                <span className="truncate font-medium">{p.member ? <Link href={`/panel/uyeler/${p.member.id}`} className="text-brand-700 hover:underline">{p.member.firstName} {p.member.lastName}</Link> : "-"}</span>
+                <span className="hidden truncate text-xs text-slate-600 md:block" title={p.note ?? ""}>{p.payerName ?? ""}{p.note && ` · ${p.note}`}</span>
+                <span className="hidden text-xs text-slate-600 md:block">{METHOD[p.method]}</span>
+                <b className="text-right">{money(p.amount)}</b>
+                <span className={`hidden text-right text-xs md:block ${diff < 0 ? "text-rose-700" : diff > 0 ? "text-emerald-700" : "text-slate-400"}`}>{diff === 0 ? "tam" : `fark ${diff < 0 ? "−" : "+"}${tl(diff)}`}</span>
+                <form action={deleteReceipt.bind(null, p.id)} className="text-right"><button className="text-xs text-slate-400 hover:text-accent-500">Geri al</button></form>
+              </li>
+            );
+          })}
+          {recent.length === 0 && <li className="py-3 text-center text-slate-500">Henüz elle tahsilat girilmedi.</li>}
+        </ul>
+      </details>
 
-      <section id="gecikenler" className="card space-y-3">
-        <h2 className="text-lg font-semibold">Gecikenler <span className="text-base font-normal text-slate-500">({overdue.length})</span></h2>
+      <details id="gecikenler" className="card !py-3">
+        <summary className="flex cursor-pointer items-center justify-between gap-2 font-semibold">
+          <span>⏰ Gecikenler ({overdue.length}) · <span className="text-rose-700">{tl(overdue.reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0))}</span></span><span className="text-xs text-slate-500">▼</span>
+        </summary>
         {overdue.length === 0 ? (
-          <p className="text-sm text-slate-500">Gecikmiş ödeme yok.</p>
+          <p className="mt-3 text-sm text-slate-500">Gecikmiş ödeme yok.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {overdue.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span>
-                  <Link href={`/panel/uyeler/${i.memberId}`} className="font-medium hover:text-brand-600">{i.member.firstName} {i.member.lastName}</Link>
-                  <span className="block text-xs text-slate-500">{i.description ?? i.type} · son gün {fmtDate(i.dueDate)}</span>
-                </span>
-                <span className="flex items-center gap-3">
-                  <b className="text-rose-700">{tl(toKurus(i.amount) - toKurus(i.paidPart))}</b>
-                  <Link href={`/panel/tahsilat?sporcu=${i.memberId}`} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Tahsil et</Link>
-                </span>
+              <li key={i.id} className="flex items-center justify-between gap-2" title={`${i.description ?? i.type} · son gün ${fmtDate(i.dueDate)}`}>
+                <Link href={`/panel/tahsilat?sporcu=${i.memberId}`} className="truncate text-brand-600 hover:underline">{i.member.firstName} {i.member.lastName}</Link>
+                <span className="flex items-center gap-1.5 whitespace-nowrap"><span className="text-[11px] text-slate-500">{i.type}</span><b className="text-rose-700">{tl(toKurus(i.amount) - toKurus(i.paidPart))}</b></span>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </details>
     </div>
   );
 }

@@ -299,7 +299,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
       <section className="card space-y-2 text-sm text-slate-600">
         <h2 className="font-semibold text-slate-800">Luca&apos;da bir kez yapılacak ayar</h2>
         <p>Luca → Araçlar → <b>Ürün Bilgileri</b> bölümünde şu ürün kodları tanımlı olmalı:</p>
-        <ul className="list-disc pl-5">{Object.values(PRODUCT_CODES).map((p) => <li key={p.code}><b>{p.code}</b> · {p.name} · KDV %{p.kdv}</li>)}</ul>
+        <ul className="list-disc pl-5">{Object.values(PRODUCT_CODES).filter((p, i, a) => a.findIndex((x) => x.code === p.code) === i).map((p) => <li key={p.code}><b>{p.code}</b> · {p.name} · KDV %{p.kdv}</li>)}</ul>
         <p>Yüklenen faturalar Luca&apos;da önce <b>Taslak e-Arşiv</b> olarak görünür; kontrol edip onaylayınca kesilir.</p>
       </section>
     </div>
