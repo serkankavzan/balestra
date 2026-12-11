@@ -25,3 +25,11 @@ export async function createLessonPackage(opts: { clubId: string; memberId: stri
 export function remaining(p: { total: number; uses: unknown[] }) {
   return Math.max(0, p.total - p.uses.length);
 }
+
+/** Fiyat Listesi'ndeki özel ders paket fiyatları: { 10: "15000", 20: "28000" } (boşsa yok). */
+export async function lessonPackagePrices(clubId: string) {
+  const items = await db.chargeItem.findMany({ where: { clubId, category: "OZEL_DERS", active: true }, select: { name: true, price: true } });
+  const out: Record<number, string> = {};
+  for (const it of items) { const n = lessonCount(it.name); if (n && it.price != null && !(n in out)) out[n] = it.price.toString().replace(/\.00$/, ""); }
+  return out;
+}

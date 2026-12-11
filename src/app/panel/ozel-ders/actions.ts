@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { parseDateInput } from "@/lib/profile";
 import { consumeLesson, SLOT_MIN } from "@/lib/private-lessons";
 import { COACH_COLORS } from "@/lib/coach-color";
+import { fromKurus, parseAmount } from "@/lib/billing";
 
 const PAGE = "/panel/ozel-ders";
 
@@ -140,24 +141,51 @@ export async function removeSlot(slotId: string, formData: FormData) {
   redirect(back(formData, { ok: "silindi" }));
 }
 
-/** Yönetici, veli ödeme yaptıktan sonra elle özel ders paketi açar (borç yazılmaz). */
+/**
+ * Yönetici özel ders paketi açar (Serkan 2026-12-11), iki yol:
+ *  - mode=odendi: "Ödeme alındı, paketi aç" → paket tutarında borç + aynı tutarda tahsilat (Havale/Nakit) yazılır, borç ödenmiş olur.
+ *  - mode=borc:   "Ödeme almadan paketi aç" → paket tutarı sporcunun carisine açık borç olarak yazılır.
+ * Her iki durumda borç Fatura Kes'e de düşer. invoiceId verilirse (ödenmiş eski özel ders borcu) yalnız paket açılır.
+ */
 export async function openLessonPackage(formData: FormData) {
   const user = await requireUser(STAFF_ROLES);
   const memberId = String(formData.get("memberId") ?? "");
   const size = Math.round(Number(formData.get("size") ?? 0));
   const invoiceId = String(formData.get("invoiceId") ?? "") || null;
+  const mode = String(formData.get("mode") ?? "");
   const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
   if (!member || !(size > 0 && size <= 100)) redirect(back(formData, { hata: "paketac" }));
-  // Ödemesi alınmış özel ders borcuna bağlı açılıyorsa: borç bu sporcunun olmalı ve daha önce paket açılmamış olmalı
-  const invoice = invoiceId
-    ? await db.invoice.findFirst({ where: { id: invoiceId, memberId: member.id, type: "ÖZEL DERS", status: "PAID" } })
-    : null;
-  if (invoiceId && (!invoice || (await db.lessonPackage.count({ where: { invoiceId } })) > 0)) redirect(back(formData, { hata: "paketac" }));
-  await db.lessonPackage.create({
-    data: { clubId: user.clubId, memberId: member.id, name: `${size} Derslik Özel Ders Paketi`, total: size, invoiceId: invoice?.id ?? null },
+  const name = `${size} Derslik Özel Ders Paketi`;
+  if (invoiceId) {
+    // Ödemesi alınmış özel ders borcuna bağlı: borç bu sporcunun olmalı ve daha önce paket açılmamış olmalı
+    const invoice = await db.invoice.findFirst({ where: { id: invoiceId, memberId: member.id, type: "ÖZEL DERS", status: "PAID" } });
+    if (!invoice || (await db.lessonPackage.count({ where: { invoiceId } })) > 0) redirect(back(formData, { hata: "paketac" }));
+    await db.lessonPackage.create({ data: { clubId: user.clubId, memberId: member.id, name, total: size, invoiceId: invoice.id } });
+    revalidatePath(`/panel/uyeler/${member.id}`);
+    redirect(back(formData, { ok: "paket" }));
+  }
+  if (mode !== "odendi" && mode !== "borc") redirect(back(formData, { hata: "paketac" }));
+  const kurus = parseAmount(String(formData.get(`amount${size}`) ?? formData.get("amount") ?? ""));
+  if (!kurus) redirect(back(formData, { hata: "pakettutar" }));
+  const method = formData.get("method") === "CASH" ? "CASH" : "TRANSFER";
+  const now = new Date();
+  const today = new Date(`${new Date(now.getTime() + 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  await db.$transaction(async (tx) => {
+    const payment = mode === "odendi"
+      ? await tx.payment.create({ data: { clubId: user.clubId, memberId: member.id, amount: fromKurus(kurus), method, status: "SUCCEEDED", provider: "manual", paidById: user.id, note: `Özel ders paketi (${size} ders)`, completedAt: now } })
+      : null;
+    const inv = await tx.invoice.create({
+      data: {
+        clubId: user.clubId, memberId: member.id, type: "ÖZEL DERS", description: `Özel Ders · ${size === 20 ? "20'li" : size === 10 ? "10'lu" : `${size}'lu`} Paket`,
+        amount: fromKurus(kurus), dueDate: today,
+        ...(payment ? { status: "PAID" as const, paidAt: now, paymentId: payment.id } : {}),
+      },
+    });
+    await tx.lessonPackage.create({ data: { clubId: user.clubId, memberId: member.id, name, total: size, invoiceId: inv.id } });
   });
   revalidatePath(`/panel/uyeler/${member.id}`);
-  redirect(back(formData, { ok: "paket" }));
+  revalidatePath("/panel/tahsilat");
+  redirect(back(formData, { ok: mode === "odendi" ? "paketodendi" : "paketborc" }));
 }
 
 export type TrainerAccountState = { error?: string; password?: string; email?: string };

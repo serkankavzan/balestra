@@ -10,7 +10,9 @@ import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
 import { CoachAvatar } from "@/components/coach-avatar";
 import { MonthCalendar, WeekCalendar, trMinutes } from "./calendar";
-import { addPastLesson, approveRequest, assignSlot, cancelLesson, openLessonPackage, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
+import { PackageForm } from "./package-form";
+import { lessonPackagePrices } from "@/lib/lessons";
+import { addPastLesson, approveRequest, assignSlot, cancelLesson, openSlots, rejectRequest, removeSlot, saveLessonNote, completeLesson } from "./actions";
 
 export const metadata: Metadata = { title: "Özel Dersler" };
 
@@ -24,6 +26,9 @@ const MSG: Record<string, [string, string]> = {
   iptal: ["bg-slate-100 text-slate-700", "Ders iptal edildi, ders pakete geri eklendi."],
   silindi: ["bg-slate-100 text-slate-700", "Boş saat silindi."],
   paket: ["bg-emerald-50 text-emerald-800", "✓ Özel ders paketi açıldı."],
+  paketodendi: ["bg-emerald-50 text-emerald-800", "✓ Paket açıldı; ödeme tahsilat olarak işlendi."],
+  paketborc: ["bg-amber-50 text-amber-900", "✓ Paket açıldı; tutar sporcunun carisine borç olarak yazıldı."],
+  h_pakettutar: ["bg-red-50 text-red-700", "Paket tutarını yazın (ör. 15.000)."],
   h_paket: ["bg-red-50 text-red-700", "Paket hakkı bitti. Ders yazmak için önce yeni paket açın."],
   h_saat: ["bg-red-50 text-red-700", "Gün seçin; bitiş saati başlangıçtan sonra olmalı."],
   h_yok: ["bg-red-50 text-red-700", "Bu saat değişmiş, sayfa yenilendi."],
@@ -102,6 +107,7 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
   const allMembers = isStaff
     ? await db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] })
     : [];
+  const lessonPrices = isStaff ? await lessonPackagePrices(user.clubId) : {};
 
   const q = (extra: Record<string, string>) => {
     const p = new URLSearchParams({ ...(coachFilter && isStaff ? { hoca: coachFilter } : {}), hafta: ymd(monthView ? monthStart : weekStart), gorunum: view, ...extra });
@@ -397,30 +403,13 @@ export default async function PrivateLessonsPage({ searchParams }: PageProps<"/p
       )}
 
       {isStaff && (
-        <form action={openLessonPackage} className="card space-y-4">
+        <section className="card space-y-4">
           <div>
             <h2 className="text-lg font-semibold">Özel Ders Paketi Aç</h2>
-            <p className="text-sm text-slate-500">Veli ödemeyi yaptıktan sonra paketi buradan açın. Paket olmadan ders yazılamaz ve veli talep edemez. Borç yazılmaz.</p>
+            <p className="text-sm text-slate-500">Ödeme alındıysa yeşil düğme (tahsilat da işlenir), alınmadıysa sarı düğme (tutar sporcunun carisine borç yazılır). Paket olmadan ders yazılamaz ve veli talep edemez.</p>
           </div>
-          {back}
-          <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
-            <div className="sm:col-span-2">
-              <label className="label">Sporcu *</label>
-              <select name="memberId" required className="input h-12">
-                <option value="">Sporcu seçin</option>
-                {allMembers.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName}</option>)}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[10, 20].map((n) => (
-                <label key={n} className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 font-semibold has-checked:border-violet-600 has-checked:bg-violet-600 has-checked:text-white">
-                  <input type="radio" name="size" value={n} defaultChecked={n === 10} className="sr-only" />{n === 20 ? "20'li" : "10'lu"}
-                </label>
-              ))}
-            </div>
-          </div>
-          <button className="btn-primary h-12 w-full rounded-xl">Paketi Aç</button>
-        </form>
+          <PackageForm members={allMembers.map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}` }))} back={backUrl} prices={lessonPrices} />
+        </section>
       )}
 
       <section className="card space-y-3">
