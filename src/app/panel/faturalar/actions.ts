@@ -102,3 +102,19 @@ export async function confirmLucaBatch(formData: FormData) {
   await db.invoice.updateMany({ where: { clubId: user.clubId, lucaExportedAt: at, lucaConfirmedAt: null }, data: { lucaConfirmedAt: new Date() } });
   revalidatePath("/panel/faturalar");
 }
+
+/**
+ * Kesilmeyecek'teki kalemi Fatura Kes ekranlarından kaldırır (Serkan 2026-12-11): faturası hiç kesilmeyecek demektir.
+ * Borç, ödeme ve bakiye (cari) DEĞİŞMEZ; yalnız lucaStatus HIDDEN olur. "Silinenler"den geri getirilebilir.
+ */
+export async function hideLuca(invoiceId: string) {
+  const user = await requireUser(["ADMIN"]);
+  await db.invoice.updateMany({ where: { id: invoiceId, clubId: user.clubId, lucaExportedAt: null, lucaStatus: "SKIP" }, data: { lucaStatus: "HIDDEN" } });
+  revalidatePath("/panel/faturalar");
+}
+
+export async function unhideLuca(invoiceId: string) {
+  const user = await requireUser(["ADMIN"]);
+  await db.invoice.updateMany({ where: { id: invoiceId, clubId: user.clubId, lucaExportedAt: null, lucaStatus: "HIDDEN" }, data: { lucaStatus: "SKIP" } });
+  revalidatePath("/panel/faturalar");
+}

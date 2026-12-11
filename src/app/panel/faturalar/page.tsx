@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { money, fmtDate } from "@/components/format";
 import { kdvOf, PRODUCT_CODES, splitVat } from "@/lib/luca/earsiv";
 import { buyerOf, LUCA_TYPES, lucaCounts, lucaList, type LucaView } from "@/lib/luca/invoices";
-import { confirmLucaBatch, markAllLuca, markLuca, reCutLuca, setLucaNextNo, undoLuca, undoLucaBatch } from "./actions";
+import { confirmLucaBatch, hideLuca, unhideLuca, markAllLuca, markLuca, reCutLuca, setLucaNextNo, undoLuca, undoLucaBatch } from "./actions";
 import { ConfirmButton } from "./confirm-button";
 import { lucaNextSeq, lucaNo, lucaYear } from "@/lib/luca/seq";
 import { RefreshForm } from "./refresh-form";
@@ -41,7 +41,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
   const s = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const ms = months();
   const ym = /^\d{4}-\d{2}$/.test(s("ay")) ? s("ay") : "";
-  const view: LucaView = TABS.find((t) => t.key === s("g"))?.key ?? "bekleyen";
+  const view: LucaView = TABS.find((t) => t.key === s("g"))?.key ?? (s("g") === "gizli" ? "gizli" : "bekleyen");
   const tur = (LUCA_TYPES as readonly string[]).includes(s("tur")) ? s("tur") : "";
   const q = s("q").trim();
   const f = { type: tur || undefined, q, ym: ym || undefined };
@@ -58,7 +58,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
     const p = { g: view, ...(tur ? { tur } : {}), ...(q ? { q } : {}), ...(ym ? { ay: ym } : {}), ...extra };
     return `/panel/faturalar?${new URLSearchParams(Object.entries(p).filter(([, v]) => v))}`;
   };
-  const tab = TABS.find((t) => t.key === view)!;
+  const tab = TABS.find((t) => t.key === view) ?? { key: "gizli", label: "Silinenler (faturası hiç kesilmeyecek)", dot: "bg-slate-500", on: "" };
   const total = list.reduce((a, i) => a + splitVat(i.amount.toString(), kdvOf(i.type)).total, 0);
   const reCut = view === "aktarilan" && s("tekrar") ? list.find((i) => i.id === s("tekrar")) : undefined;
   const prevCut = list.filter((i) => i.lucaPrevNo);
@@ -222,7 +222,13 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
           </div>
         )}
 
-        {view !== "aktarilan" && list.length > 1 && (
+        {view === "kesilmeyecek" && (
+          <p className="text-sm text-slate-600">🗑 <b>Sil</b>: kalem bu ekrandan kalkar ve faturası hiç kesilmez. Borç, ödeme ve bakiye değişmez. <Link href="/panel/faturalar?g=gizli" className="font-semibold text-brand-700">Silinenler ({counts.gizli}) ›</Link></p>
+        )}
+        {view === "gizli" && (
+          <p className="text-sm text-slate-600">Buradakiler Fatura Kes ekranından silindi; borçları yerinde duruyor. <b>↩ Geri getir</b> kalemi Kesilmeyecek&apos;e geri alır. <Link href="/panel/faturalar?g=kesilmeyecek" className="font-semibold text-brand-700">‹ Kesilmeyecek</Link></p>
+        )}
+        {view !== "aktarilan" && view !== "gizli" && list.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 text-sm">
             <span className="text-slate-600">Listedeki {list.length} kalemin hepsini:</span>
             {MOVES.filter((m) => m.to !== view).map((m) => (
@@ -253,8 +259,17 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                           <span className="block text-xs text-slate-500">{i.lucaNo} · {fmtDate(i.lucaExportedAt)}</span>
                           <Link href={href({ tekrar: i.id })} className="block text-xs font-semibold text-rose-700">↩ Geri al / tekrar kes…</Link>
                         </div>
+                      ) : view === "gizli" ? (
+                        <form action={unhideLuca.bind(null, i.id)}>
+                          <button className="rounded-lg bg-slate-600 px-3 py-1.5 text-xs font-semibold text-white">↩ Geri getir</button>
+                        </form>
                       ) : (
                         <div className="flex gap-1.5">
+                          {view === "kesilmeyecek" && (
+                            <form action={hideLuca.bind(null, i.id)}>
+                              <ConfirmButton confirm={`${b.name} · ${i.description ?? i.type} Fatura Kes ekranından silinsin mi? Faturası hiç kesilmeyecek; borç ve bakiye değişmez.`} className="grid h-9 w-9 place-items-center rounded-full bg-slate-700 text-sm text-white" aria-label="Sil" title="Sil (faturası hiç kesilmeyecek)">🗑</ConfirmButton>
+                            </form>
+                          )}
                           {MOVES.map((m) => (
                             <form key={m.to} action={markLuca.bind(null, i.id, m.to)}>
                               <button title={m.title} aria-label={m.title} disabled={m.to === view}

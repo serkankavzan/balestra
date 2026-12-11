@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 
 export const LUCA_TYPES = ["AİDAT", "ÖZEL DERS", "KIYAFET", "EKİPMAN", "HARCIRAH"] as const;
 /** bekleyen (sarı) · kesilecek (yeşil, lucaStatus CUT) · kesilmeyecek (kırmızı, SKIP) · aktarilan (Excel'e alındı) */
-export type LucaView = "bekleyen" | "kesilecek" | "kesilmeyecek" | "aktarilan";
+export type LucaView = "bekleyen" | "kesilecek" | "kesilmeyecek" | "aktarilan" | "gizli";
+// gizli (HIDDEN, Serkan 2026-12-11): Kesilmeyecek'ten "Sil" ile ekrandan kaldırılan, hiç faturası kesilmeyecek kalem. Borç/cari değişmez.
 
 const monthRange = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -33,6 +34,7 @@ export const viewWhere = (v: LucaView) =>
   v === "aktarilan" ? { lucaExportedAt: { not: null } }
     : v === "kesilecek" ? { lucaExportedAt: null, OR: [{ lucaStatus: "CUT" }, autoCut()] }
       : v === "kesilmeyecek" ? { lucaExportedAt: null, lucaStatus: "SKIP" }
+        : v === "gizli" ? { lucaExportedAt: null, lucaStatus: "HIDDEN" }
         : { lucaExportedAt: null, OR: [{ lucaStatus: "LATER" }, { lucaStatus: null, NOT: autoCut() }] };
 
 export async function lucaList(clubId: string, view: LucaView, f: { type?: string; q?: string; ym?: string }) {
@@ -45,7 +47,7 @@ export async function lucaList(clubId: string, view: LucaView, f: { type?: strin
 
 export async function lucaCounts(clubId: string, f: { type?: string; q?: string; ym?: string }) {
   const base = lucaWhere(clubId, f);
-  const views: LucaView[] = ["bekleyen", "kesilecek", "kesilmeyecek", "aktarilan"];
+  const views: LucaView[] = ["bekleyen", "kesilecek", "kesilmeyecek", "aktarilan", "gizli"];
   const n = await Promise.all(views.map((v) => db.invoice.count({ where: { ...base, ...viewWhere(v) } })));
   return Object.fromEntries(views.map((v, i) => [v, n[i]])) as Record<LucaView, number>;
 }
