@@ -1029,3 +1029,34 @@ export async function markAllNotificationsRead() {
   revalidatePath("/panel/bildirimler");
   revalidatePath("/panel");
 }
+
+export type GuardianEditState = { error?: string; ok?: string };
+
+/** Veli hesabını düzeltir: ad, e-posta, telefon, yakınlık (Serkan 2026-12-11). */
+export async function updateGuardian(_prev: GuardianEditState, formData: FormData): Promise<GuardianEditState> {
+  const user = await requireUser(STAFF_ROLES);
+  const parsed = guardianSchema.extend({ parentId: z.string().min(1) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const d = parsed.data;
+  const parent = await db.user.findFirst({ where: { id: d.parentId, clubId: user.clubId, role: "PARENT" } });
+  if (!parent) return { error: "Veli bulunamadı" };
+  if (d.email !== parent.email) {
+    const other = await db.user.findUnique({ where: { email: d.email } });
+    if (other) return { error: "Bu e-posta başka bir hesapta kullanılıyor" };
+  }
+  await db.$transaction([
+    db.user.update({ where: { id: parent.id }, data: { name: d.name, email: d.email, phone: d.phone || null } }),
+    db.guardian.updateMany({ where: { userId: parent.id, memberId: d.memberId }, data: { relation: d.relation || "Veli" } }),
+  ]);
+  revalidatePath(`/panel/uyeler/${d.memberId}`);
+  return { ok: "Kaydedildi" };
+}
+
+/** Veli hesabının bu sporcuyla bağını kaldırır (hesap silinmez). */
+export async function unlinkGuardian(parentId: string, memberId: string) {
+  const user = await requireUser(STAFF_ROLES);
+  const member = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId } });
+  if (!member) return;
+  await db.guardian.deleteMany({ where: { userId: parentId, memberId } });
+  revalidatePath(`/panel/uyeler/${memberId}`);
+}

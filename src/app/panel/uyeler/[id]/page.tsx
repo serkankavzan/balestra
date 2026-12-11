@@ -17,7 +17,7 @@ import { LeftButton, StatusButton } from "./left-button";
 import { ChargePicker } from "./charge-picker";
 import { getCatalog } from "@/lib/catalog-server";
 import { GuardianForm } from "./guardian-form";
-import { ResetPasswordButton } from "./reset-password";
+import { GuardianEdit } from "./guardian-edit";
 import { ProfileSection } from "./profile-section";
 import { DocQuickUpload } from "./doc-quick-upload";
 import { SectionBox } from "./section-box";
@@ -172,7 +172,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           <ContactCard title="Baba" name={member.fatherName} phone={member.fatherPhone} />
           <ContactCard title={`Acil${member.emergencyRelation ? ` (${member.emergencyRelation})` : ""}`} name={member.emergencyName} phone={member.emergencyPhone} />
           {member.guardians.map((g) => (
-            <ContactCard key={g.userId} title={`Veli hesabı (${g.relation})`} name={g.user.name} phone={g.user.phone} email={g.user.email} />
+            <ContactCard key={g.userId} title={`Veli hesabı (${g.relation})`} name={g.user.name} phone={g.user.phone} email={g.user.email} editHref={`#veli-${g.userId}`} />
           ))}
         </div>
         {member.address && <p className="text-sm"><b className="text-slate-600">🏠 Adres:</b> {member.address}</p>}
@@ -358,19 +358,18 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
       </SectionBox>
       <SectionBox id="veliler" icon="🔑" title="Veli Hesapları (giriş)" tone="slate">
         {member.guardians.length === 0 ? (
-          <p className="mb-4 text-sm text-slate-500">Veli eklenmemiş. Veli eklenince uygulamaya girip ödeme yapabilir.</p>
+          <p className="text-sm text-slate-600">Veli eklenmemiş. Veli eklenince uygulamaya girip ödeme yapabilir.</p>
         ) : (
-          <ul className="mb-4 divide-y divide-slate-100 text-sm">
-            {member.guardians.map((g) => (
-              <li key={g.userId} className="py-2">
-                <span className="font-medium">{g.user.name}</span> <span className="text-slate-500">({g.relation})</span>
-                <span className="block text-slate-500">{g.user.email}{g.user.phone && ` · ${g.user.phone}`}</span>
-                <ResetPasswordButton parentId={g.userId} hasPassword={Boolean(g.user.passwordHash)} />
-              </li>
-            ))}
-          </ul>
+          <div className="divide-y divide-slate-100">
+            {member.guardians.map((g) => <GuardianEdit key={g.userId} g={g} memberId={member.id} />)}
+          </div>
         )}
+        <details className="rounded-lg ring-1 ring-slate-200">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-brand-700">+ Yeni veli ekle / bağla</summary>
+          <div className="p-3">
         <GuardianForm memberId={member.id} />
+          </div>
+        </details>
       </SectionBox>
       {!member.leftAt && (
         <SectionBox id="durum" icon="⚙️" title="Sporcu Durumu" tone="slate">
