@@ -333,23 +333,20 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
       </SectionBox>
       <SectionBox id="sozlesme" icon="📄" title="Sözleşme ve Belgeler" tone="indigo">
-        <div className="overflow-hidden rounded-xl ring-1 ring-slate-200">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
           {DOC_KINDS.map((k) => {
             const docs = member.documents.filter((x) => x.kind === k.key);
             return (
-              <div key={k.key} className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-3 py-1.5 last:border-b-0">
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${docs.length ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-600"}`}>{docs.length ? "✓" : "✕"}</span>
-                <span className="w-40 shrink-0 text-sm font-semibold text-slate-800">{k.label}</span>
-                <span className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-                  {docs.length === 0 && <span className="text-slate-400">Yüklenmedi</span>}
-                  {docs.map((d) => (
-                    <span key={d.id} className="inline-flex items-center gap-1">
-                      <a href={`/api/belge/${d.id}`} target="_blank" className="font-medium text-brand-700 hover:underline">{d.title}</a>
-                      <span className="text-xs text-slate-400">{fmtDate(d.createdAt)}</span>
-                      <form action={deleteDocument.bind(null, d.id)}><button className="text-xs text-slate-400 hover:text-red-600" title="Sil">✕</button></form>
-                    </span>
-                  ))}
+              <div key={k.key} className={`flex items-center gap-1.5 rounded-lg px-2 py-1 ring-1 ${docs.length ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-200"}`}>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${docs.length ? "bg-emerald-500 text-white" : "bg-rose-100 text-rose-600"}`}>{docs.length ? "✓" : "✕"}</span>
+                <span className="min-w-0 flex-1 text-xs font-semibold leading-tight text-slate-800">
+                  {docs.length ? (
+                    <a href={`/api/belge/${docs[0].id}`} target="_blank" className="hover:underline" title={docs.map((d) => `${d.title} · ${fmtDate(d.createdAt)}`).join("\n")}>
+                      {k.label}{docs.length > 1 && ` (${docs.length})`}
+                    </a>
+                  ) : k.label}
                 </span>
+                {docs.length > 0 && <form action={deleteDocument.bind(null, docs[0].id)}><button className="text-[10px] text-slate-400 hover:text-red-600" title="Son yükleneni sil">✕</button></form>}
                 <DocQuickUpload memberId={member.id} kind={k.key} has={docs.length > 0} />
               </div>
             );
