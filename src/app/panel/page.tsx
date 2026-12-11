@@ -5,6 +5,7 @@ import { TrainerHome } from "./trainer-home";
 import { fromKurus, periodOf, startOfDayUTC, sumKurus, toKurus } from "@/lib/billing";
 import { money } from "@/components/format";
 import { ActionTile, Icons } from "@/components/action-tile";
+import { MemberSearch } from "@/components/member-search";
 
 export default async function Dashboard() {
   const user = await requireUser(PANEL_ROLES);
@@ -14,6 +15,10 @@ export default async function Dashboard() {
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
 
+  const searchMembers = (await db.member.findMany({
+    where: { clubId: user.clubId },
+    select: { id: true, firstName: true, lastName: true, photoVersion: true, status: true, branch: { select: { name: true } }, group: { select: { name: true } }, guardians: { select: { user: { select: { name: true } } } } },
+  })).map((m) => ({ id: m.id, firstName: m.firstName, lastName: m.lastName, photoVersion: m.photoVersion, branch: m.branch.name, group: m.group?.name ?? null, guardians: m.guardians.map((g) => g.user.name), active: m.status === "ACTIVE" }));
   const [activeMembers, open, collected, lessonRequests, notes] = await Promise.all([
     db.member.count({ where: { clubId: user.clubId, status: "ACTIVE" } }),
     db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", dueDate: { lte: monthEnd } }, select: { amount: true, paidPart: true } }),
@@ -53,15 +58,7 @@ export default async function Dashboard() {
         </p>
       </div>
 
-      <form action="/panel/uyeler" className="flex gap-2">
-        <input
-          name="q"
-          className="input h-14 flex-1 rounded-2xl px-5 text-base"
-          placeholder="Sporcu veya veli adı yaz, bul…"
-          aria-label="Sporcu veya veli ara"
-        />
-        <button className="btn-primary h-14 rounded-2xl px-6 text-base">{Icons.search}<span className="hidden sm:inline">Bul</span></button>
-      </form>
+      <MemberSearch members={searchMembers} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <ActionTile href="/panel/tahsilat" color="green" icon={Icons.cash}

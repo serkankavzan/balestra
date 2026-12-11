@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { cityColor } from "@/lib/branch-color";
 import Link from "next/link";
 import { MemberAvatar } from "@/components/member-avatar";
+import { matchesQuery } from "@/lib/search";
 import { db } from "@/lib/db";
 import { PANEL_ROLES, requireUser, trainerScope } from "@/lib/auth";
 import { isOverdue } from "@/lib/billing";
@@ -36,26 +37,20 @@ export default async function MembersPage({ searchParams }: PageProps<"/panel/uy
       where: {
         clubId: user.clubId,
         ...(branchId ? { branchId } : {}),
-        ...(q
-          ? {
-              OR: [
-                { firstName: { contains: q, mode: "insensitive" } },
-                { lastName: { contains: q, mode: "insensitive" } },
-                { guardians: { some: { user: { name: { contains: q, mode: "insensitive" } } } } },
-              ],
-            }
-          : {}),
       },
       include: {
         branch: true,
         group: true,
         invoices: { where: { status: "OPEN" }, select: { status: true, dueDate: true } },
+        guardians: { select: { user: { select: { name: true } } } },
       },
       orderBy: [{ status: "asc" }, { firstName: "asc" }],
     }),
     db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
     db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: { name: "asc" } }),
   ]);
+  // Türkçe harf farkı yok sayılır, her kelime ayrı aranır (Serkan 2026-12-11: "rüzgar ayaz" bulunmuyordu)
+  if (q) members.splice(0, members.length, ...members.filter((m) => matchesQuery(`${m.firstName} ${m.lastName} ${m.guardians.map((g) => g.user.name).join(" ")}`, q)));
   const today = new Date();
   const lateOf = (m: (typeof members)[number]) => m.invoices.filter((i) => isOverdue(i, today)).length;
   const statusRank = (m: (typeof members)[number]) => (m.leftAt ? 2 : m.status === "ACTIVE" ? 0 : 1);
