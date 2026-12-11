@@ -49,35 +49,31 @@ export async function undoLuca(invoiceId: string) {
   revalidatePath("/panel/faturalar");
 }
 
-/** En son gönderilen Excel partisi (yalnız o geri alınabilir; eskisi geri alınırsa numara sırası bozulur). */
-async function latestBatch(clubId: string) {
-  return (await db.invoice.findFirst({ where: { clubId, lucaExportedAt: { not: null } }, orderBy: { lucaExportedAt: "desc" }, select: { lucaExportedAt: true } }))?.lucaExportedAt ?? null;
-}
-
 /**
- * Luca dosyayı kabul etmediyse ya da bir kısmını kestiyse (Serkan 2026-12-11): son partide numarası `keepUpTo`'dan büyük olanlar
- * (keepUpTo boşsa hepsi) Kesilecek'e döner, numaraları boşa çıkar ve sıradaki dosya o numaradan devam eder.
+ * Luca dosyayı kabul etmediyse ya da bir kısmını kestiyse (Serkan 2026-12-11): bu partide numarası `keepUpTo`'dan büyük olanlar
+ * (keepUpTo boşsa hepsi) Kesilecek'e döner ve numaraları boşa çıkar. Sıra boşluksuz kalsın diye bu partiden SONRA gönderilen
+ * partiler de geri alınır; aralarında onaylanmış (Luca onayladı) varsa işlem yapılmaz.
  */
 export async function undoLucaBatch(formData: FormData) {
   const user = await requireUser(["ADMIN"]);
-  const at = String(formData.get("at") ?? "");
-  const latest = await latestBatch(user.clubId);
-  if (!latest || latest.toISOString() !== at) redirect("/panel/faturalar?g=aktarilan&hata=parti");
-  const rows = await db.invoice.findMany({ where: { clubId: user.clubId, lucaExportedAt: latest }, select: { id: true, lucaNo: true, lucaConfirmedAt: true }, orderBy: { lucaNo: "asc" } });
-  if (rows.some((r) => r.lucaConfirmedAt) && formData.get("mode") !== "kismi") redirect("/panel/faturalar?g=aktarilan&hata=onayli");
-  const keepRaw = String(formData.get("keepUpTo") ?? "").replace(/\D/g, "");
+  const at = new Date(String(formData.get("at") ?? ""));
+  if (isNaN(at.getTime())) redirect("/panel/faturalar?g=aktarilan&hata=parti");
+  const rows = await db.invoice.findMany({ where: { clubId: user.clubId, lucaExportedAt: { gte: at } }, select: { id: true, lucaNo: true, lucaConfirmedAt: true, lucaExportedAt: true }, orderBy: { lucaNo: "asc" } });
+  const own = rows.filter((r) => r.lucaExportedAt?.getTime() === at.getTime());
+  if (own.length === 0) redirect("/panel/faturalar?g=aktarilan&hata=parti");
   let back = rows;
   if (formData.get("mode") === "kismi") {
-    if (!keepRaw) redirect("/panel/faturalar?g=aktarilan&hata=no");
+    const keepRaw = String(formData.get("keepUpTo") ?? "").replace(/\D/g, "");
     const keep = Number(keepRaw.slice(-9));
-    if (!rows.some((r) => Number(r.lucaNo?.slice(7)) === keep)) redirect("/panel/faturalar?g=aktarilan&hata=no");
+    if (!keepRaw || !own.some((r) => Number(r.lucaNo?.slice(7)) === keep)) redirect("/panel/faturalar?g=aktarilan&hata=no");
     back = rows.filter((r) => Number(r.lucaNo?.slice(7)) > keep);
   }
+  if (back.some((r) => r.lucaConfirmedAt)) redirect("/panel/faturalar?g=aktarilan&hata=onayli");
   await db.invoice.updateMany({ where: { id: { in: back.map((r) => r.id) } }, data: { lucaNo: null, lucaExportedAt: null, lucaConfirmedAt: null, lucaStatus: "CUT" } });
-  // Elle girilmiş "devam numarası" bu partiden büyükse anlamını yitirir
+  // Elle girilmiş "devam numarası" artık geçersiz
   await db.club.update({ where: { id: user.clubId }, data: { lucaNextNo: null } });
   revalidatePath("/panel/faturalar");
-  redirect(`/panel/faturalar?g=${back.length === rows.length ? "kesilecek" : "aktarilan"}&geri=${back.length}`);
+  redirect(`/panel/faturalar?g=kesilecek&geri=${back.length}`);
 }
 
 /** Aksilik olursa (ör. numara Luca'da başka yerde kullanıldı) sıradaki fatura numarasını elle ayarlar; yalnız ileri alınabilir. */

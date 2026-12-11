@@ -130,7 +130,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
       {s("numara") && <p className="rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-800">✓ Sıradaki fatura {lucaNo(year, Number(s("numara")))} numarasıyla başlayacak.</p>}
       {s("hata") === "numara" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Numara, son gönderilen faturadan ({lucaNo(year, seq.lastNo)}) büyük olmalı. Daha küçük bir numaradan devam etmek için önce son Excel&apos;i &quot;Geri al&quot; ile geri alın.</p>}
       {s("hata") === "no" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Yazdığınız numara son Excel dosyasında yok. Luca&apos;nın kestiği son numarayı dosyadaki numaralardan biri olarak yazın.</p>}
-      {s("hata") === "onayli" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Bu dosya &quot;Luca onayladı&quot; olarak işaretli; geri alınamaz. Tek bir faturayı geri almak için satırdaki &quot;Geri al / tekrar kes&quot;i kullanın.</p>}
+      {s("hata") === "onayli" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Bu dosya ya da ondan sonra gönderilen bir dosya &quot;Onaylandı&quot; olarak işaretli; geri alınamaz. Tek bir faturayı geri almak için satırdaki &quot;Geri al / tekrar kes&quot;i kullanın.</p>}
       {s("hata") === "parti" && <p className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Yalnızca en son gönderilen Excel dosyası geri alınabilir.</p>}
 
       {(view === "kesilecek" || view === "aktarilan") && (
@@ -194,22 +194,25 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                   <span className="font-semibold">{fmtDate(new Date(b.at))} {new Date(b.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" })}</span>
                   <span className="text-slate-600">{b.count} fatura · {b.first}{b.count > 1 ? ` – ${b.last}` : ""} · {tl(b.total)}</span>
                   {b.ok === b.count
-                    ? <span className="rounded-full bg-emerald-600 px-3 py-1 font-semibold text-white">✅ Luca onayladı</span>
-                    : <form action={confirmLucaBatch}><input type="hidden" name="at" value={b.at} /><ConfirmButton confirm="Bu dosyadaki faturaların hepsi Luca'da kesildi mi?" className="h-10 rounded-xl bg-emerald-600 px-4 font-semibold text-white">✅ Luca onayladı</ConfirmButton></form>}
+                    ? <span className="rounded-full bg-emerald-600 px-3 py-1 font-semibold text-white">✅ Onaylandı</span>
+                    : <>
+                        <span className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-amber-950">🟡 Onay bekliyor</span>
+                        <form action={confirmLucaBatch}><input type="hidden" name="at" value={b.at} /><ConfirmButton confirm="Bu dosyadaki faturaların hepsi Luca'da kesildi mi?" className="h-10 rounded-xl bg-emerald-600 px-4 font-semibold text-white">✓ Onayla (Luca kesti)</ConfirmButton></form>
+                      </>}
                   <a href={`/panel/faturalar/excel?parti=${encodeURIComponent(b.at)}`} className="ml-auto rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white">📥 Excel&apos;i tekrar indir</a>
                 </div>
-                {idx === 0 && b.ok < b.count && !q && !tur && !ym && (
+                {b.ok < b.count && !q && !tur && !ym && (
                   <form action={undoLucaBatch} className="flex flex-wrap items-end gap-2 rounded-lg bg-amber-50 p-2">
                     <input type="hidden" name="at" value={b.at} />
-                    <span className="w-full text-xs font-semibold text-amber-900">Luca bu dosyayı kabul etmediyse ya da bir kısmını kestiyse:</span>
-                    <ConfirmButton name="mode" value="tumu" confirm={`Bu dosyadaki ${b.count} fatura Kesilecek'e geri alınsın mı? Numaraları boşa çıkar, sıradaki dosya ${b.first} ile başlar.`} className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">↩ Luca kabul etmedi, hepsini geri al</ConfirmButton>
+                    <span className="w-full text-xs font-semibold text-amber-900">Luca bu dosyayı kabul etmediyse ya da bir kısmını kestiyse:{idx > 0 && " (sıra bozulmasın diye bundan sonra gönderilen dosyalar da geri alınır)"}</span>
+                    <ConfirmButton name="mode" value="tumu" confirm={`Bu dosyadaki ${b.count} fatura${idx > 0 ? ` ve bundan SONRA gönderilen ${idx} dosyanın faturaları` : ""} Kesilecek'e geri alınsın mı? Numaraları boşa çıkar, sıradaki dosya ${b.first} ile başlar.`} className="h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white">↩ Luca kabul etmedi, hepsini geri al</ConfirmButton>
                     {b.count > 1 && (
                       <>
                         <div>
                           <label className="label">Luca&apos;nın kestiği son numara</label>
                           <input name="keepUpTo" inputMode="numeric" placeholder={b.first.slice(-4)} className="input h-11 w-40 font-mono" />
                         </div>
-                        <ConfirmButton name="mode" value="kismi" confirm="Yazdığınız numaraya kadar olanlar kesildi sayılacak, sonrakiler Kesilecek'e geri alınacak. Onaylıyor musunuz?" className="h-11 rounded-xl bg-amber-500 px-4 font-semibold text-white">✂ Bu numaraya kadar kesildi, kalanları geri al</ConfirmButton>
+                        <ConfirmButton name="mode" value="kismi" confirm={`Yazdığınız numaradan sonraki faturalar${idx > 0 ? " (sonraki dosyalar dahil)" : ""} Kesilecek'e geri alınacak. Onaylıyor musunuz?`} className="h-11 rounded-xl bg-amber-500 px-4 font-semibold text-white">✂ Bu numaraya kadar kesildi, kalanları geri al</ConfirmButton>
                       </>
                     )}
                   </form>
@@ -244,7 +247,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
                     <td>
                       {view === "aktarilan" ? (
                         <div className="space-y-1">
-                          <span className="block w-fit rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">✓ Faturası kesildi</span>
+                          {i.lucaConfirmedAt
+                            ? <span className="block w-fit rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">✅ Luca onaylandı</span>
+                            : <span className="block w-fit rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-amber-950">🟡 Excel&apos;e aktarıldı · onay bekliyor</span>}
                           <span className="block text-xs text-slate-500">{i.lucaNo} · {fmtDate(i.lucaExportedAt)}</span>
                           <Link href={href({ tekrar: i.id })} className="block text-xs font-semibold text-rose-700">↩ Geri al / tekrar kes…</Link>
                         </div>
