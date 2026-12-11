@@ -88,9 +88,13 @@ export async function POST(req: Request) {
   const now = new Date();
   // Gönderilmemiş kalemlerde ayrılmış ama sıranın ilerisinde kalan numaralar bırakılır (çakışma olmasın, sıra boşluksuz olsun)
   const reserved = await db.invoice.findMany({ where: { clubId: user.clubId, lucaExportedAt: null, lucaNo: { startsWith: `BLS${year}` } }, select: { id: true, lucaNo: true } });
-  const release = reserved.filter((r) => Number(r.lucaNo!.slice(7)) > seq || list.some((i) => i.id === r.id)).map((r) => r.id);
+  const release = reserved.filter((r) => Number(r.lucaNo!.slice(7)) > seq).map((r) => r.id);
   if (release.length) await db.invoice.updateMany({ where: { id: { in: release } }, data: { lucaNo: null } });
+  // Sıranın gerisinde ayrılmış numara (ör. atlanan 1607) kalemde kalır ve o boşluğu doldurur
+  for (const inv of list) inv.lucaNo = reserved.find((r) => r.id === inv.id && !release.includes(r.id))?.lucaNo ?? null;
+  list.sort((a, b) => (a.lucaNo ? 0 : 1) - (b.lucaNo ? 0 : 1));
   for (const inv of list) {
+    if (inv.lucaNo) continue;
     inv.lucaNo = `BLS${year}${String(++seq).padStart(9, "0")}`;
     await db.invoice.update({ where: { id: inv.id }, data: { lucaNo: inv.lucaNo } });
   }
