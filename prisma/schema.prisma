@@ -501,3 +501,17 @@ model AttendanceGuest {
 
   @@index([clubId, date, lesson])
 }
+
+/// Kulübün velilere indirttiği boş form (ör. seyahat izin belgesi); tür başına bir dosya.
+model ClubDocument {
+  id        String   @id @default(cuid())
+  clubId    String
+  kind      String
+  fileName  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  updatedAt DateTime @updatedAt
+
+  @@unique([clubId, kind])
+}

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/components/format";
 import { LogoutButton } from "@/components/logout-button";
-import { addDays, DAYS, docKindLabel, PARENT_DOCS, todayTR, weekStart } from "@/lib/profile";
+import { addDays, CLUB_TEMPLATES, DAYS, docKindLabel, PARENT_DOCS, todayTR, weekStart } from "@/lib/profile";
 import { parseSchedule } from "@/lib/events";
 import { ParentDocRow } from "./doc-row";
 import { MemberAvatar } from "@/components/member-avatar";
@@ -61,6 +61,8 @@ function Stat({ label, held, came, tone }: { label: string; held: number; came: 
 
 export default async function ParentProfile() {
   const user = await requireUser(["PARENT"]);
+  // Seyahat izin belgesinin hazır formu her zaman var; yönetici panelden kendi dosyasıyla değiştirebilir
+  const templates = CLUB_TEMPLATES.map((t) => ({ kind: t.key }));
   const today = todayTR();
   const monday = weekStart(today);
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
@@ -168,6 +170,16 @@ export default async function ParentProfile() {
             <Section icon="📎" title="Belgeler"
               right={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${docsDone === PARENT_DOCS.length ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{docsDone}/{PARENT_DOCS.length} yüklendi</span>}>
               <p className="px-4 pt-2 text-xs text-slate-500">Telefonla fotoğrafını çekip yükleyin. Kimlik ve lisansın ön yüzü yeterli.</p>
+              {templates.map((t) => (
+                <div key={t.kind} className="mx-3 mt-3 flex items-center gap-3 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
+                  <span className="text-2xl">📄</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{CLUB_TEMPLATES.find((x) => x.key === t.kind)?.label ?? "Form"} (boş form)</p>
+                    <p className="text-xs text-slate-500">İndirin, imzalayın, aşağıdan fotoğrafını yükleyin.</p>
+                  </div>
+                  <a href={`/api/kulup-belge/${t.kind}?indir=1`} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white">⬇ İndir</a>
+                </div>
+              ))}
               <div className="divide-y divide-slate-100">
                 {PARENT_DOCS.map((d) => (
                   <ParentDocRow key={d.key} memberId={c.id} kind={d.key} label={d.label} hint={d.hint}

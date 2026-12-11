@@ -87,6 +87,8 @@ export default async function Dashboard() {
           title="Fiyat Listesi" hint="Market ve kalem fiyatları" />
         <ActionTile href="/panel/stok" color="stone" icon={Icons.shirt}
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
+        <ActionTile href="/panel/belgeler" color="fuchsia" icon={Icons.tag}
+          title="Veli Belgeleri" hint="Seyahat izin belgesi formu, istenen belgeler" />
         <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
           title="Sporcu Listesi" hint="Tüm sporcular ve veliler" badge={`${activeMembers}`} />
         {user.role === "ADMIN" && (
