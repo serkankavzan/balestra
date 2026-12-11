@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { buildEArsivExcel, kdvOf, PRODUCT_CODES, placeOf } from "@/lib/luca/earsiv";
-import { buyerOf } from "@/lib/luca/invoices";
+import { buyerOf, viewWhere } from "@/lib/luca/invoices";
 
 /**
  * Her satır için seçim: "x" = Excel'e (şimdi kes), "later" = sonra kesilecek, "skip" = kesilmeyecek, "wait" = bekliyor.
@@ -72,7 +72,9 @@ export async function POST(req: Request) {
   await byStatus("wait", null);
   // Luca bir yüklemede yalnızca 25 fatura işledi (Serkan 2026-12-11: 101'lik dosyadan ilk 25'i kesildi),
   // bu yüzden her Excel en fazla 25 fatura; kalanlar Kesilecek'te bekler, tekrar basılınca sıradaki 25 iner.
-  const list = own.filter((i) => choice.get(i.id) === "x").slice(0, LUCA_MAX);
+  // Sayfa eski kalmış olabilir (başka sekmede Kesilmeyecek'e alınan kalem vb.): basıldığı an DB'de hâlâ Kesilecek olanlar alınır (Serkan 2026-12-11)
+  const fresh = new Set((await db.invoice.findMany({ where: { id: { in: ids }, clubId: user.clubId, amount: { gt: 0 }, ...viewWhere("kesilecek") }, select: { id: true } })).map((i) => i.id));
+  const list = own.filter((i) => choice.get(i.id) === "x" && fresh.has(i.id)).slice(0, LUCA_MAX);
   if (list.length === 0) return NextResponse.redirect(new URL(`${back}&kaydedildi=1`, req.url), 303);
 
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());
