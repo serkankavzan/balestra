@@ -10,6 +10,8 @@ import { buyerOf } from "@/lib/luca/invoices";
  * Durumlar kaydedilir; "x" seçilenler Luca e-Arşiv Excel'i olarak iner ve "aktarıldı" işaretlenir.
  */
 type Inv = Awaited<ReturnType<typeof loadInvoices>>[number];
+export const LUCA_MAX = 25;
+
 const loadInvoices = (where: Prisma.InvoiceWhereInput) =>
   db.invoice.findMany({ where, include: { member: { include: { branch: true } } }, orderBy: [{ lucaNo: "asc" }, { createdAt: "asc" }] });
 
@@ -68,7 +70,9 @@ export async function POST(req: Request) {
   await byStatus("later", "LATER");
   await byStatus("skip", "SKIP");
   await byStatus("wait", null);
-  const list = own.filter((i) => choice.get(i.id) === "x");
+  // Luca bir yüklemede yalnızca 25 fatura işledi (Serkan 2026-12-11: 101'lik dosyadan ilk 25'i kesildi),
+  // bu yüzden her Excel en fazla 25 fatura; kalanlar Kesilecek'te bekler, tekrar basılınca sıradaki 25 iner.
+  const list = own.filter((i) => choice.get(i.id) === "x").slice(0, LUCA_MAX);
   if (list.length === 0) return NextResponse.redirect(new URL(`${back}&kaydedildi=1`, req.url), 303);
 
   const year = String(new Date(Date.now() + 3 * 3600_000).getUTCFullYear());

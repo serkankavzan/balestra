@@ -148,7 +148,10 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
           {view === "kesilecek" && list.length > 0 && (
             <RefreshForm className="ml-auto" warn={prevCut.length ? `Dikkat: ${prevCut.length} kalemin faturası daha önce kesilmişti (${prevCut.map((i) => buyerOf(i).name).join(", ")}). Yine de tekrar kesilsin mi?` : undefined}>
               {list.map((i) => <input key={i.id} type="hidden" name={`s_${i.id}`} value="x" />)}
-              <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">📤 Kaydet ve Gönder ({list.length})</button>
+              <button className="h-12 rounded-xl bg-emerald-600 px-5 font-semibold text-white">
+                📤 Kaydet ve Gönder ({list.length > 25 ? `ilk 25 / ${list.length}` : list.length})
+              </button>
+              {list.length > 25 && <span className="block text-xs text-slate-500">Luca bir dosyada 25 fatura işliyor; kalanlar için tekrar basın.</span>}
             </RefreshForm>
           )}
         </div>
