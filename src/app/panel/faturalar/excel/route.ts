@@ -82,7 +82,7 @@ export async function POST(req: Request) {
   // (ör. listeden çıkarılınca) boşluk bırakmasın diye her dosyada sıra baştan verilir (Serkan 2026-12-11: 1607 atlandı).
   const last = await db.invoice.findFirst({ where: { clubId: user.clubId, lucaNo: { startsWith: `BLS${year}` }, lucaExportedAt: { not: null } }, orderBy: { lucaNo: "desc" }, select: { lucaNo: true } });
   // Luca'da elle kesilen son fatura numarası (Serkan 2026-12-10: son kesilen BLS2026000001544); numaralar bundan sonra devam eder.
-  const SEQ_FLOOR: Record<string, number> = { "2026": 1544 };
+  const SEQ_FLOOR: Record<string, number> = { "2026": 1618 }; // 1618 Luca'da başka yerden kesildi (Serkan 2026-12-11)
   let seq = Math.max(last?.lucaNo ? Number(last.lucaNo.slice(7)) : 0, SEQ_FLOOR[year] ?? 0);
   // Tekrar kesilenlerin eski numaraları da kullanılmış sayılır (aynı numara Luca'ya iki kez gitmesin).
   const prev = await db.invoice.findMany({ where: { clubId: user.clubId, lucaPrevNo: { contains: `BLS${year}` } }, select: { lucaPrevNo: true } });
