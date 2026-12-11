@@ -13,7 +13,7 @@ export default async function EditChild({ params }: PageProps<"/veli/profil/spor
   const c = await db.member.findFirst({ where: { id: memberId, status: "ACTIVE", guardians: { some: { userId: user.id } } } });
   if (!c) notFound();
   const values = {
-    school: c.school, phone: c.phone, email: c.email, address: c.address,
+    school: c.school, phone: c.phone, email: c.email, address: c.address, workAddress: c.workAddress,
     motherName: c.motherName, motherPhone: c.motherPhone, fatherName: c.fatherName, fatherPhone: c.fatherPhone,
     emergencyName: c.emergencyName, emergencyRelation: c.emergencyRelation, emergencyPhone: c.emergencyPhone,
   };

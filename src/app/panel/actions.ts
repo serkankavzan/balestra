@@ -518,6 +518,7 @@ export async function updateMemberProfile(formData: FormData) {
       phone: opt(formData.get("phone")),
       email: opt(formData.get("email")),
       address: opt(formData.get("address")),
+      workAddress: opt(formData.get("workAddress")),
       motherName: opt(formData.get("motherName")),
       motherPhone: opt(formData.get("motherPhone")),
       fatherName: opt(formData.get("fatherName")),

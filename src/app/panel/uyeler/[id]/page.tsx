@@ -21,7 +21,7 @@ import { GuardianEdit } from "./guardian-edit";
 import { ProfileSection } from "./profile-section";
 import { DocQuickUpload } from "./doc-quick-upload";
 import { SectionBox } from "./section-box";
-import { ContactCard } from "./contact-card";
+import { AddressRow, ContactCard } from "./contact-card";
 import { addDays, daysLabel, DOC_KINDS, todayTR } from "@/lib/profile";
 import { fmtTime } from "@/lib/events";
 import { cityColor } from "@/lib/branch-color";
@@ -125,9 +125,12 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             </form>
           )}
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-slate-100 bg-slate-50 px-4 py-2 text-sm">
+        <div className="grid grid-cols-2 divide-slate-100 border-t border-slate-100 bg-slate-50 text-sm sm:grid-cols-3 lg:grid-cols-5 lg:divide-x">
           {infoTiles.map((t) => (
-            <span key={t.label}><span className="font-semibold text-slate-600">{t.icon} {t.label}:</span> <b className="text-slate-900">{t.value}</b></span>
+            <div key={t.label} className="px-4 py-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{t.icon} {t.label}</p>
+              <p className="truncate font-semibold text-slate-900" title={t.value}>{t.value}</p>
+            </div>
           ))}
         </div>
         <div className="grid grid-cols-3 divide-x divide-slate-100 border-t border-slate-100 text-center">
@@ -174,8 +177,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
           {member.guardians.map((g) => (
             <ContactCard key={g.userId} title={`Veli hesabı (${g.relation})`} name={g.user.name} phone={g.user.phone} email={g.user.email} editHref={`#veli-${g.userId}`} />
           ))}
+          {member.address && <AddressRow kind="ev" text={member.address} />}
+          {member.workAddress && <AddressRow kind="is" text={member.workAddress} />}
         </div>
-        {member.address && <p className="text-sm"><b className="text-slate-600">🏠 Adres:</b> {member.address}</p>}
+
         {siblings.length > 0 && (
           <div>
             <p className="mb-1 text-sm text-slate-500">Kardeşleri (aynı veli hesabı)</p>
@@ -230,19 +235,18 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             </div>
           )}
         </form>
-
+        {!member.leftAt && (
+          <ChargePicker
+            memberId={member.id}
+            items={catalog.map((c) => ({ category: c.category, name: c.name, price: c.price?.toString() ?? null }))}
+            monthlyFee={(member.monthlyFee ?? member.group?.monthlyFee)?.toString() ?? null}
+            year={now.getUTCFullYear()}
+            month={now.getUTCMonth() + 1}
+          />
+        )}
       </SectionBox>
       {!member.leftAt && (
-        <ChargePicker
-          memberId={member.id}
-          items={catalog.map((c) => ({ category: c.category, name: c.name, price: c.price?.toString() ?? null }))}
-          monthlyFee={(member.monthlyFee ?? member.group?.monthlyFee)?.toString() ?? null}
-          year={now.getUTCFullYear()}
-          month={now.getUTCMonth() + 1}
-        />
-      )}
-      {!member.leftAt && (
-        <SectionBox id="ozel-ders" icon="🎯" title="Özel Ders Paketleri" tone="violet" right={<a href="/panel/ozel-ders" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-700">Özel Ders Takvimi ›</a>}>
+        <SectionBox id="ozel-ders" icon="🎯" title="Özel Ders Paketleri" tone="violet" right={<a href="/panel/ozel-ders" className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-violet-700">Özel Ders Takvimi ›</a>}>
           {lessonInvoices.map((inv) => {
             const n = lessonCount(inv.description ?? "") ?? 10;
             return inv.status === "PAID" ? (
@@ -252,7 +256,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
                 <input type="hidden" name="size" value={n} />
                 <input type="hidden" name="back" value={`/panel/uyeler/${member.id}#ozel-ders`} />
                 <span className="text-sm text-emerald-900"><b>Ödemesi alındı:</b> {inv.description ?? "Özel ders"} ({money(Number(inv.amount))}). Paket henüz açılmadı, veli ve antrenör görmüyor.</span>
-                <button className="btn-primary h-11 rounded-xl px-5">{n} Derslik Paketi Aç</button>
+                <button className="btn-primary h-9 rounded-lg px-4 text-sm">{n} Derslik Paketi Aç</button>
               </form>
             ) : (
               <p key={inv.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
@@ -265,17 +269,17 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             <PackageForm memberId={member.id} back={`/panel/uyeler/${member.id}#ozel-ders`} prices={lessonPrices} />
           </div>
           {member.lessonPackages.length === 0 && <p className="text-sm text-slate-500">Paket yok. Paket olmadan özel ders yazılamaz, veli de talep edemez.</p>}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             {member.lessonPackages.map((p) => {
               const left = Math.max(0, p.total - p.uses.length);
               return (
-                <div key={p.id} className="rounded-2xl border border-slate-200 p-4">
+                <div key={p.id} className="rounded-xl border border-slate-200 p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">{p.name}</p>
                       <p className="text-sm text-slate-500">{fmtDate(p.createdAt)} · {p.uses.length}/{p.total} ders yapıldı</p>
                     </div>
-                    <span className={`rounded-xl px-3 py-1 text-lg font-bold ${left ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-500"}`}>
+                    <span className={`rounded-lg px-2.5 py-0.5 text-sm font-bold ${left ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-500"}`}>
                       {left} kaldı
                     </span>
                   </div>
@@ -284,9 +288,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
                   </div>
                   {left > 0 && (
                     <form action={recordLesson.bind(null, p.id)} className="mt-3 flex flex-wrap gap-2">
-                      <input type="date" name="date" defaultValue={new Date().toISOString().slice(0, 10)} className="input h-12 w-40" />
-                      <input name="note" placeholder="Not (antrenör vb.)" className="input h-12 flex-1" />
-                      <button className="btn-primary h-12 rounded-xl px-5 text-base">✓ Ders Yapıldı</button>
+                      <input type="date" name="date" defaultValue={new Date().toISOString().slice(0, 10)} className="input h-9 w-40 text-sm" />
+                      <input name="note" placeholder="Not (antrenör vb.)" className="input h-9 flex-1 text-sm" />
+                      <button className="btn-primary h-9 rounded-lg px-4 text-sm">✓ Ders Yapıldı</button>
                     </form>
                   )}
                   {p.uses.length > 0 && (

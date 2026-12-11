@@ -183,7 +183,7 @@ export async function markNoteRead(slotId: string) {
   redirect("/veli/dersler/notlar");
 }
 
-const CHILD_FIELDS = ["school", "phone", "email", "address", "motherName", "motherPhone", "fatherName", "fatherPhone", "emergencyName", "emergencyRelation", "emergencyPhone"] as const;
+const CHILD_FIELDS = ["school", "phone", "email", "address", "workAddress", "motherName", "motherPhone", "fatherName", "fatherPhone", "emergencyName", "emergencyRelation", "emergencyPhone"] as const;
 const childInfoSchema = z.object(Object.fromEntries(CHILD_FIELDS.map((f) => [f, z.string().trim().max(200).optional()])) as Record<(typeof CHILD_FIELDS)[number], z.ZodOptional<z.ZodString>>);
 export type ChildInfoState = { error?: string; ok?: string };
 

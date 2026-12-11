@@ -4,7 +4,7 @@ import { updateMemberProfile } from "../../actions";
 type M = {
   id: string; startDate: Date; nationalId: string | null; groupId: string | null; trainingDays: number[]; licenseNo: string | null; licenseValidUntil: Date | null;
   birthDate: Date | null; memberGroup: string | null; school: string | null; phone: string | null; email: string | null;
-  address: string | null; motherName: string | null; motherPhone: string | null; fatherName: string | null; fatherPhone: string | null;
+  address: string | null; workAddress: string | null; motherName: string | null; motherPhone: string | null; fatherName: string | null; fatherPhone: string | null;
   emergencyName: string | null; emergencyPhone: string | null; emergencyRelation: string | null;
 };
 
@@ -54,7 +54,8 @@ export function ProfileSection({ member, groups, saved }: { member: M; groups: {
         <F label="Okul" name="school" value={member.school} />
         <F label="Sporcu telefonu" name="phone" value={member.phone} type="tel" />
         <F label="E-posta" name="email" value={member.email} type="email" />
-        <div className="sm:col-span-2"><F label="Adres" name="address" value={member.address} /></div>
+        <div className="sm:col-span-2"><F label="🏠 Ev adresi" name="address" value={member.address} /></div>
+        <div className="sm:col-span-2"><F label="🏢 İş adresi" name="workAddress" value={member.workAddress} /></div>
         <F label="Anne adı" name="motherName" value={member.motherName} />
         <F label="Anne telefonu" name="motherPhone" value={member.motherPhone} type="tel" />
         <F label="Baba adı" name="fatherName" value={member.fatherName} />

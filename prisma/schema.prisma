@@ -135,6 +135,7 @@ model Member {
   email             String?
   nationalId        String?
   address           String?
+  workAddress       String?
   school            String?
   sport             String?
   memberGroup       String?
