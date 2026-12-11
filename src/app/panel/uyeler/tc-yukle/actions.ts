@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { isValidTc, nameKey } from "@/lib/tc";
 
-export type TcRow = { line: string; name: string; status: "ok" | "same" | "change" | "nomatch" | "many" | "empty" | "invalid" | "dup"; memberId?: string; memberName?: string; fuzzy?: boolean };
+export type TcRow = { line: string; name: string; status: "ok" | "same" | "change" | "nomatch" | "many" | "empty" | "invalid" | "dup" | "taken"; memberId?: string; memberName?: string; fuzzy?: boolean; oldTc?: string; newTc?: string; takenBy?: string };
 export type TcState = { rows?: TcRow[]; saved?: number; missing?: { id: string; name: string }[] };
 
 /** Listeyi (AD SOYAD <tab> TC) çözer, sporcularla eşleştirir; mode=kaydet ise uygun satırları yazar. TC'ler hiçbir yere loglanmaz. */
@@ -43,6 +43,8 @@ export async function tcBulk(_prev: TcState, formData: FormData): Promise<TcStat
     if (!p.tc) return { ...base, status: "empty" as const };
     if (!isValidTc(p.tc)) return { ...base, status: "invalid" as const };
     if ((tcCount.get(p.tc) ?? 0) > 1) return { ...base, status: "dup" as const };
+    const owner = members.find((m) => m.nationalId === p.tc && m.id !== hits[0].id);
+    if (owner) return { ...base, status: "taken" as const, takenBy: `${owner.firstName} ${owner.lastName}` };
     const cur = hits[0].nationalId;
     return { ...base, status: cur === p.tc ? ("same" as const) : cur ? ("change" as const) : ("ok" as const) };
   });
@@ -56,5 +58,6 @@ export async function tcBulk(_prev: TcState, formData: FormData): Promise<TcStat
   const matched = new Set(rows.map((r) => r.memberId).filter(Boolean));
   const missing = (await db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true, nationalId: true }, orderBy: { firstName: "asc" } }))
     .filter((m) => !matched.has(m.id) && !m.nationalId).map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}` }));
-  return { rows: rows.map((x) => { const r: TcRow = { line: x.line, name: x.name, status: x.status, memberId: x.memberId, memberName: x.memberName, fuzzy: x.fuzzy }; return save && (r.status === "ok" || r.status === "change") ? { ...r, status: "same" as const } : r; }), saved: save ? saved : undefined, missing };
+  return { rows: rows.map((x) => { const cur = members.find((m) => m.id === x.memberId)?.nationalId ?? undefined;
+    const r: TcRow = { line: x.line, name: x.name, status: x.status, memberId: x.memberId, memberName: x.memberName, fuzzy: x.fuzzy, takenBy: x.takenBy, ...(x.status === "change" || x.status === "taken" ? { oldTc: cur, newTc: x.tc } : {}) }; return save && (r.status === "ok" || r.status === "change") ? { ...r, status: "same" as const } : r; }), saved: save ? saved : undefined, missing };
 }
