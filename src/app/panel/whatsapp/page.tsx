@@ -1,222 +1,228 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
-import { buildMessage, normalizePhone, templateStatuses, TEMPLATES, waConfigured } from "@/lib/whatsapp";
-import { isOverdue, toKurus } from "@/lib/billing";
-import { memberBalances } from "@/lib/balance";
-import { addMemberReminderAction, announceAction, optInAction, prepareAction, submitTemplatesAction } from "./actions";
-import { QueueForm, type Row } from "./queue-form";
+import { normalizePhone, waConfigured, windowOpen } from "@/lib/whatsapp";
+import { openChatAction, replyAction } from "./actions";
+import { ListTab } from "./liste";
+import { AutoRefresh, ScrollBottom } from "./auto-refresh";
 
-export const metadata: Metadata = { title: "WhatsApp Mesajları" };
+export const metadata: Metadata = { title: "WhatsApp" };
 // Toplu gönderim birkaç dakika sürebilir
 export const maxDuration = 300;
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  GONDERILDI: { label: "Gönderildi", cls: "bg-sky-100 text-sky-800" },
-  ILETILDI: { label: "İletildi ✓✓", cls: "bg-emerald-100 text-emerald-800" },
-  OKUNDU: { label: "Okundu ✓✓", cls: "bg-blue-600 text-white" },
-  HATA: { label: "Hata", cls: "bg-red-100 text-red-800" },
-  GONDERILIYOR: { label: "Gönderiliyor", cls: "bg-amber-100 text-amber-800" },
-};
-const when = (d: Date) => d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const TZ = "Europe/Istanbul";
+const hm = (d: Date) => d.toLocaleTimeString("tr-TR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const dayKey = (d: Date) => d.toLocaleDateString("tr-TR", { timeZone: TZ });
+function dayLabel(d: Date) {
+  const k = dayKey(d);
+  if (k === dayKey(new Date())) return "Bugün";
+  if (k === dayKey(new Date(Date.now() - 86_400_000))) return "Dün";
+  return d.toLocaleDateString("tr-TR", { timeZone: TZ, day: "numeric", month: "long", year: "numeric" });
+}
+const listTime = (d: Date) => (dayKey(d) === dayKey(new Date()) ? hm(d) : d.toLocaleDateString("tr-TR", { timeZone: TZ, day: "2-digit", month: "2-digit" }));
+const fmtPhone = (p: string) => (p.startsWith("90") && p.length === 12 ? `+90 ${p.slice(2, 5)} ${p.slice(5, 8)} ${p.slice(8, 10)} ${p.slice(10)}` : `+${p}`);
+const KIND: Record<string, string> = { BORC: "Borç hatırlatma", ODEME: "Ödeme alındı", DUYURU: "Duyuru" };
+
+/** Gönderilen mesajın tikleri: ✓ gönderildi, ✓✓ iletildi, mavi ✓✓ okundu. */
+function Ticks({ status }: { status: string }) {
+  if (status === "HATA") return <span className="text-red-600" title="Gönderilemedi">⚠</span>;
+  const two = status === "ILETILDI" || status === "OKUNDU";
+  return <span className={`text-[13px] leading-none tracking-[-4px] ${status === "OKUNDU" ? "text-[#53bdeb]" : "text-[#667781]"}`}>{two ? "✓✓" : "✓"}&nbsp;</span>;
+}
+
+function WaLogo({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden fill="currentColor">
+      <path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.4.7 4.7 1.9 6.7L3 29l6.9-2.2c1.9 1 4 1.6 6.1 1.6 7 0 12.7-5.7 12.7-12.7S23 3 16 3zm0 23.1c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.3 1.3-4-.3-.4c-1.1-1.7-1.7-3.7-1.7-5.7C5.4 9.8 10.2 5 16 5s10.6 4.8 10.6 10.6S21.8 26.1 16 26.1zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1c-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.9-1.7-2.2s0-.5.1-.6l.5-.6c.2-.2.2-.4.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z" />
+    </svg>
+  );
+}
 
 /**
- * Velilere WhatsApp mesajları (Serkan 2026-12-12). Sistem listeyi hazırlar, hiçbir mesaj yönetici onayı olmadan gitmez:
- * tek tek "Gönder" ya da seçip "Seçilenleri gönder", ikisi de onay sorusuyla.
+ * WhatsApp ekranı (Serkan 2026-12-12): WhatsApp'a benzer görünüm. "Sohbetler" = velilerle yazışma (gelen/giden balonlar),
+ * "Toplu gönderim" = onaylı hatırlatma / duyuru listesi. Hiçbir mesaj yönetici göndermeden gitmez.
  */
 export default async function WhatsappPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser(["ADMIN"]);
   const sp = await searchParams;
   const msg = typeof sp.m === "string" ? sp.m : "";
-  const ready = waConfigured();
-  const tpl = process.env.WHATSAPP_WABA_ID && process.env.WHATSAPP_TOKEN ? await templateStatuses() : null;
-  const [queue, history, parents, optedOut] = await Promise.all([
-    db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "asc" } }),
-    db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["GONDERILDI", "ILETILDI", "OKUNDU"] } }, orderBy: { createdAt: "desc" }, take: 100 }),
-    db.user.findMany({
-      where: { clubId: user.clubId, role: "PARENT", guardianOf: { some: { member: { status: "ACTIVE" } } } },
-      select: { id: true, name: true, phone: true },
-      orderBy: { name: "asc" },
-    }),
-    db.user.findMany({ where: { clubId: user.clubId, role: "PARENT", whatsappOptOut: true }, select: { id: true, name: true, phone: true } }),
-  ]);
-  // Sporcu seçicide borç sistemden gelir (elle yazılmaz)
-  const [members, branches, groups, openInv] = await Promise.all([
-    db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
-    db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
-    db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
-    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", member: { status: "ACTIVE" } }, select: { memberId: true, status: true, dueDate: true, amount: true, paidPart: true } }),
-  ]);
-  const now = new Date();
-  const overdueBy = new Map<string, number>();
-  for (const i of openInv) if (isOverdue(i, now)) overdueBy.set(i.memberId, (overdueBy.get(i.memberId) ?? 0) + toKurus(i.amount) - toKurus(i.paidPart));
-  const bal = await memberBalances(user.clubId);
-  const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
-  const debtLabel = (id: string) => {
-    const o = overdueBy.get(id) ?? 0;
-    const b = bal.get(id)?.balance ?? 0;
-    return o > 0 ? `gecikmiş ${tl(o)}` : b < 0 ? `borç ${tl(b)} (gecikmemiş)` : b > 0 ? `alacak ${tl(b)}` : "borç yok";
-  };
-  const debtors = members.filter((m) => (overdueBy.get(m.id) ?? 0) > 0);
-  const names = new Map(parents.map((p) => [p.id, p]));
-  const histUsers = await db.user.findMany({ where: { id: { in: [...new Set(history.map((h) => h.userId))] } }, select: { id: true, name: true } });
-  const histName = new Map(histUsers.map((u) => [u.id, u.name]));
+  const tab = sp.t === "liste" ? "liste" : "sohbet";
+  const chat = typeof sp.c === "string" ? normalizePhone(sp.c) : null;
 
-  const rows: Row[] = [];
-  for (const m of queue) {
-    const b = await buildMessage(m);
-    const p = names.get(m.userId);
-    rows.push({
-      id: m.id,
-      parent: b.user?.name ?? p?.name ?? "?",
-      phone: b.to ? `+${b.to}` : b.user?.phone ?? "telefon yok",
-      kind: m.kind,
-      text: "text" in b ? b.text : null,
-      problem: "reason" in b ? b.reason : null,
-      failed: m.status === "HATA" ? m.error : null,
-    });
-  }
-  const noPhone = parents.filter((p) => !normalizePhone(p.phone));
+  const [unread, pending] = await Promise.all([
+    db.whatsappMessage.count({ where: { clubId: user.clubId, direction: "IN", readAt: null } }),
+    db.whatsappMessage.count({ where: { clubId: user.clubId, direction: "OUT", status: "BEKLIYOR" } }),
+  ]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {msg && <Toast>{msg}</Toast>}
-      <div>
-        <h1 className="text-2xl font-bold">💬 WhatsApp Mesajları</h1>
-        <p className="text-sm text-white/80">Sistem mesajları sadece hazırlar. Siz onaylamadan hiçbir veliye mesaj gitmez.</p>
-      </div>
-
-      {!ready && (
-        <section className="rounded-2xl border-4 border-amber-400 bg-amber-50 p-4 text-amber-900">
-          <p className="font-bold">WhatsApp bağlantısı henüz kurulmadı</p>
-          <p className="text-sm">Meta&apos;daki kurulum bitip WHATSAPP_TOKEN ve WHATSAPP_PHONE_NUMBER_ID Vercel&apos;e girilince gönder butonları açılır. Listeyi şimdiden hazırlayıp kontrol edebilirsiniz.</p>
-        </section>
-      )}
-
-      {tpl && (
-        <section className="card space-y-2">
-          <h2 className="text-lg font-bold">Meta mesaj şablonları</h2>
-          {!tpl.ok ? <p className="text-sm text-red-700">Meta&apos;ya bağlanılamadı: {tpl.error}</p> : (
-            <ul className="space-y-1 text-sm">
-              {Object.values(TEMPLATES).map((t) => {
-                const s = tpl.list[t.name];
-                const label = !s ? "Gönderilmedi" : s.status === "APPROVED" ? "Onaylandı ✓" : s.status === "PENDING" ? "Onay bekliyor" : s.status === "REJECTED" ? "Reddedildi" : s.status;
-                const cls = !s ? "bg-slate-200 text-slate-700" : s.status === "APPROVED" ? "bg-emerald-100 text-emerald-800" : s.status === "REJECTED" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
-                return (
-                  <li key={t.name} className="flex flex-wrap items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>
-                    <b>{t.label}</b> <span className="text-slate-500">({t.name})</span>
-                    {s?.reason && <span className="text-xs text-red-700">{s.reason}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {tpl.ok && Object.values(TEMPLATES).some((t) => !tpl.list[t.name]) && (
-            <form action={submitTemplatesAction}>
-              <SubmitButton pendingText="Gönderiliyor…" className="h-12 rounded-xl bg-green-700 px-5 font-bold text-white">📨 Şablonları Meta&apos;ya onaya gönder</SubmitButton>
-            </form>
-          )}
-        </section>
-      )}
-
-      <section className="card space-y-3">
-        <h2 className="text-lg font-bold">1. Listeyi hazırla</h2>
-        <p className="text-sm text-slate-600">
-          Ayın 5&apos;i geçince ödenmemiş borcu olan velileri listeye ekler (her ayın 6&apos;sında sabah kendiliğinden de hazırlanır, size bildirim gelir).
-          Son 6 günde hatırlatma gönderilen veli tekrar eklenmez. Ödeme işlendiğinde &quot;ödemeniz alındı&quot; mesajı da buraya düşer.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <form action={prepareAction}>
-            <SubmitButton pendingText="Hazırlanıyor…" className="h-12 rounded-xl bg-brand-600 px-5 font-bold text-white">📋 Gecikmiş borçluları listeye ekle</SubmitButton>
-          </form>
-          <form action={addMemberReminderAction} className="flex flex-wrap gap-2">
-            <select name="memberId" required defaultValue="" className="h-12 max-w-80 rounded-xl border border-slate-300 px-3 text-sm">
-              <option value="" disabled>Tek sporcu seç (borcu otomatik gelir)…</option>
-              {debtors.length > 0 && (
-                <optgroup label="Gecikmiş borcu olanlar">
-                  {debtors.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} · {debtLabel(m.id)}</option>)}
-                </optgroup>
-              )}
-              <optgroup label="Tüm sporcular">
-                {members.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} · {debtLabel(m.id)}</option>)}
-              </optgroup>
-            </select>
-            <SubmitButton pendingText="…" className="h-12 rounded-xl bg-slate-700 px-4 font-semibold text-white">Hatırlatma ekle</SubmitButton>
-          </form>
-        </div>
-      </section>
-
-      <section className="card space-y-3">
-        <h2 className="text-lg font-bold">✍️ Mesaj yaz</h2>
-        <p className="text-sm text-slate-600">Yılbaşı kutlaması, duyuru vb. Mesaj &quot;Merhaba (veli adı),&quot; ile başlar, &quot;Sevgilerimizle, Balestra Spor Kulübü&quot; ile biter. Önce listeye eklenir, siz onaylayınca gider. Satır sonları tek satıra çevrilir.</p>
-        <form action={announceAction} className="space-y-2">
-          <textarea name="text" required maxLength={1000} rows={4} placeholder="Yeni yılınızı kutlar, sağlıklı ve başarılı bir yıl dileriz…"
-            className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
-          <div className="flex flex-wrap gap-2">
-            <select name="target" required defaultValue="" className="h-12 max-w-80 rounded-xl border border-slate-300 px-3 text-sm">
-              <option value="" disabled>Kime gidecek?</option>
-              <option value="all:">Tüm velilere</option>
-              <optgroup label="Şube">
-                {branches.map((b) => <option key={b.id} value={`branch:${b.id}`}>{b.name}</option>)}
-              </optgroup>
-              <optgroup label="Grup">
-                {groups.map((g) => <option key={g.id} value={`group:${g.id}`}>{g.name}</option>)}
-              </optgroup>
-              <optgroup label="Tek sporcunun velisi">
-                {members.map((m) => <option key={m.id} value={`member:${m.id}`}>{m.firstName} {m.lastName}</option>)}
-              </optgroup>
-            </select>
-            <SubmitButton pendingText="Ekleniyor…" className="h-12 rounded-xl bg-brand-600 px-5 font-bold text-white">Listeye ekle</SubmitButton>
+    <div className="mx-auto max-w-6xl overflow-hidden rounded-2xl bg-white shadow-xl">
+      {msg && <Toast ms={6000}>{msg}</Toast>}
+      <header className="bg-[#008069] text-white">
+        <div className="flex items-center gap-3 px-4 pt-3 sm:px-6">
+          <WaLogo className="h-9 w-9" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold leading-tight">WhatsApp</h1>
+            <p className="truncate text-sm text-white/80">Balestra Spor Kulübü · +90 549 561 45 35</p>
           </div>
+          {!waConfigured() && <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-amber-950">Bağlantı yok</span>}
+        </div>
+        <nav className="mt-2 flex text-sm font-bold uppercase tracking-wide">
+          {[
+            { k: "sohbet", href: "/panel/whatsapp", label: "Sohbetler", n: unread },
+            { k: "liste", href: "/panel/whatsapp?t=liste", label: "Toplu gönderim", n: pending },
+          ].map((t) => (
+            <Link key={t.k} href={t.href}
+              className={`flex flex-1 items-center justify-center gap-2 border-b-4 py-3 ${tab === t.k ? "border-white text-white" : "border-transparent text-white/70"}`}>
+              {t.label}
+              {t.n > 0 && <span className="rounded-full bg-white px-2 text-xs text-[#008069]">{t.n}</span>}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      {tab === "liste" ? <ListTab /> : <Chats clubId={user.clubId} chat={chat} />}
+    </div>
+  );
+}
+
+async function Chats({ clubId, chat }: { clubId: string; chat: string | null }) {
+  // Sohbet listesi: her numaranın son mesajı (bekleyen/geri çekilen hariç)
+  const shown = { clubId, to: { not: null }, status: { notIn: ["BEKLIYOR", "GONDERILIYOR"] } };
+  const recent = await db.whatsappMessage.findMany({
+    where: shown,
+    orderBy: { createdAt: "desc" },
+    take: 3000,
+    select: { to: true, text: true, kind: true, direction: true, status: true, createdAt: true, readAt: true, userId: true, contactName: true },
+  });
+  const convs = new Map<string, { phone: string; last: (typeof recent)[number]; unread: number; userId: string | null; contactName: string | null }>();
+  for (const m of recent) {
+    const c = convs.get(m.to!) ?? { phone: m.to!, last: m, unread: 0, userId: null, contactName: null };
+    if (m.direction === "IN" && !m.readAt) c.unread++;
+    c.userId ??= m.userId;
+    c.contactName ??= m.contactName;
+    convs.set(m.to!, c);
+  }
+  const parents = await db.user.findMany({
+    where: { clubId, role: "PARENT", guardianOf: { some: { member: { status: "ACTIVE" } } } },
+    select: { id: true, name: true, phone: true, guardianOf: { where: { member: { status: "ACTIVE" } }, select: { member: { select: { firstName: true } } } } },
+    orderBy: { name: "asc" },
+  });
+  const byPhone = new Map<string, (typeof parents)[number]>();
+  for (const p of parents) { const n = normalizePhone(p.phone); if (n && !byPhone.has(n)) byPhone.set(n, p); }
+  const byId = new Map(parents.map((p) => [p.id, p]));
+  const who = (phone: string, userId?: string | null, contactName?: string | null) => {
+    const p = (userId ? byId.get(userId) : undefined) ?? byPhone.get(phone);
+    return {
+      name: p?.name ?? contactName ?? fmtPhone(phone),
+      sub: p ? `${p.guardianOf.map((g) => g.member.firstName).join(", ")} velisi` : contactName ? `${fmtPhone(phone)} · kayıtlı veli değil` : "Kayıtlı veli değil",
+    };
+  };
+
+  let thread: Awaited<ReturnType<typeof db.whatsappMessage.findMany>> = [];
+  let open = false;
+  if (chat) {
+    thread = await db.whatsappMessage.findMany({ where: { ...shown, to: chat }, orderBy: { createdAt: "asc" }, take: 500 });
+    await db.whatsappMessage.updateMany({ where: { clubId, to: chat, direction: "IN", readAt: null }, data: { readAt: new Date() } });
+    open = await windowOpen(clubId, chat);
+  }
+  const head = chat ? who(chat, thread.find((m) => m.userId)?.userId, thread.find((m) => m.contactName)?.contactName) : null;
+  const list = [...convs.values()];
+  const withPhone = parents.filter((p) => normalizePhone(p.phone));
+
+  return (
+    <div className="grid h-[calc(100dvh-11rem)] min-h-[520px] md:grid-cols-[340px_1fr]">
+      <AutoRefresh />
+      {/* Sol: sohbet listesi */}
+      <aside className={`flex min-h-0 flex-col border-r border-[#e9edef] bg-white ${chat ? "hidden md:flex" : "flex"}`}>
+        <form action={openChatAction} className="flex gap-2 border-b border-[#e9edef] bg-[#f0f2f5] p-2">
+          <select name="userId" required defaultValue="" className="h-10 min-w-0 flex-1 rounded-lg border-0 bg-white px-3 text-sm">
+            <option value="" disabled>✏️ Yeni sohbet: veli seç…</option>
+            {withPhone.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.guardianOf.map((g) => g.member.firstName).join(", ")})</option>)}
+          </select>
+          <SubmitButton pendingText="…" className="h-10 rounded-lg bg-[#00a884] px-3 text-sm font-bold text-white">Aç</SubmitButton>
         </form>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold">2. Kontrol et ve onayla ({rows.length} bekliyor)</h2>
-        {rows.length === 0 ? <p className="card text-sm text-slate-500">Onay bekleyen mesaj yok.</p> : <QueueForm rows={rows} ready={ready} />}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-bold">Gönderilenler (son 100)</h2>
-        {history.length === 0 ? <p className="card text-sm text-slate-500">Henüz mesaj gönderilmedi.</p> : (
-          <ul className="divide-y divide-slate-100 rounded-2xl bg-white">
-            {history.map((h) => (
-              <li key={h.id} className="space-y-1 px-4 py-3 text-sm">
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[h.status]?.cls ?? "bg-slate-100"}`}>{STATUS[h.status]?.label ?? h.status}</span>
-                  <b>{histName.get(h.userId) ?? "?"}</b>
-                  <span className="text-slate-500">{h.to ? `+${h.to}` : ""} · {TEMPLATES[h.kind as keyof typeof TEMPLATES]?.label ?? h.kind} · {when(h.sentAt ?? h.createdAt)}</span>
-                </p>
-                {h.text && <p className="text-slate-600">{h.text}</p>}
-                {h.error && <p className="text-xs text-red-700">{h.error}</p>}
+        <ul className="min-h-0 flex-1 overflow-y-auto">
+          {list.length === 0 && <li className="p-6 text-center text-sm text-[#667781]">Henüz mesaj yok. Veliler 0549 561 45 35&apos;e yazınca burada görünür.</li>}
+          {list.map((c) => {
+            const w = who(c.phone, c.userId, c.contactName);
+            const active = c.phone === chat;
+            return (
+              <li key={c.phone}>
+                <Link href={`/panel/whatsapp?c=${c.phone}`} className={`flex items-center gap-3 px-3 py-3 hover:bg-[#f5f6f6] ${active ? "bg-[#f0f2f5]" : ""}`}>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#dfe5e7] text-lg font-bold text-[#54656f]">{w.name.replace(/^\+/, "").charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1 border-b border-[#f0f2f5] pb-2">
+                    <span className="flex items-baseline gap-2">
+                      <b className="min-w-0 flex-1 truncate text-[#111b21]">{w.name}</b>
+                      <span className={`text-xs ${c.unread ? "font-bold text-[#00a884]" : "text-[#667781]"}`}>{listTime(c.last.createdAt)}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm text-[#667781]">
+                        {c.last.direction === "OUT" && <Ticks status={c.last.status} />}
+                        {c.last.text ?? KIND[c.last.kind] ?? ""}
+                      </span>
+                      {c.unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#00a884] px-1 text-xs font-bold text-white">{c.unread}</span>}
+                    </span>
+                  </span>
+                </Link>
               </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            );
+          })}
+        </ul>
+      </aside>
 
-      {(optedOut.length > 0 || noPhone.length > 0) && (
-        <section className="card space-y-3 text-sm">
-          {optedOut.length > 0 && (
-            <div className="space-y-1">
-              <h3 className="font-bold">Mesaj istemeyen veliler (WhatsApp&apos;tan &quot;DUR&quot; yazdı)</h3>
-              {optedOut.map((u) => (
-                <form key={u.id} action={optInAction.bind(null, u.id)} className="flex items-center gap-2">
-                  <span className="flex-1">{u.name} {u.phone && <span className="text-slate-500">· {u.phone}</span>}</span>
-                  <button className="rounded-lg bg-slate-100 px-3 py-1 font-semibold">Tekrar aç</button>
-                </form>
-              ))}
+      {/* Sağ: sohbet */}
+      {!chat || !head ? (
+        <section className="hidden flex-col items-center justify-center gap-3 border-b-[6px] border-[#25d366] bg-[#f0f2f5] p-8 text-center text-[#667781] md:flex">
+          <WaLogo className="h-20 w-20 text-[#25d366]" />
+          <p className="text-2xl font-light text-[#41525d]">Balestra WhatsApp</p>
+          <p className="max-w-sm text-sm">Soldan bir sohbet seçin ya da &quot;Yeni sohbet&quot; ile bir veliye yazın. Velilerin 0549&apos;a yazdıkları burada görünür.</p>
+        </section>
+      ) : (
+        <section className="flex min-h-0 flex-col bg-[#efeae2]">
+          <div className="flex items-center gap-3 bg-[#f0f2f5] px-3 py-2">
+            <Link href="/panel/whatsapp" className="text-2xl text-[#54656f] md:hidden" aria-label="Geri">←</Link>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#dfe5e7] font-bold text-[#54656f]">{head.name.replace(/^\+/, "").charAt(0).toUpperCase()}</span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-[#111b21]">{head.name}</p>
+              <p className="truncate text-xs text-[#667781]">{head.sub} · {fmtPhone(chat)}</p>
             </div>
-          )}
-          {noPhone.length > 0 && (
-            <div>
-              <h3 className="font-bold">Telefonu olmayan / hatalı veliler ({noPhone.length})</h3>
-              <p className="text-slate-600">{noPhone.map((p) => p.name).join(", ")}</p>
+          </div>
+          <div id="wa-thread" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4 sm:px-10"
+            style={{ backgroundImage: "radial-gradient(rgba(0,0,0,0.035) 1px, transparent 1px)", backgroundSize: "18px 18px" }}>
+            <ScrollBottom id="wa-thread" />
+            {thread.length === 0 && <p className="mx-auto w-fit rounded-lg bg-[#ffeecd] px-3 py-1 text-center text-xs text-[#54656f]">Bu veliyle henüz yazışma yok.</p>}
+            {thread.map((m, i) => {
+              const newDay = i === 0 || dayKey(thread[i - 1].createdAt) !== dayKey(m.createdAt);
+              const out = m.direction === "OUT";
+              return (
+                <div key={m.id}>
+                  {newDay && <p className="mx-auto my-3 w-fit rounded-lg bg-white px-3 py-1 text-xs font-medium uppercase text-[#54656f] shadow-sm">{dayLabel(m.createdAt)}</p>}
+                  <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[85%] rounded-lg px-2.5 pb-1 pt-1.5 text-[14.5px] text-[#111b21] shadow-sm sm:max-w-[65%] ${out ? "rounded-tr-none bg-[#d9fdd3]" : "rounded-tl-none bg-white"}`}>
+                      {out && KIND[m.kind] && <p className="text-[11px] font-semibold text-[#008069]">{KIND[m.kind]}</p>}
+                      <p className="whitespace-pre-wrap break-words">{m.text ?? ""}</p>
+                      {m.status === "HATA" && m.error && <p className="text-xs text-red-600">{m.error}</p>}
+                      <p className="mt-0.5 text-right text-[11px] text-[#667781]">{hm(m.createdAt)} {out && <Ticks status={m.status} />}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <form action={replyAction.bind(null, chat)} className="space-y-1 bg-[#f0f2f5] px-3 py-2">
+            {!open && (
+              <p className="rounded-lg bg-[#ffeecd] px-3 py-1 text-xs text-[#54656f]">
+                Veli son 24 saatte yazmadı: WhatsApp kuralı gereği mesajınız &quot;Merhaba (ad), … Sevgilerimizle, Balestra Spor Kulübü&quot; duyuru şablonuyla gider.
+              </p>
+            )}
+            <div className="flex items-end gap-2">
+              <textarea name="text" required rows={2} maxLength={4000} placeholder="Bir mesaj yazın"
+                className="min-h-11 flex-1 resize-none rounded-lg border-0 bg-white px-3 py-2 text-[15px] focus:outline-none" />
+              <SubmitButton pendingText="…" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#00a884] text-xl text-white">➤</SubmitButton>
             </div>
-          )}
+          </form>
         </section>
       )}
     </div>

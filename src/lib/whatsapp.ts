@@ -154,22 +154,22 @@ export type Built =
   | { reason: string; user: WaUser | null; to: string | null }
   | { user: WaUser; to: string; kind: WaKind; params: string[]; text: string };
 
-export async function buildMessage(m: { clubId: string; userId: string; kind: string; params: string[] }): Promise<Built> {
-  const user = await db.user.findUnique({ where: { id: m.userId }, select: { name: true, phone: true, whatsappOptOut: true } });
-  if (!user) return { reason: "Veli bulunamadı", user: null, to: null };
+export async function buildMessage(m: { clubId: string; userId: string | null; kind: string; params: string[] }): Promise<Built> {
+  const user = m.userId ? await db.user.findUnique({ where: { id: m.userId }, select: { name: true, phone: true, whatsappOptOut: true } }) : null;
+  if (!user || !m.userId) return { reason: "Veli bulunamadı", user: null, to: null };
   const to = normalizePhone(user.phone);
   const base = { user, to };
   if (user.whatsappOptOut) return { ...base, reason: "Veli WhatsApp mesajı istemiyor (DUR)" };
   if (!to) return { ...base, reason: user.phone ? "Telefon numarası geçersiz" : "Velinin telefonu yok" };
   const first = user.name.split(" ")[0] || user.name;
   if (m.kind === "BORC") {
-    const o = await parentOverdue(m.clubId, m.userId);
+    const o = await parentOverdue(m.clubId, m.userId!);
     if (o.kurus <= 0) return { ...base, reason: "Gecikmiş borcu kalmadı" };
     const params = [first, names(o.kids), tl(o.kurus)];
     return { user, to, kind: "BORC", params, text: fill(TEMPLATES.BORC.body, params) };
   }
   if (m.kind === "ODEME") {
-    const kids = await family(m.clubId, m.userId);
+    const kids = await family(m.clubId, m.userId!);
     const bal = [...(await memberBalances(m.clubId, kids.map((k) => k.id))).values()].reduce((t, b) => t + b.balance, 0);
     const params = [first, m.params[0] ?? names(kids), m.params[1] ?? "", balanceText(bal)];
     return { user, to, kind: "ODEME", params, text: fill(TEMPLATES.ODEME.body, params) };
@@ -240,13 +240,42 @@ export async function sendQueued(clubId: string, ids: string[], sentById: string
 const graph = (path: string) => `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || "v25.0"}/${path}`;
 const auth = () => ({ Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" });
 
+/** Jetonun izinleri ve erişebildiği WhatsApp hesapları (Meta debug_token). Hata ayıklama için. */
+export async function tokenInfo() {
+  const t = process.env.WHATSAPP_TOKEN;
+  if (!t) return null;
+  try {
+    const r = await fetch(graph(`debug_token?input_token=${encodeURIComponent(t)}`), { headers: auth(), cache: "no-store" });
+    const j = (await r.json().catch(() => ({}))) as { data?: { is_valid?: boolean; app_id?: string; scopes?: string[]; granular_scopes?: { scope: string; target_ids?: string[] }[]; error?: { message?: string } } };
+    const d = j.data;
+    if (!d) return null;
+    const waba = d.granular_scopes?.find((g) => g.scope === "whatsapp_business_management")?.target_ids ?? [];
+    return { valid: !!d.is_valid, appId: d.app_id, scopes: d.scopes ?? [], waba };
+  } catch {
+    return null;
+  }
+}
+
+/** Kullanılacak WhatsApp hesabı kimliği: jetonun yetkili olduğu tek hesap varsa o, yoksa WHATSAPP_WABA_ID. */
+async function wabaId() {
+  const env = process.env.WHATSAPP_WABA_ID?.trim();
+  const info = await tokenInfo();
+  if (info?.waba.length === 1 && info.waba[0] !== env) return info.waba[0];
+  return env;
+}
+
 /** Meta'daki şablonların durumu (APPROVED / PENDING / REJECTED). */
 export async function templateStatuses(): Promise<{ ok: true; list: Record<string, { status: string; reason?: string }> } | { ok: false; error: string }> {
   if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_WABA_ID) return { ok: false, error: "WHATSAPP_TOKEN / WHATSAPP_WABA_ID girilmedi" };
   try {
-    const r = await fetch(graph(`${process.env.WHATSAPP_WABA_ID}/message_templates?fields=name,status,language,rejected_reason&limit=100`), { headers: auth(), cache: "no-store" });
+    const id = await wabaId();
+    const r = await fetch(graph(`${id}/message_templates?fields=name,status,language,rejected_reason&limit=100`), { headers: auth(), cache: "no-store" });
     const j = (await r.json().catch(() => ({}))) as { data?: { name: string; status: string; language: string; rejected_reason?: string }[]; error?: { message?: string } };
-    if (!r.ok) return { ok: false, error: `Meta ${r.status}: ${(j.error?.message ?? "").slice(0, 200)}` };
+    if (!r.ok) {
+      const info = await tokenInfo();
+      const why = !info ? "Jeton okunamadı." : !info.valid ? "Jeton geçersiz." : `Jeton izinleri: ${info.scopes.filter((x) => x.startsWith("whatsapp")).join(", ") || "WhatsApp izni yok"}; yetkili WhatsApp hesapları: ${info.waba.join(", ") || "yok"}.`;
+      return { ok: false, error: `Meta ${r.status}: ${(j.error?.message ?? "").slice(0, 120)} ${why}` };
+    }
     const list: Record<string, { status: string; reason?: string }> = {};
     for (const t of j.data ?? []) if (t.language === "tr") list[t.name] = { status: t.status, reason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : undefined };
     return { ok: true, list };
@@ -261,9 +290,10 @@ export async function submitTemplates() {
   if (!st.ok) return { sent: [] as string[], errors: [st.error] };
   const sent: string[] = [];
   const errors: string[] = [];
+  const id = await wabaId();
   for (const t of Object.values(TEMPLATES)) {
     if (st.list[t.name]) continue;
-    const r = await fetch(graph(`${process.env.WHATSAPP_WABA_ID}/message_templates`), {
+    const r = await fetch(graph(`${id}/message_templates`), {
       method: "POST",
       headers: auth(),
       body: JSON.stringify({
@@ -278,4 +308,83 @@ export async function submitTemplates() {
     else errors.push(`${t.name}: ${(j.error?.error_user_msg || j.error?.message || String(r.status)).slice(0, 200)}`);
   }
   return { sent, errors };
+}
+
+/** Numarası bu olan veliler (aynı numara birden çok veli kaydında olabilir). */
+export async function parentsByPhone(clubId: string, phone: string) {
+  const users = await db.user.findMany({ where: { clubId, role: "PARENT", phone: { not: null } }, select: { id: true, name: true, phone: true } });
+  return users.filter((u) => normalizePhone(u.phone) === phone);
+}
+
+/** Veli son 24 saatte yazdıysa serbest metin gönderilebilir (WhatsApp kuralı); yoksa yalnız onaylı şablon. */
+export async function windowOpen(clubId: string, phone: string) {
+  const last = await db.whatsappMessage.findFirst({ where: { clubId, to: phone, direction: "IN" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  return !!last && Date.now() - last.createdAt.getTime() < 24 * 3_600_000;
+}
+
+/** Serbest metin (yalnız 24 saat penceresi içinde). */
+async function sendText(to: string, body: string): Promise<{ ok: true; wamid: string } | { ok: false; error: string }> {
+  if (!waConfigured()) return { ok: false, error: "WhatsApp bağlantısı henüz kurulmadı" };
+  try {
+    const r = await fetch(graph(`${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`), {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, type: "text", text: { preview_url: false, body } }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string; code?: number } };
+    if (!r.ok || !j.messages?.[0]?.id) return { ok: false, error: `Meta ${r.status}${j.error?.code ? ` (${j.error.code})` : ""}: ${(j.error?.message ?? "").slice(0, 200)}` };
+    return { ok: true, wamid: j.messages[0].id };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Bilinmeyen hata" };
+  }
+}
+
+/**
+ * Sohbetten yöneticinin yazdığı cevap (yöneticinin kendisi yazıp gönderdiği için onay odur).
+ * 24 saat içinde serbest metin; dışında "kulup_duyuru" şablonuyla ("Merhaba X, … Sevgilerimizle") gider.
+ */
+export async function sendReply(clubId: string, phone: string, text: string, sentById: string) {
+  const body = text.trim().slice(0, 4000);
+  if (!body) return { ok: false as const, error: "Mesaj boş" };
+  const parents = await parentsByPhone(clubId, phone);
+  const userId = parents[0]?.id ?? null;
+  if (parents.length && (await db.user.count({ where: { id: { in: parents.map((p) => p.id) }, whatsappOptOut: true } })) > 0)
+    return { ok: false as const, error: "Veli WhatsApp mesajı istemiyor (DUR yazdı). Önce Toplu Gönderim sekmesinden tekrar açın." };
+  const open = await windowOpen(clubId, phone);
+  let r: { ok: true; wamid: string } | { ok: false; error: string };
+  let sentText = body;
+  let kind = "CEVAP";
+  if (open) r = await sendText(phone, body);
+  else {
+    const lastIn = await db.whatsappMessage.findFirst({ where: { clubId, to: phone, direction: "IN", contactName: { not: null } }, orderBy: { createdAt: "desc" }, select: { contactName: true } });
+    const first = (parents[0]?.name ?? lastIn?.contactName ?? "").split(" ")[0] || "Değerli Velimiz";
+    const params = [first, cleanFreeText(body)];
+    r = await sendTemplate(phone, "DUYURU", params);
+    sentText = fill(TEMPLATES.DUYURU.body, params);
+    kind = "DUYURU";
+  }
+  if (!r.ok) return { ok: false as const, error: r.error };
+  await db.whatsappMessage.create({
+    data: { clubId, userId, direction: "OUT", kind, status: "GONDERILDI", to: phone, text: sentText, wamid: r.wamid, sentAt: new Date(), sentById },
+  });
+  return { ok: true as const, template: !open };
+}
+
+/** Gelen mesajların webhook'a düşmesi için WhatsApp hesabını uygulamaya abone eder. */
+export async function subscribeApp() {
+  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_WABA_ID) return { ok: false as const, error: "WHATSAPP_TOKEN / WHATSAPP_WABA_ID girilmedi" };
+  const r = await fetch(graph(`${await wabaId()}/subscribed_apps`), { method: "POST", headers: auth() });
+  const j = (await r.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } };
+  return r.ok && j.success ? { ok: true as const } : { ok: false as const, error: `Meta ${r.status}: ${(j.error?.message ?? "").slice(0, 200)}` };
+}
+
+export async function appSubscribed() {
+  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_WABA_ID) return false;
+  try {
+    const r = await fetch(graph(`${await wabaId()}/subscribed_apps`), { headers: auth(), cache: "no-store" });
+    const j = (await r.json().catch(() => ({}))) as { data?: unknown[] };
+    return r.ok && (j.data?.length ?? 0) > 0;
+  } catch {
+    return false;
+  }
 }

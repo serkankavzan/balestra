@@ -549,26 +549,34 @@ model KvkkConsent {
 
 /// WhatsApp mesaj kuyruğu: sistem hazırlar, yönetici onaylayınca gider (Serkan 2026-12-12: toplu da tekli de onaylı)
 model WhatsappMessage {
-  id        String    @id @default(cuid())
-  clubId    String
-  /// Alıcı veli (User)
-  userId    String
-  /// BORC = gecikmiş borç hatırlatması, ODEME = ödeme alındı bilgisi
-  kind      String
+  id          String    @id @default(cuid())
+  clubId      String
+  /// Veli (User). Gelen mesajda numara bir veliye ait değilse boş
+  userId      String?
+  /// OUT = kulüpten giden, IN = veliden gelen
+  direction   String    @default("OUT")
+  /// BORC = gecikmiş borç hatırlatması, ODEME = ödeme alındı, DUYURU = serbest duyuru (şablon), CEVAP = sohbetten yazılan cevap, GELEN = veliden gelen mesaj
+  kind        String
   /// ODEME: [sporcu adları, tutar]
-  params    String[]  @default([])
-  paymentId String?
-  /// BEKLIYOR → GONDERILDI / HATA; webhook ile ILETILDI / OKUNDU. Gönderilmeyen/geri çekilen silinir, kaydı tutulmaz
-  status    String    @default("BEKLIYOR")
-  to        String?
-  /// Gönderilen metin (kayıt için)
-  text      String?
-  wamid     String?   @unique
-  error     String?
-  createdAt DateTime  @default(now())
-  sentAt    DateTime?
-  sentById  String?
+  params      String[]  @default([])
+  paymentId   String?
+  /// BEKLIYOR → GONDERILDI / HATA; webhook ile ILETILDI / OKUNDU; gelen mesajda GELEN. Gönderilmeyen/geri çekilen silinir, kaydı tutulmaz
+  status      String    @default("BEKLIYOR")
+  /// Karşı taraf numarası (905xxxxxxxxx): giden mesajda alıcı, gelende gönderen. Sohbetler buna göre gruplanır
+  to          String?
+  /// Gelen mesajda WhatsApp profil adı
+  contactName String?
+  /// Mesaj metni
+  text        String?
+  wamid       String?   @unique
+  error       String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  sentById    String?
+  /// Gelen mesajı yönetici sohbette açınca dolar (okunmamış sayısı için)
+  readAt      DateTime?
 
   @@index([clubId, status, createdAt])
   @@index([userId, kind, status])
+  @@index([clubId, to, createdAt])
 }

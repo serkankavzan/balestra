@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { normalizePhone } from "@/lib/whatsapp";
+import { normalizePhone, parentsByPhone } from "@/lib/whatsapp";
 
 /**
  * Meta WhatsApp webhook (Meta App › WhatsApp › Configuration › Callback URL:
  * https://portal.balestra.com.tr/api/whatsapp/webhook, Verify token = WHATSAPP_VERIFY_TOKEN).
  * - Mesaj durumları (iletildi / okundu / hata) kayda işlenir.
+ * - Veliden gelen her mesaj kaydedilir (panel › WhatsApp › Sohbetler).
  * - Veli "DUR" / "STOP" / "İPTAL" yazarsa artık mesaj gönderilmez; "BAŞLA" yazarsa tekrar açılır.
  */
 export async function GET(request: Request) {
@@ -18,7 +19,30 @@ export async function GET(request: Request) {
 }
 
 type Status = { id: string; status: string; errors?: { title?: string; message?: string; code?: number }[] };
-type Incoming = { from: string; type: string; text?: { body?: string }; button?: { text?: string } };
+type Media = { caption?: string; filename?: string };
+type Incoming = {
+  id: string; from: string; timestamp?: string; type: string;
+  text?: { body?: string }; button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: Media; video?: Media; document?: Media; audio?: Media; sticker?: Media;
+  location?: { name?: string; address?: string; latitude?: number; longitude?: number };
+  reaction?: { emoji?: string };
+};
+type Contact = { wa_id?: string; profile?: { name?: string } };
+
+const MEDIA: Record<string, string> = { image: "📷 Fotoğraf", video: "🎥 Video", audio: "🎤 Sesli mesaj", document: "📄 Belge", sticker: "Çıkartma", contacts: "👤 Kişi kartı" };
+
+function incomingText(m: Incoming) {
+  if (m.text?.body) return m.text.body;
+  if (m.button?.text) return m.button.text;
+  const ir = m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title;
+  if (ir) return ir;
+  if (m.reaction) return `Tepki: ${m.reaction.emoji ?? ""}`;
+  if (m.location) return `📍 Konum${m.location.name ? `: ${m.location.name}` : ""}${m.location.latitude ? ` (${m.location.latitude}, ${m.location.longitude})` : ""}`;
+  const media = m.image ?? m.video ?? m.document ?? m.audio ?? m.sticker;
+  const label = MEDIA[m.type] ?? `[${m.type}]`;
+  return media?.caption ? `${label}: ${media.caption}` : media?.filename ? `${label}: ${media.filename}` : `${label} (içeriği panelde gösterilemiyor)`;
+}
 
 const STATUS: Record<string, string> = { delivered: "ILETILDI", read: "OKUNDU", failed: "HATA" };
 const STOP = /^\s*(dur|stop|iptal|abonelikten\s*çık|istemiyorum)\s*[.!]*\s*$/i;
@@ -32,7 +56,7 @@ export async function POST(request: Request) {
     const want = "sha256=" + createHmac("sha256", secret).update(raw).digest("hex");
     if (sig.length !== want.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return new Response("İmza geçersiz", { status: 401 });
   }
-  let body: { entry?: { changes?: { value?: { statuses?: Status[]; messages?: Incoming[] } }[] }[] };
+  let body: { entry?: { changes?: { value?: { statuses?: Status[]; messages?: Incoming[]; contacts?: Contact[] } }[] }[] };
   try { body = JSON.parse(raw); } catch { return new Response("ok"); }
   for (const e of body.entry ?? []) {
     for (const c of e.changes ?? []) {
@@ -47,14 +71,22 @@ export async function POST(request: Request) {
         });
       }
       for (const m of c.value?.messages ?? []) {
-        const text = m.text?.body ?? m.button?.text ?? "";
-        const optOut = STOP.test(text) ? true : START.test(text) ? false : null;
-        if (optOut === null) continue;
         const from = normalizePhone(m.from);
         if (!from) continue;
-        const users = await db.user.findMany({ where: { role: "PARENT", phone: { not: null } }, select: { id: true, phone: true } });
-        const ids = users.filter((x) => normalizePhone(x.phone) === from).map((x) => x.id);
-        if (ids.length) await db.user.updateMany({ where: { id: { in: ids } }, data: { whatsappOptOut: optOut } });
+        const text = incomingText(m);
+        const club = await db.club.findFirst({ select: { id: true }, orderBy: { createdAt: "asc" } });
+        if (!club) continue;
+        const parents = await parentsByPhone(club.id, from);
+        const contactName = c.value?.contacts?.find((x) => x.wa_id === m.from)?.profile?.name ?? c.value?.contacts?.[0]?.profile?.name ?? null;
+        const at = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+        // Meta aynı olayı birden çok gönderebilir: wamid tekil
+        await db.whatsappMessage.upsert({
+          where: { wamid: m.id },
+          update: {},
+          create: { clubId: club.id, userId: parents[0]?.id ?? null, direction: "IN", kind: "GELEN", status: "GELEN", to: from, contactName, text, wamid: m.id, createdAt: at },
+        });
+        const optOut = STOP.test(text) ? true : START.test(text) ? false : null;
+        if (optOut !== null && parents.length) await db.user.updateMany({ where: { id: { in: parents.map((p) => p.id) } }, data: { whatsappOptOut: optOut } });
       }
     }
   }

@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { prepareReminders, queueAnnouncement, queueReminderFor, sendQueued, submitTemplates } from "@/lib/whatsapp";
+import { normalizePhone, prepareReminders, queueAnnouncement, queueReminderFor, sendQueued, sendReply, submitTemplates, subscribeApp } from "@/lib/whatsapp";
 
 /** Satırdaki tek buton ("one") yalnız o mesajı, üstteki buton seçilenleri ("id") kapsar. */
 const pick = (f: FormData) => (f.get("one") ? [String(f.get("one"))] : f.getAll("id").map(String).filter(Boolean));
 
 const back = (msg: string) => {
   revalidatePath("/panel/whatsapp");
-  redirect(`/panel/whatsapp?m=${encodeURIComponent(msg)}`);
+  redirect(`/panel/whatsapp?t=liste&m=${encodeURIComponent(msg)}`);
 };
 
 export async function prepareAction() {
@@ -78,4 +78,34 @@ export async function submitTemplatesAction() {
   await requireUser(["ADMIN"]);
   const r = await submitTemplates();
   back(r.sent.length ? `${r.sent.join(", ")} Meta'ya onaya gönderildi. Onay genelde birkaç dakika–birkaç saat sürer.${r.errors.length ? " Hata: " + r.errors.join("; ") : ""}` : r.errors.length ? `Gönderilemedi: ${r.errors.join("; ")}` : "Tüm şablonlar zaten Meta'da.");
+}
+
+/** Sohbetten cevap: yönetici kendisi yazıp "gönder"e bastığı için onay budur. */
+export async function replyAction(phone: string, formData: FormData) {
+  const user = await requireUser(["ADMIN"]);
+  const to = normalizePhone(phone);
+  const text = String(formData.get("text") ?? "");
+  const go = (m?: string) => {
+    revalidatePath("/panel/whatsapp");
+    redirect(`/panel/whatsapp?c=${to}${m ? `&m=${encodeURIComponent(m)}` : ""}`);
+  };
+  if (!to) go("Numara geçersiz.");
+  const r = await sendReply(user.clubId, to!, text, user.id);
+  if (!r.ok) go(`Gönderilemedi: ${r.error}`);
+  go(r.ok && r.template ? "Veli son 24 saatte yazmadığı için mesaj duyuru şablonuyla gitti." : undefined);
+}
+
+/** Sohbet aç: veli seçilir, numarasıyla sohbet ekranına gidilir. */
+export async function openChatAction(formData: FormData) {
+  const user = await requireUser(["ADMIN"]);
+  const p = await db.user.findFirst({ where: { id: String(formData.get("userId") ?? ""), clubId: user.clubId }, select: { phone: true } });
+  const to = normalizePhone(p?.phone);
+  redirect(to ? `/panel/whatsapp?c=${to}` : `/panel/whatsapp?m=${encodeURIComponent("Bu velinin geçerli telefonu yok.")}`);
+}
+
+/** Gelen mesajların panele düşmesi için WhatsApp hesabını uygulamaya abone eder. */
+export async function subscribeAction() {
+  await requireUser(["ADMIN"]);
+  const r = await subscribeApp();
+  back(r.ok ? "Gelen mesajlar açıldı." : `Açılamadı: ${r.error}`);
 }
