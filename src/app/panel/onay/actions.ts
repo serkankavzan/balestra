@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser, STAFF_ROLES } from "@/lib/auth";
 import { approvePayment, rejectPayment } from "@/lib/payments/service";
+import { queuePaymentReceipt } from "@/lib/whatsapp";
 
 const done = () => { revalidatePath("/panel/onay"); revalidatePath("/panel"); revalidatePath("/panel/tahsilat"); };
 
 export async function approvePaymentAction(paymentId: string) {
   const user = await requireUser(STAFF_ROLES);
-  await approvePayment(user.clubId, paymentId);
+  // WhatsApp "ödemeniz alındı" mesajı yalnız kuyruğa eklenir; yönetici WhatsApp ekranından onaylayınca gider
+  if (await approvePayment(user.clubId, paymentId)) await queuePaymentReceipt(user.clubId, paymentId);
   done();
 }
 

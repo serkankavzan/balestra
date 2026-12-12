@@ -1,0 +1,206 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { isOverdue, toKurus } from "@/lib/billing";
+import { memberBalances } from "@/lib/balance";
+
+/**
+ * Kulübün WhatsApp hattından velilere mesaj (Meta WhatsApp Business Cloud API).
+ * Serkan'ın kuralı (2026-12-12): HİÇBİR mesaj kendiliğinden gitmez. Sistem yalnızca listeyi hazırlar
+ * (WhatsappMessage, status BEKLIYOR); yönetici WhatsApp ekranında tek tek ya da toplu onaylayınca gider.
+ *
+ * Ortam değişkenleri (Vercel'e Serkan girer, sohbete yazılmaz):
+ *   WHATSAPP_TOKEN            Meta sistem kullanıcısı kalıcı erişim anahtarı
+ *   WHATSAPP_PHONE_NUMBER_ID  Balestra numarasının "Phone number ID"si
+ *   WHATSAPP_VERIFY_TOKEN     Webhook doğrulama için kendi seçtiğimiz kelime
+ *   WHATSAPP_APP_SECRET       (isteğe bağlı) webhook imzasını doğrulamak için uygulama gizli anahtarı
+ *   WHATSAPP_API_VERSION      (isteğe bağlı) varsayılan v23.0
+ */
+
+/** Meta'da onaylatılacak şablonlar. Metin Meta'ya gönderilenle birebir aynı olmalı. */
+export const TEMPLATES = {
+  BORC: {
+    name: process.env.WHATSAPP_TEMPLATE_BORC || "borc_hatirlatma",
+    label: "Gecikmiş borç hatırlatması",
+    body: "Merhaba {{1}}, {{2}} için Balestra Spor Kulübü'ne gecikmiş {{3}} ödemeniz bulunmaktadır. Aidatlar her ayın 5'ine kadar ödenir. Ödemenizi ve bakiyenizi veli portalından görebilirsiniz: portal.balestra.com.tr. Ödeme yaptıysanız bu mesajı dikkate almayınız.",
+  },
+  ODEME: {
+    name: process.env.WHATSAPP_TEMPLATE_ODEME || "odeme_alindi",
+    label: "Ödeme alındı bilgisi",
+    body: "Merhaba {{1}}, {{2}} için {{3}} tutarındaki ödemeniz alınmıştır. Güncel bakiyeniz: {{4}}. Teşekkür ederiz. Balestra Spor Kulübü",
+  },
+} as const;
+export type WaKind = keyof typeof TEMPLATES;
+
+export function waConfigured() {
+  return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+}
+
+/** "0533 647 18 73", "+90 533…", "5336471873" → "905336471873". Geçersizse null. */
+export function normalizePhone(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = "90" + d.slice(1);
+  if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+  if (d.startsWith("90")) return d.length === 12 && d[2] === "5" ? d : null;
+  return d.length >= 10 && d.length <= 15 ? d : null; // yurt dışı numara
+}
+
+const tl = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(kurus) / 100);
+export const balanceText = (k: number) => (k < 0 ? `${tl(k)} borç` : k > 0 ? `${tl(k)} alacak` : tl(0));
+const fill = (body: string, params: string[]) => body.replace(/\{\{(\d)\}\}/g, (_, n) => params[Number(n) - 1] ?? "");
+const names = (l: { firstName: string }[]) => l.map((m) => m.firstName).join(" ve ");
+
+async function family(clubId: string, userId: string) {
+  return db.member.findMany({
+    where: { clubId, status: "ACTIVE", guardians: { some: { userId } } },
+    select: { id: true, firstName: true, lastName: true },
+    orderBy: { firstName: "asc" },
+  });
+}
+
+/** Velinin (tüm çocukları için) gecikmiş borcu, kuruş. Fazla ödeme (alacak) düşülür. */
+export async function parentOverdue(clubId: string, userId: string, today = new Date()) {
+  const kids = await family(clubId, userId);
+  if (!kids.length) return { kids, kurus: 0, balance: 0 };
+  const ids = kids.map((k) => k.id);
+  const open = await db.invoice.findMany({ where: { clubId, memberId: { in: ids }, status: "OPEN" }, select: { status: true, dueDate: true, amount: true, paidPart: true } });
+  const overdue = open.filter((i) => isOverdue(i, today)).reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0);
+  const bal = [...(await memberBalances(clubId, ids)).values()];
+  const credit = bal.reduce((t, b) => t + b.diff, 0);
+  return { kids, kurus: Math.max(0, overdue - Math.max(0, credit)), balance: bal.reduce((t, b) => t + b.balance, 0) };
+}
+
+/** Gecikmiş borcu olan her veli için bekleyen hatırlatma hazırlar (gönderMEZ). Son 6 günde gönderilene/bekleyene tekrar eklemez. */
+export async function prepareReminders(clubId: string) {
+  const now = new Date();
+  const since = new Date(now.getTime() - 6 * 86_400_000);
+  const parents = await db.user.findMany({
+    where: { clubId, role: "PARENT", whatsappOptOut: false, guardianOf: { some: { member: { status: "ACTIVE" } } } },
+    select: { id: true },
+  });
+  const skip = new Set(
+    (await db.whatsappMessage.findMany({
+      where: { clubId, kind: "BORC", OR: [{ status: "BEKLIYOR" }, { sentAt: { gte: since } }] },
+      select: { userId: true },
+    })).map((m) => m.userId),
+  );
+  let added = 0;
+  for (const p of parents) {
+    if (skip.has(p.id)) continue;
+    const { kurus } = await parentOverdue(clubId, p.id, now);
+    if (kurus <= 0) continue;
+    await db.whatsappMessage.create({ data: { clubId, userId: p.id, kind: "BORC" } });
+    added++;
+  }
+  return added;
+}
+
+/** Tek veliye hatırlatma ekler (yönetici "listeye ekle" dediğinde). */
+export async function queueReminderFor(clubId: string, userId: string) {
+  const exists = await db.whatsappMessage.findFirst({ where: { clubId, userId, kind: "BORC", status: "BEKLIYOR" } });
+  if (!exists) await db.whatsappMessage.create({ data: { clubId, userId, kind: "BORC" } });
+}
+
+/** Ödeme onaylanınca/işlenince velilere "ödemeniz alındı" mesajı kuyruğa eklenir (gönderMEZ). Hata asıl işlemi bozmaz. */
+export async function queuePaymentReceipt(clubId: string, paymentId: string) {
+  try {
+    const p = await db.payment.findFirst({
+      where: { id: paymentId, clubId, status: "SUCCEEDED" },
+      select: { amount: true, memberId: true, invoices: { select: { memberId: true } }, parts: { select: { invoice: { select: { memberId: true } } } } },
+    });
+    if (!p || toKurus(p.amount) <= 0) return;
+    const memberIds = [...new Set([p.memberId, ...p.invoices.map((i) => i.memberId), ...p.parts.map((x) => x.invoice.memberId)].filter((x): x is string => !!x))];
+    if (!memberIds.length) return;
+    const members = await db.member.findMany({ where: { id: { in: memberIds } }, select: { firstName: true, guardians: { select: { userId: true } } } });
+    const users = [...new Set(members.flatMap((m) => m.guardians.map((g) => g.userId)))];
+    const amount = tl(toKurus(p.amount));
+    for (const userId of users) {
+      await db.whatsappMessage.create({ data: { clubId, userId, kind: "ODEME", paymentId, params: [names(members), amount] } });
+    }
+  } catch (err) {
+    console.error("whatsapp kuyruğu yazılamadı", err);
+  }
+}
+
+/** Bekleyen kaydın gönderilecek hali (güncel tutarlarla). Gönderilemeyecekse reason döner. */
+type WaUser = { name: string; phone: string | null; whatsappOptOut: boolean };
+export type Built =
+  | { reason: string; user: WaUser | null; to: string | null }
+  | { user: WaUser; to: string; kind: WaKind; params: string[]; text: string };
+
+export async function buildMessage(m: { clubId: string; userId: string; kind: string; params: string[] }): Promise<Built> {
+  const user = await db.user.findUnique({ where: { id: m.userId }, select: { name: true, phone: true, whatsappOptOut: true } });
+  if (!user) return { reason: "Veli bulunamadı", user: null, to: null };
+  const to = normalizePhone(user.phone);
+  const base = { user, to };
+  if (user.whatsappOptOut) return { ...base, reason: "Veli WhatsApp mesajı istemiyor (DUR)" };
+  if (!to) return { ...base, reason: user.phone ? "Telefon numarası geçersiz" : "Velinin telefonu yok" };
+  const first = user.name.split(" ")[0] || user.name;
+  if (m.kind === "BORC") {
+    const o = await parentOverdue(m.clubId, m.userId);
+    if (o.kurus <= 0) return { ...base, reason: "Gecikmiş borcu kalmadı" };
+    const params = [first, names(o.kids), tl(o.kurus)];
+    return { user, to, kind: "BORC", params, text: fill(TEMPLATES.BORC.body, params) };
+  }
+  if (m.kind === "ODEME") {
+    const kids = await family(m.clubId, m.userId);
+    const bal = [...(await memberBalances(m.clubId, kids.map((k) => k.id))).values()].reduce((t, b) => t + b.balance, 0);
+    const params = [first, m.params[0] ?? names(kids), m.params[1] ?? "", balanceText(bal)];
+    return { user, to, kind: "ODEME", params, text: fill(TEMPLATES.ODEME.body, params) };
+  }
+  return { ...base, reason: "Bilinmeyen mesaj türü" };
+}
+
+/** Meta Cloud API ile onaylı şablon mesajı gönderir. */
+export async function sendTemplate(to: string, kind: WaKind, params: string[]): Promise<{ ok: true; wamid: string } | { ok: false; error: string }> {
+  if (!waConfigured()) return { ok: false, error: "WhatsApp bağlantısı henüz kurulmadı" };
+  const v = process.env.WHATSAPP_API_VERSION || "v23.0";
+  try {
+    const r = await fetch(`https://graph.facebook.com/${v}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to,
+        type: "template",
+        template: {
+          name: TEMPLATES[kind].name,
+          language: { code: "tr" },
+          components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }],
+        },
+      }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string; code?: number } };
+    if (!r.ok || !j.messages?.[0]?.id) return { ok: false, error: `Meta ${r.status}${j.error?.code ? ` (${j.error.code})` : ""}: ${(j.error?.message ?? "").slice(0, 200)}` };
+    return { ok: true, wamid: j.messages[0].id };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Bilinmeyen hata" };
+  }
+}
+
+/** Yönetici onayıyla seçilen bekleyen mesajları gönderir. */
+export async function sendQueued(clubId: string, ids: string[], sentById: string) {
+  const list = await db.whatsappMessage.findMany({ where: { clubId, id: { in: ids }, status: { in: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "asc" } });
+  let sent = 0, failed = 0;
+  for (const m of list) {
+    // Aynı kaydın iki kez gitmesini önle (çift basma)
+    const lock = await db.whatsappMessage.updateMany({ where: { id: m.id, status: m.status }, data: { status: "GONDERILIYOR" } });
+    if (lock.count === 0) continue;
+    const b = await buildMessage(m);
+    if ("reason" in b) {
+      await db.whatsappMessage.update({ where: { id: m.id }, data: { status: "IPTAL", error: b.reason, to: b.to ?? null } });
+      failed++;
+      continue;
+    }
+    const r = await sendTemplate(b.to, b.kind, b.params);
+    await db.whatsappMessage.update({
+      where: { id: m.id },
+      data: r.ok
+        ? { status: "GONDERILDI", wamid: r.wamid, to: b.to, text: b.text, sentAt: new Date(), sentById, error: null }
+        : { status: "HATA", to: b.to, text: b.text, error: r.error, sentById },
+    });
+    if (r.ok) sent++; else failed++;
+  }
+  return { sent, failed };
+}

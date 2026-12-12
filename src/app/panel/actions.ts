@@ -8,6 +8,7 @@ import { generateTempPassword, hashPassword, PANEL_ROLES, requireUser, STAFF_ROL
 import { fromKurus, parseAmount, periodLabel, planMonthlyDues, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, OTHER_ITEM } from "@/lib/catalog";
 import { recordManualPayment } from "@/lib/payments/service";
+import { queuePaymentReceipt } from "@/lib/whatsapp";
 import { sendMail, welcomeMail } from "@/lib/mail";
 import { memberBalances } from "@/lib/balance";
 import { applyStock, restoreStock, WAREHOUSES, warehouseLabel } from "@/lib/stock";
@@ -873,7 +874,7 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
       else if (left > 0) { parts.push({ invoiceId: inv.id, kurus: left }); left = 0; }
     }
   }
-  await db.$transaction(async (tx) => {
+  const paymentId = await db.$transaction(async (tx) => {
     const payment = await tx.payment.create({
       data: {
         clubId: user.clubId,
@@ -899,7 +900,10 @@ export async function recordReceipt(_prev: ReceiptState, formData: FormData): Pr
       await tx.invoicePart.create({ data: { invoiceId: pt.invoiceId, paymentId: payment.id, amount: fromKurus(pt.kurus) } });
       await tx.invoice.update({ where: { id: pt.invoiceId }, data: { paidPart: { increment: fromKurus(pt.kurus) } } });
     }
+    return payment.id;
   });
+  // WhatsApp "ödemeniz alındı" yalnız kuyruğa (yönetici onaylayınca gider); alacaktan düşmede para gelmediği için yok
+  if (!fromBalance) await queuePaymentReceipt(user.clubId, paymentId);
   const covered = invoices.filter((i) => closeIds.includes(i.id)).reduce((t, i) => t + toKurus(i.amount) - toKurus(i.paidPart), 0)
     + parts.reduce((t, p) => t + p.kurus, 0);
   const diff = kurus - covered;
@@ -930,6 +934,7 @@ export async function deleteReceipt(paymentId: string) {
     await tx.invoicePart.deleteMany({ where: { paymentId: p.id } });
     await tx.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } });
     await tx.payment.delete({ where: { id: p.id } });
+    await tx.whatsappMessage.updateMany({ where: { paymentId: p.id, status: "BEKLIYOR" }, data: { status: "IPTAL", error: "Tahsilat geri alındı" } });
   });
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");

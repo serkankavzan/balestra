@@ -10,6 +10,7 @@ const KIND: Record<string, { label: string; cls: string }> = {
   ODEME: { label: "Ödeme", cls: "bg-emerald-100 text-emerald-800" },
   SIPARIS: { label: "Sipariş", cls: "bg-amber-100 text-amber-800" },
   DERS: { label: "Özel ders", cls: "bg-violet-100 text-violet-800" },
+  WHATSAPP: { label: "WhatsApp", cls: "bg-green-100 text-green-800" },
 };
 const when = (d: Date) => d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

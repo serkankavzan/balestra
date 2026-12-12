@@ -90,6 +90,8 @@ model User {
   role               Role
   /// Geçici şifreyle açıldı: ilk girişte yeni şifre belirlemek zorunlu
   mustChangePassword Boolean    @default(false)
+  /// Veli WhatsApp'tan "DUR" yazdı: kulüp WhatsApp mesajı gönderilmez
+  whatsappOptOut     Boolean    @default(false)
   createdAt          DateTime   @default(now())
   sessions           Session[]
   guardianOf         Guardian[]
@@ -543,4 +545,30 @@ model KvkkConsent {
 
   @@unique([memberId, userId, version])
   @@index([clubId, createdAt])
+}
+
+/// WhatsApp mesaj kuyruğu: sistem hazırlar, yönetici onaylayınca gider (Serkan 2026-12-12: toplu da tekli de onaylı)
+model WhatsappMessage {
+  id        String    @id @default(cuid())
+  clubId    String
+  /// Alıcı veli (User)
+  userId    String
+  /// BORC = gecikmiş borç hatırlatması, ODEME = ödeme alındı bilgisi
+  kind      String
+  /// ODEME: [sporcu adları, tutar]
+  params    String[]  @default([])
+  paymentId String?
+  /// BEKLIYOR → GONDERILDI / HATA / IPTAL; webhook ile ILETILDI / OKUNDU
+  status    String    @default("BEKLIYOR")
+  to        String?
+  /// Gönderilen metin (kayıt için)
+  text      String?
+  wamid     String?   @unique
+  error     String?
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  sentById  String?
+
+  @@index([clubId, status, createdAt])
+  @@index([userId, kind, status])
 }
