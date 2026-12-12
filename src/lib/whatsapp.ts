@@ -28,6 +28,11 @@ export const TEMPLATES = {
     label: "Ödeme alındı bilgisi",
     body: "Merhaba {{1}}, {{2}} için {{3}} tutarındaki ödemeniz alınmıştır. Güncel bakiyeniz: {{4}}. Teşekkür ederiz. Balestra Spor Kulübü",
   },
+  DUYURU: {
+    name: process.env.WHATSAPP_TEMPLATE_DUYURU || "kulup_duyuru",
+    label: "Kulüp duyurusu (serbest metin)",
+    body: "Merhaba {{1}},\n\n{{2}}\n\nSevgilerimizle, Balestra Spor Kulübü",
+  },
 } as const;
 export type WaKind = keyof typeof TEMPLATES;
 
@@ -102,6 +107,19 @@ export async function queueReminderFor(clubId: string, userId: string) {
   if (!exists) await db.whatsappMessage.create({ data: { clubId, userId, kind: "BORC" } });
 }
 
+/** Meta değişkenlerinde satır sonu/sekme ve 4'ten fazla boşluk yasak: tek satıra indirilir. */
+export function cleanFreeText(t: string) {
+  return t.replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, 1000);
+}
+
+/** Serbest metin duyurusu kuyruğa (gönderMEZ). userIds tekrarsız olmalı. */
+export async function queueAnnouncement(clubId: string, userIds: string[], text: string) {
+  const t = cleanFreeText(text);
+  if (!t || !userIds.length) return 0;
+  const r = await db.whatsappMessage.createMany({ data: userIds.map((userId) => ({ clubId, userId, kind: "DUYURU", params: [t] })) });
+  return r.count;
+}
+
 /** Ödeme onaylanınca/işlenince velilere "ödemeniz alındı" mesajı kuyruğa eklenir (gönderMEZ). Hata asıl işlemi bozmaz. */
 export async function queuePaymentReceipt(clubId: string, paymentId: string) {
   try {
@@ -148,6 +166,11 @@ export async function buildMessage(m: { clubId: string; userId: string; kind: st
     const bal = [...(await memberBalances(m.clubId, kids.map((k) => k.id))).values()].reduce((t, b) => t + b.balance, 0);
     const params = [first, m.params[0] ?? names(kids), m.params[1] ?? "", balanceText(bal)];
     return { user, to, kind: "ODEME", params, text: fill(TEMPLATES.ODEME.body, params) };
+  }
+  if (m.kind === "DUYURU") {
+    const params = [first, m.params[0] ?? ""];
+    if (!params[1]) return { ...base, reason: "Mesaj metni boş" };
+    return { user, to, kind: "DUYURU", params, text: fill(TEMPLATES.DUYURU.body, params) };
   }
   return { ...base, reason: "Bilinmeyen mesaj türü" };
 }

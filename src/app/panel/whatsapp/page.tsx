@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
 import { buildMessage, normalizePhone, TEMPLATES, waConfigured } from "@/lib/whatsapp";
-import { addParentAction, optInAction, prepareAction } from "./actions";
+import { isOverdue, toKurus } from "@/lib/billing";
+import { memberBalances } from "@/lib/balance";
+import { addMemberReminderAction, announceAction, optInAction, prepareAction } from "./actions";
 import { QueueForm, type Row } from "./queue-form";
 
 export const metadata: Metadata = { title: "WhatsApp Mesajları" };
@@ -40,6 +42,24 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
     }),
     db.user.findMany({ where: { clubId: user.clubId, role: "PARENT", whatsappOptOut: true }, select: { id: true, name: true, phone: true } }),
   ]);
+  // Sporcu seçicide borç sistemden gelir (elle yazılmaz)
+  const [members, branches, groups, openInv] = await Promise.all([
+    db.member.findMany({ where: { clubId: user.clubId, status: "ACTIVE" }, select: { id: true, firstName: true, lastName: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }] }),
+    db.branch.findMany({ where: { clubId: user.clubId }, orderBy: { name: "asc" } }),
+    db.trainingGroup.findMany({ where: { clubId: user.clubId }, include: { branch: true }, orderBy: [{ branch: { name: "asc" } }, { name: "asc" }] }),
+    db.invoice.findMany({ where: { clubId: user.clubId, status: "OPEN", member: { status: "ACTIVE" } }, select: { memberId: true, status: true, dueDate: true, amount: true, paidPart: true } }),
+  ]);
+  const now = new Date();
+  const overdueBy = new Map<string, number>();
+  for (const i of openInv) if (isOverdue(i, now)) overdueBy.set(i.memberId, (overdueBy.get(i.memberId) ?? 0) + toKurus(i.amount) - toKurus(i.paidPart));
+  const bal = await memberBalances(user.clubId);
+  const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Math.abs(k) / 100);
+  const debtLabel = (id: string) => {
+    const o = overdueBy.get(id) ?? 0;
+    const b = bal.get(id)?.balance ?? 0;
+    return o > 0 ? `gecikmiş ${tl(o)}` : b < 0 ? `borç ${tl(b)} (gecikmemiş)` : b > 0 ? `alacak ${tl(b)}` : "borç yok";
+  };
+  const debtors = members.filter((m) => (overdueBy.get(m.id) ?? 0) > 0);
   const names = new Map(parents.map((p) => [p.id, p]));
   const histUsers = await db.user.findMany({ where: { id: { in: [...new Set(history.map((h) => h.userId))] } }, select: { id: true, name: true } });
   const histName = new Map(histUsers.map((u) => [u.id, u.name]));
@@ -85,14 +105,46 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
           <form action={prepareAction}>
             <SubmitButton pendingText="Hazırlanıyor…" className="h-12 rounded-xl bg-brand-600 px-5 font-bold text-white">📋 Gecikmiş borçluları listeye ekle</SubmitButton>
           </form>
-          <form action={addParentAction} className="flex flex-wrap gap-2">
-            <select name="userId" required defaultValue="" className="h-12 max-w-64 rounded-xl border border-slate-300 px-3 text-sm">
-              <option value="" disabled>Tek veli seç…</option>
-              {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <form action={addMemberReminderAction} className="flex flex-wrap gap-2">
+            <select name="memberId" required defaultValue="" className="h-12 max-w-80 rounded-xl border border-slate-300 px-3 text-sm">
+              <option value="" disabled>Tek sporcu seç (borcu otomatik gelir)…</option>
+              {debtors.length > 0 && (
+                <optgroup label="Gecikmiş borcu olanlar">
+                  {debtors.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} · {debtLabel(m.id)}</option>)}
+                </optgroup>
+              )}
+              <optgroup label="Tüm sporcular">
+                {members.map((m) => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} · {debtLabel(m.id)}</option>)}
+              </optgroup>
             </select>
             <SubmitButton pendingText="…" className="h-12 rounded-xl bg-slate-700 px-4 font-semibold text-white">Hatırlatma ekle</SubmitButton>
           </form>
         </div>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="text-lg font-bold">✍️ Mesaj yaz</h2>
+        <p className="text-sm text-slate-600">Yılbaşı kutlaması, duyuru vb. Mesaj &quot;Merhaba (veli adı),&quot; ile başlar, &quot;Sevgilerimizle, Balestra Spor Kulübü&quot; ile biter. Önce listeye eklenir, siz onaylayınca gider. Satır sonları tek satıra çevrilir.</p>
+        <form action={announceAction} className="space-y-2">
+          <textarea name="text" required maxLength={1000} rows={4} placeholder="Yeni yılınızı kutlar, sağlıklı ve başarılı bir yıl dileriz…"
+            className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
+          <div className="flex flex-wrap gap-2">
+            <select name="target" required defaultValue="" className="h-12 max-w-80 rounded-xl border border-slate-300 px-3 text-sm">
+              <option value="" disabled>Kime gidecek?</option>
+              <option value="all:">Tüm velilere</option>
+              <optgroup label="Şube">
+                {branches.map((b) => <option key={b.id} value={`branch:${b.id}`}>{b.name}</option>)}
+              </optgroup>
+              <optgroup label="Grup">
+                {groups.map((g) => <option key={g.id} value={`group:${g.id}`}>{g.name}</option>)}
+              </optgroup>
+              <optgroup label="Tek sporcunun velisi">
+                {members.map((m) => <option key={m.id} value={`member:${m.id}`}>{m.firstName} {m.lastName}</option>)}
+              </optgroup>
+            </select>
+            <SubmitButton pendingText="Ekleniyor…" className="h-12 rounded-xl bg-brand-600 px-5 font-bold text-white">Listeye ekle</SubmitButton>
+          </div>
+        </form>
       </section>
 
       <section className="space-y-3">
