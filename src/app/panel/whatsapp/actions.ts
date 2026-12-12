@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { prepareReminders, queueReminderFor, sendQueued } from "@/lib/whatsapp";
+import { prepareReminders, queueAnnouncement, queueReminderFor, sendQueued } from "@/lib/whatsapp";
 
 /** Satırdaki tek buton ("one") yalnız o mesajı, üstteki buton seçilenleri ("id") kapsar. */
 const pick = (f: FormData) => (f.get("one") ? [String(f.get("one"))] : f.getAll("id").map(String).filter(Boolean));
@@ -20,13 +20,33 @@ export async function prepareAction() {
   back(n ? `${n} veli için hatırlatma listeye eklendi. Kontrol edip onaylayın.` : "Listeye eklenecek yeni gecikmiş borçlu veli yok.");
 }
 
-export async function addParentAction(formData: FormData) {
+/** Sporcu seçilir, borcu sistemden gelir; sporcunun velilerine hatırlatma eklenir. */
+export async function addMemberReminderAction(formData: FormData) {
   const user = await requireUser(["ADMIN"]);
-  const userId = String(formData.get("userId") ?? "");
-  const p = await db.user.findFirst({ where: { id: userId, clubId: user.clubId, role: "PARENT" } });
-  if (!p) back("Veli seçin.");
-  await queueReminderFor(user.clubId, userId);
-  back(`${p!.name} listeye eklendi.`);
+  const memberId = String(formData.get("memberId") ?? "");
+  const m = await db.member.findFirst({ where: { id: memberId, clubId: user.clubId }, select: { firstName: true, lastName: true, guardians: { where: { user: { role: "PARENT" } }, select: { userId: true } } } });
+  if (!m) back("Sporcu seçin.");
+  if (!m!.guardians.length) back(`${m!.firstName} ${m!.lastName}: kayıtlı veli yok.`);
+  for (const g of m!.guardians) await queueReminderFor(user.clubId, g.userId);
+  back(`${m!.firstName} ${m!.lastName} velisine hatırlatma listeye eklendi. Tutar sistemden hesaplandı, aşağıda görebilirsiniz.`);
+}
+
+/** Serbest metin (yılbaşı kutlaması vb.): hedefin velilerine listeye eklenir, onaylayınca gider. */
+export async function announceAction(formData: FormData) {
+  const user = await requireUser(["ADMIN"]);
+  const text = String(formData.get("text") ?? "").trim();
+  const target = String(formData.get("target") ?? "");
+  if (!text) back("Mesaj metnini yazın.");
+  const [kind, id] = target.split(":");
+  const memberWhere =
+    kind === "all" ? {} : kind === "branch" ? { branchId: id } : kind === "group" ? { groupId: id } : kind === "member" ? { id } : null;
+  if (!memberWhere) back("Kime gideceğini seçin.");
+  const guardians = await db.guardian.findMany({
+    where: { user: { role: "PARENT", clubId: user.clubId, whatsappOptOut: false }, member: { clubId: user.clubId, status: "ACTIVE", ...memberWhere } },
+    select: { userId: true },
+  });
+  const n = await queueAnnouncement(user.clubId, [...new Set(guardians.map((g) => g.userId))], text);
+  back(n ? `Mesaj ${n} veli için listeye eklendi. Kontrol edip onaylayın.` : "Bu seçimde mesaj gönderilecek veli yok.");
 }
 
 /** Yönetici onayı: seçilen (ya da tek) mesajı gönderir. */

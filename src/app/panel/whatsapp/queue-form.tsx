@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { cancelAction, sendAction } from "./actions";
 
+const KIND: Record<string, { label: string; cls: string }> = {
+  BORC: { label: "Borç hatırlatma", cls: "bg-rose-100 text-rose-800" },
+  ODEME: { label: "Ödeme alındı", cls: "bg-emerald-100 text-emerald-800" },
+  DUYURU: { label: "Mesaj", cls: "bg-sky-100 text-sky-800" },
+};
+
 export type Row = { id: string; parent: string; phone: string; kind: string; text: string | null; problem: string | null; failed: string | null };
 
 /** Bekleyen mesajlar: tek tek ya da seçerek toplu gönderim, her zaman onay sorusuyla. */
@@ -45,7 +51,7 @@ export function QueueForm({ rows, ready }: { rows: Row[]; ready: boolean }) {
               <p className="flex flex-wrap items-center gap-2">
                 <b>{r.parent}</b>
                 <span className="text-sm text-slate-500">{r.phone}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.kind === "BORC" ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{r.kind === "BORC" ? "Borç hatırlatma" : "Ödeme alındı"}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${KIND[r.kind]?.cls ?? "bg-slate-100"}`}>{KIND[r.kind]?.label ?? r.kind}</span>
               </p>
               {r.text && <p className="whitespace-pre-line rounded-xl bg-green-50 p-2 text-sm text-slate-700">{r.text}</p>}
               {r.problem && <p className="text-sm font-semibold text-amber-700">⚠️ {r.problem}</p>}
