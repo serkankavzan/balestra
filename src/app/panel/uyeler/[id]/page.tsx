@@ -31,7 +31,7 @@ import { ConfirmButton } from "../../faturalar/confirm-button";
 
 /** Cari satırında fatura durumu + "Fatura kes" (Serkan 2026-12-11): basınca kalem Fatura Kes › Kesilecek'e düşer. */
 function LucaCell({ i, today }: { today: Date; i: { id: string; type: string; status: string; amount: unknown; dueDate: Date; lucaStatus: string | null; lucaNo: string | null; lucaExportedAt: Date | null; lucaConfirmedAt: Date | null } }) {
-  if (i.status === "CANCELLED" || Number(i.amount) <= 0) return null;
+  if (i.status === "CANCELLED" || i.status === "PENDING" || Number(i.amount) <= 0) return null;
   const pill = (cls: string, t: string) => <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{t}</span>;
   if (i.lucaExportedAt) return i.lucaConfirmedAt
     ? <span className="whitespace-nowrap rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-300" title="Luca'da kesildi (onaylandı)">✅ Fatura {i.lucaNo}</span>

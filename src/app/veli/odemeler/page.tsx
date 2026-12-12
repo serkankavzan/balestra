@@ -7,6 +7,7 @@ import Link from "next/link";
 import { PayForm } from "./pay-form";
 
 export const metadata: Metadata = { title: "Ödeme Yap" };
+const fmtTL = (a: { toString(): string }) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(Number(a.toString()));
 
 export default async function ParentHome() {
   const user = await requireUser(["PARENT"]);
@@ -18,11 +19,14 @@ export default async function ParentHome() {
     include: {
       group: true,
       branch: true,
-      invoices: { where: { status: "OPEN" }, orderBy: { dueDate: "asc" } },
+      invoices: { where: { status: { in: ["OPEN", "PENDING"] } }, include: { payment: { select: { status: true } } }, orderBy: { dueDate: "asc" } },
     },
     orderBy: { firstName: "asc" },
   });
   const today = new Date();
+  // Yönetici onayı bekleyenler (kartla ödenmiş ya da Market siparişi): ödenemez, "kontrol ediliyor" görünür
+  const waiting = children.flatMap((c) => c.invoices.filter((i) => i.status === "PENDING" || i.payment?.status === "REVIEW").map((i) => ({ ...i, child: c.firstName })));
+  for (const c of children) c.invoices = c.invoices.filter((i) => i.status === "OPEN" && i.payment?.status !== "REVIEW");
   const upcoming = children.flatMap((c) => c.invoices.filter((i) => i.dueDate > monthEnd));
   const items = children.flatMap((c) =>
     c.invoices.filter((i) => i.dueDate <= monthEnd).map((i) => ({
@@ -43,6 +47,14 @@ export default async function ParentHome() {
           {children.map((c) => `${c.firstName} (${c.group?.name ?? c.branch.name})`).join(", ") || "Hesabınıza bağlı sporcu yok."}
         </p>
       </div>
+      {waiting.length > 0 && (
+        <div className="space-y-1 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200">
+          <p className="font-semibold">⏳ Kontrol edilip size dönülecek</p>
+          {waiting.map((i) => (
+            <p key={i.id} className="text-xs">{i.child}: {i.description ?? i.type} · {fmtTL(i.amount)}{i.payment?.status === "REVIEW" ? " · ödemeniz alındı" : ""}</p>
+          ))}
+        </div>
+      )}
       {items.length === 0 ? (
         <div className="card text-center">
           <p className="text-3xl">✓</p>

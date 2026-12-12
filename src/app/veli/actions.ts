@@ -83,6 +83,7 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
       dueDate: startOfDayUTC(new Date()),
       itemId: cat.key === "OZEL_DERS" ? null : item.id,
       quantity: cat.key === "OZEL_DERS" ? null : qty,
+      status: "PENDING" as const, // yönetici onaylayınca cariye girer (Serkan 2026-12-12)
     });
   }
   // Özel ders paketi otomatik açılmaz: ödeme alınınca yönetici açar (Serkan 2026-12-10).
@@ -91,8 +92,8 @@ export async function checkoutCart(_prev: BuyState, formData: FormData): Promise
     clubId: user.clubId,
     kind: "SIPARIS",
     title: `🛒 Market siparişi: ${tl(rows.reduce((t, r) => t + Number(r.amount), 0))}`,
-    body: `${user.name} · ` + rows.map((r) => `${members.find((m) => m.id === r.memberId)?.firstName ?? ""}: ${r.description}`).join(", ") + " · ödeme bekleniyor",
-    link: rows[0] ? `/panel/uyeler/${rows[0].memberId}` : "/panel/stok",
+    body: `${user.name} · ` + rows.map((r) => `${members.find((m) => m.id === r.memberId)?.firstName ?? ""}: ${r.description}`).join(", ") + " · onayınızı bekliyor",
+    link: "/panel/onay",
   });
 
   const h = await headers();

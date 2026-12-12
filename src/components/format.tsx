@@ -5,10 +5,11 @@ export const fmtDate = (d: Date | null | undefined) =>
 
 export const money = formatTRY;
 
-export function InvoiceStatusBadge({ invoice }: { invoice: { status: "OPEN" | "PAID" | "CANCELLED"; dueDate: Date; paidPart?: { toString(): string } | null } }) {
+export function InvoiceStatusBadge({ invoice }: { invoice: { status: "OPEN" | "PAID" | "CANCELLED" | "PENDING"; dueDate: Date; paidPart?: { toString(): string } | null } }) {
   const today = new Date();
   if (invoice.status === "PAID") return <span className="badge bg-emerald-100 text-emerald-800">✓ Tamamlandı</span>;
   if (invoice.status === "CANCELLED") return <span className="badge bg-slate-100 text-slate-600">İptal</span>;
+  if (invoice.status === "PENDING") return <span className="badge bg-violet-100 text-violet-800">⏳ Yönetici onayı bekliyor</span>;
   if (invoice.paidPart && Number(invoice.paidPart.toString()) > 0)
     return <span className="badge bg-orange-100 text-orange-800">Kısmi ödendi · tamamlanmadı</span>;
   if (isOverdue(invoice, today))

@@ -23,12 +23,18 @@ enum InvoiceStatus {
   OPEN
   PAID
   CANCELLED
+  /// Veli siparişi, yönetici onayı bekliyor (cariye girmez) (Serkan 2026-12-12)
+  PENDING
 }
 
 enum PaymentStatus {
   PENDING
   SUCCEEDED
   FAILED
+  /// Kart ödemesi bankadan geçti, yönetici onayı bekliyor (cariye girmez)
+  REVIEW
+  /// Yönetici reddetti (karttan çekilen para iade edilmeli)
+  REJECTED
 }
 
 enum PaymentMethod {

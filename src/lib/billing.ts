@@ -52,7 +52,7 @@ export function startOfDayUTC(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-export type InvoiceLike = { status: "OPEN" | "PAID" | "CANCELLED"; dueDate: Date };
+export type InvoiceLike = { status: "OPEN" | "PAID" | "CANCELLED" | "PENDING"; dueDate: Date };
 
 /** Aidat her ayın 5'ine kadar ödenir: o tarihten önceki son günler 5'e çekilir. */
 

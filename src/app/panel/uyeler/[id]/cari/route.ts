@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const m = await db.member.findFirst({ where: { id, clubId: user.clubId }, include: { branch: true, group: true } });
   if (!m) return new NextResponse("Bulunamadı", { status: 404 });
 
-  const invoices = await db.invoice.findMany({ where: { memberId: m.id, status: { not: "CANCELLED" } }, include: { payment: true } });
+  const invoices = await db.invoice.findMany({ where: { memberId: m.id, status: { in: ["OPEN", "PAID"] } }, include: { payment: true } });
   const payments = await db.payment.findMany({ where: { memberId: m.id, status: "SUCCEEDED" }, include: { invoices: { include: { member: true } } } });
 
   type Row = { at: Date; date: string; kind: string; text: string; borc: number; alacak: number; extra: string };

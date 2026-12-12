@@ -22,7 +22,9 @@ export async function startParentCheckout(opts: {
     where: {
       id: { in: opts.invoiceIds },
       clubId: parent.clubId,
-      status: "OPEN",
+      status: { in: ["OPEN", "PENDING"] },
+      // Onay bekleyen bir kart ödemesine bağlı borç tekrar ödenemez
+      NOT: { payment: { status: "REVIEW" } },
       member: { status: "ACTIVE", guardians: { some: { userId: parent.id } } },
     },
     include: { member: true },
@@ -75,7 +77,7 @@ export async function startParentCheckout(opts: {
 async function failPayment(paymentId: string, reason: string) {
   await db.$transaction([
     db.payment.update({ where: { id: paymentId }, data: { status: "FAILED", failureReason: reason, completedAt: new Date() } }),
-    db.invoice.updateMany({ where: { paymentId, status: "OPEN" }, data: { paymentId: null } }),
+    db.invoice.updateMany({ where: { paymentId, status: { in: ["OPEN", "PENDING"] } }, data: { paymentId: null } }),
   ]);
 }
 
@@ -100,36 +102,48 @@ export async function confirmPayment(paymentId: string, token?: string) {
     return "FAILED" as const;
   }
 
-  const now = new Date();
-  let done = false;
-  await db.$transaction(async (tx) => {
-    const updated = await tx.payment.updateMany({
-      where: { id: payment.id, status: "PENDING" },
-      data: { status: "SUCCEEDED", providerRef: result.providerRef, completedAt: now },
-    });
-    if (updated.count === 0) return; // başka bir istek zaten tamamladı
-    done = true;
-    await tx.invoice.updateMany({
-      where: { paymentId: payment.id, status: "OPEN" },
-      data: { status: "PAID", paidAt: now },
-    });
-    await applyStock(tx, { paymentId: payment.id });
+  // Kart bankadan geçti ama cariye ancak yönetici onayından sonra işlenir (Serkan 2026-12-12)
+  const updated = await db.payment.updateMany({
+    where: { id: payment.id, status: "PENDING" },
+    data: { status: "REVIEW", providerRef: result.providerRef, completedAt: new Date() },
   });
-  if (done) {
-    // Yöneticiye bildirim: veliden kartla ödeme geldi
+  if (updated.count > 0) {
     const p = await db.payment.findUnique({ where: { id: payment.id }, include: { paidBy: true, invoices: { include: { member: true } } } });
     if (p) {
-      const first = p.invoices[0]?.member;
       await notify({
         clubId: p.clubId,
         kind: "ODEME",
-        title: `💳 Kartla ödeme alındı: ${tl(p.amount)}`,
+        title: `💳 Onay bekleyen kart ödemesi: ${tl(p.amount)}`,
         body: `${p.paidBy?.name ?? "Veli"} · ` + p.invoices.map((i) => `${i.member.firstName} ${i.member.lastName}: ${i.description ?? i.type} (${tl(i.amount)})`).join(", "),
-        link: first ? `/panel/uyeler/${first.id}` : "/panel/aidatlar?durum=odendi",
+        link: "/panel/onay",
       });
     }
   }
-  return "SUCCEEDED" as const;
+  return "REVIEW" as const;
+}
+
+/** Yönetici onayı: kart ödemesi cariye işlenir, borçlar kapanır, stok düşer, faturası Kesilecek'e düşer. */
+export async function approvePayment(clubId: string, paymentId: string) {
+  const now = new Date();
+  return db.$transaction(async (tx) => {
+    const u = await tx.payment.updateMany({ where: { id: paymentId, clubId, status: "REVIEW" }, data: { status: "SUCCEEDED" } });
+    if (u.count === 0) return false;
+    await tx.invoice.updateMany({ where: { paymentId, status: { in: ["OPEN", "PENDING"] }, lucaStatus: null }, data: { lucaStatus: "CUT" } });
+    await tx.invoice.updateMany({ where: { paymentId, status: { in: ["OPEN", "PENDING"] } }, data: { status: "PAID", paidAt: now } });
+    await applyStock(tx, { paymentId });
+    return true;
+  });
+}
+
+/** Yönetici reddi: cariye hiçbir şey işlenmez; sipariş iptal, borç açık kalır. Karttan çekilen tutar POS'tan iade edilmeli. */
+export async function rejectPayment(clubId: string, paymentId: string, reason: string) {
+  return db.$transaction(async (tx) => {
+    const u = await tx.payment.updateMany({ where: { id: paymentId, clubId, status: "REVIEW" }, data: { status: "REJECTED", failureReason: reason || "Yönetici onaylamadı" } });
+    if (u.count === 0) return false;
+    await tx.invoice.updateMany({ where: { paymentId, status: "PENDING" }, data: { status: "CANCELLED", paymentId: null } });
+    await tx.invoice.updateMany({ where: { paymentId, status: "OPEN" }, data: { paymentId: null } });
+    return true;
+  });
 }
 
 /** Ofiste nakit / havale ile alınan ödemeyi kaydeder. */

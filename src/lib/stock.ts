@@ -110,7 +110,7 @@ export async function getStock(itemIds?: string[]): Promise<Map<string, StockInf
     db.itemStock.findMany({ where: filter }),
     db.invoice.groupBy({
       by: ["itemId"],
-      where: { itemId: itemIds ? { in: itemIds } : { not: null }, status: "OPEN" },
+      where: { itemId: itemIds ? { in: itemIds } : { not: null }, status: { in: ["OPEN", "PENDING"] } },
       _sum: { quantity: true },
     }),
   ]);

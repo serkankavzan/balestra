@@ -30,12 +30,23 @@ export default async function Dashboard() {
     db.notification.findMany({ where: { clubId: user.clubId, readAt: null }, orderBy: { createdAt: "desc" } }),
   ]);
 
+  const pendingApprovals = await db.payment.count({ where: { clubId: user.clubId, status: "REVIEW" } })
+    + await db.invoice.count({ where: { clubId: user.clubId, status: "PENDING", OR: [{ paymentId: null }, { payment: { status: { notIn: ["REVIEW"] } } }] } });
   const rest = (l: { amount: Parameters<typeof toKurus>[0]; paidPart: Parameters<typeof toKurus>[0] }[]) => l.reduce((t, o) => t + toKurus(o.amount) - toKurus(o.paidPart), 0);
   const openTotal = money(fromKurus(rest(open)));
   const collectedTotal = money(fromKurus(sumKurus(collected.map((c) => c.amount))));
 
   return (
     <div className="space-y-8">
+      {pendingApprovals > 0 && (
+        <Link href="/panel/onay" className="block rounded-2xl border-4 border-violet-400 bg-violet-50 p-4 shadow-lg">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-violet-600 text-2xl text-white">✅</span>
+            <p className="min-w-0 flex-1 text-lg font-bold text-violet-900">Onayınızı bekleyen {pendingApprovals} veli işlemi var</p>
+            <span className="rounded-xl bg-violet-600 px-4 py-2 font-semibold text-white">Gör ›</span>
+          </div>
+        </Link>
+      )}
       {notes.length > 0 && (
         <Link href="/panel/bildirimler" className="block rounded-2xl border-4 border-amber-400 bg-amber-50 p-4 shadow-lg motion-safe:animate-pulse">
           <div className="flex items-center gap-3">
@@ -86,6 +97,8 @@ export default async function Dashboard() {
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
         <ActionTile href="/panel/belgeler" color="fuchsia" icon={Icons.tag}
           title="Veli Belgeleri" hint="Seyahat izin belgesi formu, istenen belgeler" />
+        <ActionTile href="/panel/onay" color="violet" icon={Icons.check}
+          title="Onay Bekleyenler" hint="Veli kart ödemeleri ve Market siparişleri" badge={pendingApprovals ? `${pendingApprovals}` : undefined} />
         <ActionTile href="/panel/cari" color="green" icon={Icons.cash}
           title="Cari Döküm" hint="Sporcu seç, borç/ödeme dökümü Excel" />
         <ActionTile href="/panel/kvkk" color="darkgreen" icon={Icons.key}
