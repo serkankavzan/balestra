@@ -934,7 +934,7 @@ export async function deleteReceipt(paymentId: string) {
     await tx.invoicePart.deleteMany({ where: { paymentId: p.id } });
     await tx.invoice.updateMany({ where: { paymentId: p.id }, data: { status: "OPEN", paidAt: null, paymentId: null } });
     await tx.payment.delete({ where: { id: p.id } });
-    await tx.whatsappMessage.updateMany({ where: { paymentId: p.id, status: "BEKLIYOR" }, data: { status: "IPTAL", error: "Tahsilat geri alındı" } });
+    await tx.whatsappMessage.deleteMany({ where: { paymentId: p.id, status: { in: ["BEKLIYOR", "HATA"] } } });
   });
   revalidatePath("/panel/tahsilat");
   revalidatePath("/panel/aidatlar");
