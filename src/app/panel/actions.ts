@@ -189,6 +189,7 @@ export async function createInvoice(formData: FormData) {
       description: d.description || null,
       amount: fromKurus(toKurus(d.amount)),
       dueDate: new Date(`${d.dueDate}T00:00:00Z`),
+      lucaStatus: "CUT", // yöneticinin yazdığı borç doğrudan Fatura Kes › Kesilecek'e düşer (Serkan 2026-12-12)
     },
   });
   revalidatePath(`/panel/uyeler/${member.id}`);
@@ -340,6 +341,7 @@ export async function addCharge(_prev: ChargeState, formData: FormData): Promise
       clubId: user.clubId,
       memberId: member.id,
       type: cat.type,
+      lucaStatus: "CUT", // Serkan 2026-12-12: yönetici borç yazınca otomatik Kesilecek
       itemId: stockItem?.id ?? null,
       quantity: stockItem ? (d.quantity ?? 1) : null,
       period: d.category === "AIDAT" ? d.period : null,
@@ -807,7 +809,7 @@ export async function bulkCharge(_prev: BulkState, formData: FormData): Promise<
     return { preview: { count: rows.length, total: rows.reduce((t, r) => t + toKurus(r.amount), 0), skipped, label, noFee } };
   }
   const res = await db.invoice.createMany({
-    data: rows.map((r) => ({ clubId: user.clubId, memberId: r.memberId, type: r.type, period: r.period, description: r.description, amount: r.amount, dueDate: r.dueDate })),
+    data: rows.map((r) => ({ clubId: user.clubId, memberId: r.memberId, type: r.type, period: r.period, description: r.description, amount: r.amount, dueDate: r.dueDate, lucaStatus: "CUT" })),
     skipDuplicates: true,
   });
   revalidatePath("/panel/aidatlar");

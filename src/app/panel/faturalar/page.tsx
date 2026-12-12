@@ -88,7 +88,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/panel/f
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">🧾 Fatura Kes (Luca e-Arşiv)</h1>
-        <p className="text-slate-500">Borç yazılan herkes önce <b>🟡 Bekleyen</b> bölümüne düşer. Siz her satırı <b>🟢 Kesilecek</b> ya da <b>🔴 Kesilmeyecek</b> diye işaretlersiniz. Kesilecekler bölümünden <b>Kaydet ve Gönder</b> ile Luca Excel&apos;i iner; Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yüklenir.</p>
+        <p className="text-slate-500">Yöneticinin panelden yazdığı her borç doğrudan <b>🟢 Kesilecek</b> bölümüne düşer; veli siparişleri ve otomatik aidatlar <b>🟡 Bekleyen</b>e gelir. İstemediğinizi <b>🔴 Kesilmeyecek</b> ya da <b>🟡 Bekleyen</b>e alabilirsiniz. Kesilecekler bölümünden <b>Kaydet ve Gönder</b> ile Luca Excel&apos;i iner; Luca → Yükleme Araçları → <b>e-Arşiv Fatura</b> bölümüne yüklenir.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

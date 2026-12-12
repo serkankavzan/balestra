@@ -177,7 +177,7 @@ export async function openLessonPackage(formData: FormData) {
     const inv = await tx.invoice.create({
       data: {
         clubId: user.clubId, memberId: member.id, type: "ÖZEL DERS", description: `Özel Ders · ${size === 20 ? "20'li" : size === 10 ? "10'lu" : `${size}'lu`} Paket`,
-        amount: fromKurus(kurus), dueDate: today,
+        amount: fromKurus(kurus), dueDate: today, lucaStatus: "CUT",
         ...(payment ? { status: "PAID" as const, paidAt: now, paymentId: payment.id } : {}),
       },
     });
