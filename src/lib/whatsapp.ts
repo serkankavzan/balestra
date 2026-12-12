@@ -13,7 +13,8 @@ import { memberBalances } from "@/lib/balance";
  *   WHATSAPP_PHONE_NUMBER_ID  Balestra numarasının "Phone number ID"si
  *   WHATSAPP_VERIFY_TOKEN     Webhook doğrulama için kendi seçtiğimiz kelime
  *   WHATSAPP_APP_SECRET       (isteğe bağlı) webhook imzasını doğrulamak için uygulama gizli anahtarı
- *   WHATSAPP_API_VERSION      (isteğe bağlı) varsayılan v23.0
+ *   WHATSAPP_WABA_ID          WhatsApp hesabı kimliği (şablonları Meta'ya göndermek için)
+ *   WHATSAPP_API_VERSION      (isteğe bağlı) varsayılan v25.0
  */
 
 /** Meta'da onaylatılacak şablonlar. Metin Meta'ya gönderilenle birebir aynı olmalı. */
@@ -21,16 +22,22 @@ export const TEMPLATES = {
   BORC: {
     name: process.env.WHATSAPP_TEMPLATE_BORC || "borc_hatirlatma",
     label: "Gecikmiş borç hatırlatması",
+    category: "UTILITY",
+    example: ["Ayşe", "Duru", "13.500,00 ₺"],
     body: "Merhaba {{1}}, {{2}} için Balestra Spor Kulübü'ne gecikmiş {{3}} ödemeniz bulunmaktadır. Aidatlar her ayın 5'ine kadar ödenir. Ödemenizi ve bakiyenizi veli portalından görebilirsiniz: portal.balestra.com.tr. Ödeme yaptıysanız bu mesajı dikkate almayınız.",
   },
   ODEME: {
     name: process.env.WHATSAPP_TEMPLATE_ODEME || "odeme_alindi",
     label: "Ödeme alındı bilgisi",
+    category: "UTILITY",
+    example: ["Ayşe", "Duru", "13.500,00 ₺", "0,00 ₺"],
     body: "Merhaba {{1}}, {{2}} için {{3}} tutarındaki ödemeniz alınmıştır. Güncel bakiyeniz: {{4}}. Teşekkür ederiz. Balestra Spor Kulübü",
   },
   DUYURU: {
     name: process.env.WHATSAPP_TEMPLATE_DUYURU || "kulup_duyuru",
     label: "Kulüp duyurusu (serbest metin)",
+    category: "MARKETING",
+    example: ["Ayşe", "Yeni yılınızı kutlar, sağlıklı ve başarılı bir yıl dileriz."],
     body: "Merhaba {{1}},\n\n{{2}}\n\nSevgilerimizle, Balestra Spor Kulübü",
   },
 } as const;
@@ -178,7 +185,7 @@ export async function buildMessage(m: { clubId: string; userId: string; kind: st
 /** Meta Cloud API ile onaylı şablon mesajı gönderir. */
 export async function sendTemplate(to: string, kind: WaKind, params: string[]): Promise<{ ok: true; wamid: string } | { ok: false; error: string }> {
   if (!waConfigured()) return { ok: false, error: "WhatsApp bağlantısı henüz kurulmadı" };
-  const v = process.env.WHATSAPP_API_VERSION || "v23.0";
+  const v = process.env.WHATSAPP_API_VERSION || "v25.0";
   try {
     const r = await fetch(`https://graph.facebook.com/${v}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
       method: "POST",
@@ -228,4 +235,47 @@ export async function sendQueued(clubId: string, ids: string[], sentById: string
     if (r.ok) sent++; else failed++;
   }
   return { sent, failed, skipped };
+}
+
+const graph = (path: string) => `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || "v25.0"}/${path}`;
+const auth = () => ({ Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" });
+
+/** Meta'daki şablonların durumu (APPROVED / PENDING / REJECTED). */
+export async function templateStatuses(): Promise<{ ok: true; list: Record<string, { status: string; reason?: string }> } | { ok: false; error: string }> {
+  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_WABA_ID) return { ok: false, error: "WHATSAPP_TOKEN / WHATSAPP_WABA_ID girilmedi" };
+  try {
+    const r = await fetch(graph(`${process.env.WHATSAPP_WABA_ID}/message_templates?fields=name,status,language,rejected_reason&limit=100`), { headers: auth(), cache: "no-store" });
+    const j = (await r.json().catch(() => ({}))) as { data?: { name: string; status: string; language: string; rejected_reason?: string }[]; error?: { message?: string } };
+    if (!r.ok) return { ok: false, error: `Meta ${r.status}: ${(j.error?.message ?? "").slice(0, 200)}` };
+    const list: Record<string, { status: string; reason?: string }> = {};
+    for (const t of j.data ?? []) if (t.language === "tr") list[t.name] = { status: t.status, reason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : undefined };
+    return { ok: true, list };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "Bilinmeyen hata" };
+  }
+}
+
+/** Meta'da olmayan şablonları onaya gönderir. Metin TEMPLATES'teki ile birebir aynıdır. */
+export async function submitTemplates() {
+  const st = await templateStatuses();
+  if (!st.ok) return { sent: [] as string[], errors: [st.error] };
+  const sent: string[] = [];
+  const errors: string[] = [];
+  for (const t of Object.values(TEMPLATES)) {
+    if (st.list[t.name]) continue;
+    const r = await fetch(graph(`${process.env.WHATSAPP_WABA_ID}/message_templates`), {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({
+        name: t.name,
+        language: "tr",
+        category: t.category,
+        components: [{ type: "BODY", text: t.body, example: { body_text: [t.example] } }],
+      }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { error?: { message?: string; error_user_msg?: string } };
+    if (r.ok) sent.push(t.name);
+    else errors.push(`${t.name}: ${(j.error?.error_user_msg || j.error?.message || String(r.status)).slice(0, 200)}`);
+  }
+  return { sent, errors };
 }

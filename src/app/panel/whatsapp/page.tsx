@@ -3,10 +3,10 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast } from "@/components/toast";
-import { buildMessage, normalizePhone, TEMPLATES, waConfigured } from "@/lib/whatsapp";
+import { buildMessage, normalizePhone, templateStatuses, TEMPLATES, waConfigured } from "@/lib/whatsapp";
 import { isOverdue, toKurus } from "@/lib/billing";
 import { memberBalances } from "@/lib/balance";
-import { addMemberReminderAction, announceAction, optInAction, prepareAction } from "./actions";
+import { addMemberReminderAction, announceAction, optInAction, prepareAction, submitTemplatesAction } from "./actions";
 import { QueueForm, type Row } from "./queue-form";
 
 export const metadata: Metadata = { title: "WhatsApp Mesajları" };
@@ -31,6 +31,7 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const msg = typeof sp.m === "string" ? sp.m : "";
   const ready = waConfigured();
+  const tpl = process.env.WHATSAPP_WABA_ID && process.env.WHATSAPP_TOKEN ? await templateStatuses() : null;
   const [queue, history, parents, optedOut] = await Promise.all([
     db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "asc" } }),
     db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["GONDERILDI", "ILETILDI", "OKUNDU"] } }, orderBy: { createdAt: "desc" }, take: 100 }),
@@ -91,6 +92,33 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
         <section className="rounded-2xl border-4 border-amber-400 bg-amber-50 p-4 text-amber-900">
           <p className="font-bold">WhatsApp bağlantısı henüz kurulmadı</p>
           <p className="text-sm">Meta&apos;daki kurulum bitip WHATSAPP_TOKEN ve WHATSAPP_PHONE_NUMBER_ID Vercel&apos;e girilince gönder butonları açılır. Listeyi şimdiden hazırlayıp kontrol edebilirsiniz.</p>
+        </section>
+      )}
+
+      {tpl && (
+        <section className="card space-y-2">
+          <h2 className="text-lg font-bold">Meta mesaj şablonları</h2>
+          {!tpl.ok ? <p className="text-sm text-red-700">Meta&apos;ya bağlanılamadı: {tpl.error}</p> : (
+            <ul className="space-y-1 text-sm">
+              {Object.values(TEMPLATES).map((t) => {
+                const s = tpl.list[t.name];
+                const label = !s ? "Gönderilmedi" : s.status === "APPROVED" ? "Onaylandı ✓" : s.status === "PENDING" ? "Onay bekliyor" : s.status === "REJECTED" ? "Reddedildi" : s.status;
+                const cls = !s ? "bg-slate-200 text-slate-700" : s.status === "APPROVED" ? "bg-emerald-100 text-emerald-800" : s.status === "REJECTED" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
+                return (
+                  <li key={t.name} className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>
+                    <b>{t.label}</b> <span className="text-slate-500">({t.name})</span>
+                    {s?.reason && <span className="text-xs text-red-700">{s.reason}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {tpl.ok && Object.values(TEMPLATES).some((t) => !tpl.list[t.name]) && (
+            <form action={submitTemplatesAction}>
+              <SubmitButton pendingText="Gönderiliyor…" className="h-12 rounded-xl bg-green-700 px-5 font-bold text-white">📨 Şablonları Meta&apos;ya onaya gönder</SubmitButton>
+            </form>
+          )}
         </section>
       )}
 
