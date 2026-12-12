@@ -38,8 +38,8 @@ export function QueueForm({ rows, ready }: { rows: Row[]; ready: boolean }) {
           className="h-11 rounded-xl bg-green-600 px-4 font-bold text-white disabled:opacity-40">
           {busy ? "Gönderiliyor…" : `✅ Seçilenleri gönder (${sel.size})`}
         </button>
-        <button formAction={cancelAction} disabled={!sel.size || busy} className="h-11 rounded-xl bg-slate-200 px-4 font-semibold text-slate-700 disabled:opacity-40">
-          Seçilenleri listeden çıkar
+        <button formAction={cancelAction} disabled={!sel.size || busy} className="h-11 rounded-xl bg-red-900 px-4 font-semibold text-white hover:bg-red-950 disabled:opacity-40">
+          ↩ Seçilenleri geri çek
         </button>
       </div>
       {[...sel].map((id) => <input key={id} type="hidden" name="id" value={id} />)}
@@ -62,7 +62,7 @@ export function QueueForm({ rows, ready }: { rows: Row[]; ready: boolean }) {
                 <button formAction={sendAction} name="one" value={r.id} data-kind="send" disabled={!ready || busy}
                   className="h-11 rounded-xl bg-green-600 px-4 font-semibold text-white disabled:opacity-40">Gönder</button>
               )}
-              <button formAction={cancelAction} name="one" value={r.id} disabled={busy} className="h-11 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-600">Çıkar</button>
+              <button formAction={cancelAction} name="one" value={r.id} disabled={busy} className="h-11 rounded-xl bg-red-900 px-4 text-sm font-semibold text-white hover:bg-red-950">↩ Geri çek</button>
             </div>
           </li>
         ))}

@@ -58,11 +58,13 @@ export async function sendAction(formData: FormData) {
   back(`${r.sent} mesaj gönderildi${r.failed ? `, ${r.failed} gönderilemedi (aşağıda nedeni yazıyor)` : ""}.`);
 }
 
+/** Geri çek: mesaj listeden sessizce silinir (geçmişe düşmez, uyarı yok). */
 export async function cancelAction(formData: FormData) {
   const user = await requireUser(["ADMIN"]);
   const ids = pick(formData);
-  const r = await db.whatsappMessage.updateMany({ where: { clubId: user.clubId, id: { in: ids }, status: { in: ["BEKLIYOR", "HATA"] } }, data: { status: "IPTAL", error: "Yönetici gönderme dedi" } });
-  back(`${r.count} mesaj listeden çıkarıldı.`);
+  await db.whatsappMessage.deleteMany({ where: { clubId: user.clubId, id: { in: ids }, status: { in: ["BEKLIYOR", "HATA"] } } });
+  revalidatePath("/panel/whatsapp");
+  redirect("/panel/whatsapp");
 }
 
 export async function optInAction(userId: string) {
