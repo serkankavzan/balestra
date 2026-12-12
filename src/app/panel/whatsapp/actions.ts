@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { prepareReminders, queueAnnouncement, queueReminderFor, sendQueued } from "@/lib/whatsapp";
+import { prepareReminders, queueAnnouncement, queueReminderFor, sendQueued, submitTemplates } from "@/lib/whatsapp";
 
 /** Satırdaki tek buton ("one") yalnız o mesajı, üstteki buton seçilenleri ("id") kapsar. */
 const pick = (f: FormData) => (f.get("one") ? [String(f.get("one"))] : f.getAll("id").map(String).filter(Boolean));
@@ -71,4 +71,11 @@ export async function optInAction(userId: string) {
   const user = await requireUser(["ADMIN"]);
   await db.user.updateMany({ where: { id: userId, clubId: user.clubId }, data: { whatsappOptOut: false } });
   back("Veliye tekrar mesaj gönderilebilir.");
+}
+
+/** Mesaj şablonlarını Meta'ya onaya gönderir (yalnız eksik olanları). */
+export async function submitTemplatesAction() {
+  await requireUser(["ADMIN"]);
+  const r = await submitTemplates();
+  back(r.sent.length ? `${r.sent.join(", ")} Meta'ya onaya gönderildi. Onay genelde birkaç dakika–birkaç saat sürer.${r.errors.length ? " Hata: " + r.errors.join("; ") : ""}` : r.errors.length ? `Gönderilemedi: ${r.errors.join("; ")}` : "Tüm şablonlar zaten Meta'da.");
 }
