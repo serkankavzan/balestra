@@ -204,6 +204,8 @@ export async function sendTemplate(to: string, kind: WaKind, params: string[]): 
 
 /** Yönetici onayıyla seçilen bekleyen mesajları gönderir. */
 export async function sendQueued(clubId: string, ids: string[], sentById: string) {
+  // Gönderilemeyenlerin kaydı tutulmaz (Serkan 2026-12-12): satır silinir, nedeni yalnız ekrandaki bildirimde görünür
+  const skipped: string[] = [];
   const list = await db.whatsappMessage.findMany({ where: { clubId, id: { in: ids }, status: { in: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "asc" } });
   let sent = 0, failed = 0;
   for (const m of list) {
@@ -212,8 +214,8 @@ export async function sendQueued(clubId: string, ids: string[], sentById: string
     if (lock.count === 0) continue;
     const b = await buildMessage(m);
     if ("reason" in b) {
-      await db.whatsappMessage.update({ where: { id: m.id }, data: { status: "IPTAL", error: b.reason, to: b.to ?? null } });
-      failed++;
+      await db.whatsappMessage.delete({ where: { id: m.id } });
+      skipped.push(`${b.user?.name ?? "Veli"}: ${b.reason}`);
       continue;
     }
     const r = await sendTemplate(b.to, b.kind, b.params);
@@ -225,5 +227,5 @@ export async function sendQueued(clubId: string, ids: string[], sentById: string
     });
     if (r.ok) sent++; else failed++;
   }
-  return { sent, failed };
+  return { sent, failed, skipped };
 }

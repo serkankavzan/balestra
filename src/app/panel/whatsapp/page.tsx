@@ -18,7 +18,6 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   ILETILDI: { label: "İletildi ✓✓", cls: "bg-emerald-100 text-emerald-800" },
   OKUNDU: { label: "Okundu ✓✓", cls: "bg-blue-600 text-white" },
   HATA: { label: "Hata", cls: "bg-red-100 text-red-800" },
-  IPTAL: { label: "Gönderilmedi", cls: "bg-slate-200 text-slate-700" },
   GONDERILIYOR: { label: "Gönderiliyor", cls: "bg-amber-100 text-amber-800" },
 };
 const when = (d: Date) => d.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -34,7 +33,7 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
   const ready = waConfigured();
   const [queue, history, parents, optedOut] = await Promise.all([
     db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "asc" } }),
-    db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { notIn: ["BEKLIYOR", "HATA"] } }, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.whatsappMessage.findMany({ where: { clubId: user.clubId, status: { in: ["GONDERILDI", "ILETILDI", "OKUNDU"] } }, orderBy: { createdAt: "desc" }, take: 100 }),
     db.user.findMany({
       where: { clubId: user.clubId, role: "PARENT", guardianOf: { some: { member: { status: "ACTIVE" } } } },
       select: { id: true, name: true, phone: true },

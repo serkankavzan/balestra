@@ -558,7 +558,7 @@ model WhatsappMessage {
   /// ODEME: [sporcu adları, tutar]
   params    String[]  @default([])
   paymentId String?
-  /// BEKLIYOR → GONDERILDI / HATA / IPTAL; webhook ile ILETILDI / OKUNDU
+  /// BEKLIYOR → GONDERILDI / HATA; webhook ile ILETILDI / OKUNDU. Gönderilmeyen/geri çekilen silinir, kaydı tutulmaz
   status    String    @default("BEKLIYOR")
   to        String?
   /// Gönderilen metin (kayıt için)

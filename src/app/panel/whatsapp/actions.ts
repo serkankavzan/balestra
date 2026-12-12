@@ -55,7 +55,7 @@ export async function sendAction(formData: FormData) {
   const ids = pick(formData);
   if (!ids.length) back("Gönderilecek mesaj seçilmedi.");
   const r = await sendQueued(user.clubId, ids, user.id);
-  back(`${r.sent} mesaj gönderildi${r.failed ? `, ${r.failed} gönderilemedi (aşağıda nedeni yazıyor)` : ""}.`);
+  back(`${r.sent} mesaj gönderildi.${r.failed ? ` ${r.failed} mesaj Meta'dan döndü, listede bekliyor.` : ""}${r.skipped.length ? ` Gönderilmeyip listeden çıkanlar: ${r.skipped.slice(0, 5).join("; ")}${r.skipped.length > 5 ? ` ve ${r.skipped.length - 5} kişi daha` : ""}.` : ""}`);
 }
 
 /** Geri çek: mesaj listeden sessizce silinir (geçmişe düşmez, uyarı yok). */
