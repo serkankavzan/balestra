@@ -233,6 +233,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
             )}
             <a href={`/panel/borc-ekle?sporcu=${member.id}`} className="rounded-lg bg-rose-800 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/40">+ Borç Ekle</a>
             <a href={`/panel/tahsilat?sporcu=${member.id}`} className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-brand-800">Tahsilat Gir</a>
+            <a href={`/panel/uyeler/${member.id}/cari`} className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-emerald-800">⬇ Cari Excel</a>
       </>}>
         <form action={markInvoicesPaid}>
           <input type="hidden" name="back" value={back} />

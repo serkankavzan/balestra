@@ -86,6 +86,8 @@ export default async function Dashboard() {
           title="Stok" hint="Depolara göre kıyafet ve ekipman adetleri" />
         <ActionTile href="/panel/belgeler" color="fuchsia" icon={Icons.tag}
           title="Veli Belgeleri" hint="Seyahat izin belgesi formu, istenen belgeler" />
+        <ActionTile href="/panel/cari" color="green" icon={Icons.cash}
+          title="Cari Döküm" hint="Sporcu seç, borç/ödeme dökümü Excel" />
         <ActionTile href="/panel/kvkk" color="darkgreen" icon={Icons.key}
           title="KVKK Formları" hint="Velilerin onayladığı formlar" />
         <ActionTile href="/panel/uyeler" color="slate" icon={Icons.users}
