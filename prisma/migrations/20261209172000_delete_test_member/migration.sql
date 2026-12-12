@@ -1,4 +1,4 @@
--- ClubON'dan gelen "TEST TEST" deneme kaydı ve hatalı "GRUP-Y İZM" (İstanbul) grubu silinir, İzmir'e GRUP-Y İZM açılır (Serkan, 2026-12-09).
+-- Eski sistemden gelen "TEST TEST" deneme kaydı ve hatalı "GRUP-Y İZM" (İstanbul) grubu silinir, İzmir'e GRUP-Y İZM açılır (Serkan, 2026-12-09).
 CREATE TEMP TABLE t_test AS
   SELECT m.id FROM "Member" m JOIN "TrainingGroup" g ON g.id = m."groupId" JOIN "Branch" b ON b.id = g."branchId"
   WHERE m."firstName" = 'TEST' AND m."lastName" = 'TEST' AND g.name = 'GRUP-Y İZM' AND b.name LIKE 'İstanbul%';

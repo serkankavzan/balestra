@@ -1,5 +1,5 @@
 -- Kulübün 3 şubesi: İstanbul Beylikdüzü, Ankara ODTÜ, İzmir Bayraklı.
--- ClubON'dan gelen eski adlar bu şubelere bağlanır, fazla şube (İzmir Halkapınar) birleştirilip silinir.
+-- Eski sistemden gelen eski adlar bu şubelere bağlanır, fazla şube (İzmir Halkapınar) birleştirilip silinir.
 DO $$
 DECLARE
   r RECORD;
