@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { DOC_TYPES, MAX_DOC_BYTES, PARENT_DOCS } from "@/lib/profile";
 import { PaymentError, startParentCheckout } from "@/lib/payments/service";
 import { db } from "@/lib/db";
+import { hasKvkk, KVKK_VERSION, kvkkText } from "@/lib/kvkk";
 import { fromKurus, startOfDayUTC, toKurus } from "@/lib/billing";
 import { categoryOf, chargeDescription, MARKET_CATEGORIES, type CategoryKey } from "@/lib/catalog";
 import { canCancelLesson, lessonsRequestable } from "@/lib/private-lessons";
@@ -192,6 +193,7 @@ export async function updateChildInfo(memberId: string, _prev: ChildInfoState, f
   const user = await requireUser(["PARENT"]);
   const child = await myActiveChild(user.id, memberId);
   if (!child) return { error: "Sporcu bulunamadı." };
+  if (!(await hasKvkk(user.id, child.id))) return { error: "Önce KVKK formunu onaylayın." };
   const parsed = childInfoSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "Bilgileri kontrol edin (her alan en fazla 200 karakter)." };
   const d = parsed.data;
@@ -213,6 +215,7 @@ export async function uploadParentDoc(memberId: string, kind: string, _prev: Par
   const child = await myActiveChild(user.id, memberId);
   const def = PARENT_DOCS.find((d) => d.key === kind);
   if (!child || !def) return { error: "Sporcu bulunamadı." };
+  if (!(await hasKvkk(user.id, child.id))) return { error: "Önce KVKK formunu onaylayın." };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Fotoğraf seçin." };
   if (file.size > MAX_DOC_BYTES) return { error: "Dosya en fazla 4 MB olabilir." };
@@ -231,4 +234,28 @@ export async function uploadParentDoc(memberId: string, kind: string, _prev: Par
   revalidatePath("/veli/profil");
   revalidatePath(`/panel/uyeler/${child.id}`);
   return { ok: "Yüklendi" };
+}
+
+export type KvkkState = { error?: string };
+
+/** Veli KVKK metnini onaylar (sporcu başına ayrı). Onay olmadan bilgi/belge girişi yapılamaz. */
+export async function acceptKvkk(memberId: string, _prev: KvkkState, formData: FormData): Promise<KvkkState> {
+  const user = await requireUser(["PARENT"]);
+  const child = await myActiveChild(user.id, memberId);
+  if (!child) return { error: "Sporcu bulunamadı." };
+  if (formData.get("ok") !== "1") return { error: "Devam etmek için \"Okudum, anladım ve onaylıyorum\" kutusunu işaretleyin." };
+  const h = await headers();
+  const memberName = `${child.firstName} ${child.lastName}`;
+  await db.kvkkConsent.upsert({
+    where: { memberId_userId_version: { memberId: child.id, userId: user.id, version: KVKK_VERSION } },
+    update: {},
+    create: {
+      clubId: child.clubId, memberId: child.id, userId: user.id, parentName: user.name, memberName, version: KVKK_VERSION,
+      text: kvkkText(memberName, user.name),
+      ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null, userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
+    },
+  });
+  revalidatePath("/veli/profil");
+  revalidatePath("/panel/kvkk");
+  return {};
 }

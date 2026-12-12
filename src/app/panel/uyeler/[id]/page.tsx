@@ -68,6 +68,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
   });
   if (!member) notFound();
   const catalog = await getCatalog(user.clubId);
+  const kvkk = await db.kvkkConsent.findMany({ where: { memberId: member.id }, orderBy: { createdAt: "desc" }, select: { id: true, parentName: true, createdAt: true } });
   const groups = await db.trainingGroup.findMany({ where: { clubId: user.clubId, branchId: member.branchId }, orderBy: { name: "asc" } });
   const presentDays = member.attendance.filter((a) => a.present);
   const open = member.invoices.filter((i) => i.status === "OPEN");
@@ -365,7 +366,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/p
         <ProfileSection member={member} groups={groups} saved={sp.kaydedildi === "1"} />
       </SectionBox>
       <OpenOnHash id="bilgiler" />
-      <SectionBox id="sozlesme" icon="📄" title="Sözleşme ve Belgeler" tone="indigo">
+      <SectionBox id="sozlesme" icon="📄" title="Sözleşme ve Belgeler" tone="indigo" right={kvkk.length
+        ? <Link href={`/panel/kvkk?form=${kvkk[0].id}`} className="rounded-lg bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-700">🔏 KVKK onaylı · {kvkk[0].parentName} · {fmtDate(kvkk[0].createdAt)}</Link>
+        : <span className="rounded-lg bg-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-950">🔏 KVKK onayı yok</span>}>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
           {DOC_KINDS.map((k) => {
             const docs = member.documents.filter((x) => x.kind === k.key);

@@ -8,6 +8,8 @@ import { addDays, CLUB_TEMPLATES, DAYS, docKindLabel, PARENT_DOCS, todayTR, week
 import { parseSchedule } from "@/lib/events";
 import { ParentDocRow } from "./doc-row";
 import { MemberAvatar } from "@/components/member-avatar";
+import { KVKK_TITLE, KVKK_VERSION, kvkkText } from "@/lib/kvkk";
+import { KvkkCard } from "./kvkk-card";
 
 export const metadata: Metadata = { title: "Profil" };
 
@@ -77,6 +79,7 @@ export default async function ParentProfile() {
     },
     orderBy: { firstName: "asc" },
   });
+  const consents = await db.kvkkConsent.findMany({ where: { userId: user.id, version: KVKK_VERSION, memberId: { in: children.map((c) => c.id) } }, select: { memberId: true, createdAt: true } });
 
   return (
     <div className="space-y-4">
@@ -95,6 +98,7 @@ export default async function ParentProfile() {
         const licState = !lic ? null : lic < today ? "expired" : lic < addDays(today, 30) ? "soon" : "ok";
         const docsDone = PARENT_DOCS.filter((d) => c.documents.some((x) => x.kind === d.key)).length;
         const clubDocs = c.documents.filter((x) => !PARENT_DOCS.some((d) => d.key === x.kind));
+        const consent = consents.find((k) => k.memberId === c.id);
         return (
           <div key={c.id} className="space-y-4">
             {/* Sporcu kartı */}
@@ -146,6 +150,10 @@ export default async function ParentProfile() {
               <p className="px-4 pb-3 text-[11px] text-slate-400">Yoklama alınan antrenmanlar sayılır; kulübe başlama tarihinden öncesi sayılmaz.</p>
             </Section>
 
+            {!consent ? (
+              <KvkkCard memberId={c.id} memberName={`${c.firstName} ${c.lastName}`} title={KVKK_TITLE} text={kvkkText(`${c.firstName} ${c.lastName}`, user.name)} />
+            ) : (
+            <>
             {/* Kişisel bilgiler */}
             <Section icon="👤" title="Kişisel bilgiler"
               right={<Link href={`/veli/profil/sporcu/${c.id}`} className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">✏️ Düzenle</Link>}>
@@ -188,6 +196,9 @@ export default async function ParentProfile() {
               </div>
             </Section>
 
+            <p className="text-center text-[11px] text-white/70">🔏 KVKK formu {fmtDate(consent.createdAt)} tarihinde onaylandı.</p>
+            </>
+            )}
             {/* Kulübün yüklediği sözleşmeler: veli indirebilir, silemez */}
             <Section icon="📄" title="Sözleşme ve belgeler">
               {clubDocs.length === 0 ? (

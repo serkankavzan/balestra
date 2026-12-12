@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { hasKvkk } from "@/lib/kvkk";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { ChildInfoForm } from "./child-form";
@@ -12,6 +13,7 @@ export default async function EditChild({ params }: PageProps<"/veli/profil/spor
   const { memberId } = await params;
   const c = await db.member.findFirst({ where: { id: memberId, status: "ACTIVE", guardians: { some: { userId: user.id } } } });
   if (!c) notFound();
+  if (!(await hasKvkk(user.id, c.id))) redirect("/veli/profil"); // KVKK onayı olmadan bilgi girilmez
   const values = {
     school: c.school, phone: c.phone, email: c.email, address: c.address, workAddress: c.workAddress,
     motherName: c.motherName, motherPhone: c.motherPhone, fatherName: c.fatherName, fatherPhone: c.fatherPhone,
