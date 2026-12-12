@@ -30,7 +30,8 @@ export default async function Dashboard() {
     db.notification.findMany({ where: { clubId: user.clubId, readAt: null }, orderBy: { createdAt: "desc" } }),
   ]);
 
-  const waPending = user.role === "ADMIN" ? await db.whatsappMessage.count({ where: { clubId: user.clubId, status: "BEKLIYOR" } }) : 0;
+  const waPending = user.role === "ADMIN" ? await db.whatsappMessage.count({ where: { clubId: user.clubId, direction: "OUT", status: "BEKLIYOR" } }) : 0;
+  const waUnread = user.role === "ADMIN" ? await db.whatsappMessage.count({ where: { clubId: user.clubId, direction: "IN", readAt: null } }) : 0;
   const pendingApprovals = await db.payment.count({ where: { clubId: user.clubId, status: "REVIEW" } })
     + await db.invoice.count({ where: { clubId: user.clubId, status: "PENDING", OR: [{ paymentId: null }, { payment: { status: { notIn: ["REVIEW"] } } }] } });
   const rest = (l: { amount: Parameters<typeof toKurus>[0]; paidPart: Parameters<typeof toKurus>[0] }[]) => l.reduce((t, o) => t + toKurus(o.amount) - toKurus(o.paidPart), 0);
@@ -112,8 +113,8 @@ export default async function Dashboard() {
         )}
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/whatsapp" color="darkgreen" icon={Icons.chat}
-            title="WhatsApp Mesajları" hint="Borç hatırlatma, ödeme bilgisi · onayınızla gider"
-            badge={waPending ? `${waPending} bekliyor` : undefined} />
+            title="WhatsApp" hint="Veli sohbetleri, borç hatırlatma, ödeme bilgisi"
+            badge={waUnread || waPending ? [waUnread && `${waUnread} yeni mesaj`, waPending && `${waPending} bekliyor`].filter(Boolean).join(" · ") : undefined} />
         )}
         {user.role === "ADMIN" && (
           <ActionTile href="/panel/kullanicilar" color="rose" icon={Icons.key}
